@@ -1,6 +1,6 @@
 """
-Simulation and analysis of studies that evaluate interventions against
-infectious diseases, such as vaccine trials and test-negative studies.
+Estimation of vaccine efficacy from trials and other intervention studies
+in simulated outbreaks.
 
 Analyses work on a study table with one row per person in the population,
 from any model that can write one.
