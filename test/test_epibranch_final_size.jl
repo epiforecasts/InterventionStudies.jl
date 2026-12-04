@@ -18,22 +18,18 @@ end
 
 @testset "EpiBranch trial against final size" begin
     efficacy, r0, n = 0.6, 2.0, 3000
-    randomise = (rng, ind) -> (ind.state[:arm] = rand(rng) < 0.5 ? :vaccine : :control)
+    design = IndividuallyRandomised()
     for (all_or_nothing, mode) in ((false, LeakyMode()), (true, AllOrNothingMode()))
-        vaccinate_arm = MassVaccination(
-            efficacy = efficacy, mode = mode,
-            eligibility_time = (rng, ind) -> ind.state[:arm] == :vaccine ? 0.0 : Inf
-        )
-        model = ModelSpec(
+        base = ModelSpec(
             HomogeneousProcess(; transmission_rate = r0, population_size = n);
             progression = [
                 Transition(
                     :recovered; from = :infection,
                     delay = Exponential(1.0), terminal = true
                 ),
-            ],
-            attributes = randomise, interventions = [vaccinate_arm]
+            ]
         )
+        model = add_design(base, design; efficacy, mode)
         ratio, hazard = Float64[], Float64[]
         for seed in 1:80
             state = simulate(model; n_initial = 10, rng = StableRNG(seed))

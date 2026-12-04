@@ -1,0 +1,52 @@
+"""
+    trial_data(table, design::IndividuallyRandomised; arm = :arm,
+               event_time = :event_time, count_from = 0.0,
+               end_of_follow_up = Inf, exclude = nothing)
+
+The analysis data of a trial: one row per participant, with the columns `arm`
+(a string), `time` (time at risk from the start of follow-up) and `event`
+(`true` for a case).
+
+`table` has one row per person, in any form Tables.jl reads. `arm` names the
+column holding each person's arm, and `event_time` the column with the time
+of the event that counts as a case, `missing` or `NaN` for people without
+one. Rows in neither arm `"vaccine"` nor `"control"`, and rows whose `exclude`
+column is `true`, are left out.
+
+Follow-up starts `count_from` after the vaccine arm is vaccinated, so cases in
+the time it takes the vaccine to protect are not counted. People with an event
+before then are left out, as they were not at risk at the start of follow-up.
+Follow-up ends at `end_of_follow_up` (on the same clock as the event times),
+or when the control arm is vaccinated if that is earlier.
+"""
+function trial_data(
+        table, design::IndividuallyRandomised; arm::Symbol = :arm,
+        event_time::Symbol = :event_time, count_from::Real = 0.0,
+        end_of_follow_up::Real = Inf, exclude::Union{Nothing, Symbol} = nothing
+    )
+    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    start = design.vaccination_time + count_from
+    stop = min(end_of_follow_up, design.control_vaccination_time)
+    stop > start ||
+        throw(ArgumentError("follow-up must end after it starts"))
+    isfinite(stop) ||
+        throw(ArgumentError("follow-up needs a finite end_of_follow_up"))
+    arms, times, events = String[], Float64[], Bool[]
+    for row in Tables.rows(table)
+        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+            continue
+        end
+        label = Tables.getcolumn(row, arm)
+        ismissing(label) && continue
+        label = string(label)
+        label in ("vaccine", "control") || continue
+        t = Tables.getcolumn(row, event_time)
+        has_event = !ismissing(t) && !isnan(t)
+        has_event && t < start && continue
+        event = has_event && t <= stop
+        push!(arms, label)
+        push!(times, (event ? t : stop) - start)
+        push!(events, event)
+    end
+    return DataFrame(arm = arms, time = times, event = events)
+end

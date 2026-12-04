@@ -2,8 +2,12 @@ using InterventionStudies
 using Test
 
 @testset "InterventionStudies" begin
+    include("test_trial_data.jl")
     include("test_arm_counts.jl")
     include("test_estimators.jl")
+    include("test_cox.jl")
+    include("test_smith1984.jl")
     include("test_epibranch_final_size.jl")
+    include("test_epibranch_trial.jl")
     include("test_quality.jl")
 end
