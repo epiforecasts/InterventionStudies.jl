@@ -1,0 +1,68 @@
+"""
+    AbstractEstimator
+
+Supertype of the estimators of intervention efficacy. A new estimator
+subtypes it and adds a method of [`estimate_efficacy`](@ref).
+"""
+abstract type AbstractEstimator end
+
+"""
+    AttackRateRatio()
+
+Efficacy as one minus the ratio of attack rates (treated over control), with
+a Wald interval on the log scale. This recovers the efficacy of an
+all-or-nothing vaccine. For a leaky vaccine it is smaller than the reduction
+in the hazard of infection, and more so the higher the attack rate.
+"""
+struct AttackRateRatio <: AbstractEstimator end
+
+"""
+    CumulativeHazardRatio()
+
+Efficacy as one minus the ratio of cumulative hazards, `log(1 - a)` for an
+attack rate `a`, treated over control, with a delta-method interval. When
+everyone in the population faces the same force of infection over follow-up,
+this recovers the efficacy of a leaky vaccine.
+"""
+struct CumulativeHazardRatio <: AbstractEstimator end
+
+"""
+    estimate_efficacy(estimator, counts::ArmCounts; level = 0.95)
+
+Estimate efficacy from the cases and participants of each arm. Returns a named
+tuple `(efficacy, lower, upper)`, with the interval at `level`. The interval is
+`NaN` when an arm has no cases, and for [`CumulativeHazardRatio`](@ref) also
+when every participant in an arm is a case.
+"""
+function estimate_efficacy end
+
+function estimate_efficacy(::AttackRateRatio, c::ArmCounts; level::Real = 0.95)
+    log_ratio = log(c.cases_treated / c.n_treated) - log(c.cases_control / c.n_control)
+    se = sqrt(1 / c.cases_treated - 1 / c.n_treated + 1 / c.cases_control - 1 / c.n_control)
+    return _efficacy_interval(log_ratio, se, level)
+end
+
+function estimate_efficacy(::CumulativeHazardRatio, c::ArmCounts; level::Real = 0.95)
+    log_hazard(cases, n) = log(-log1p(-cases / n))
+    # Delta method for log(-log(1 - p)) with p estimated from n trials.
+    function var_log_hazard(cases, n)
+        p = cases / n
+        return p / ((1 - p) * n * log1p(-p)^2)
+    end
+    log_ratio = log_hazard(c.cases_treated, c.n_treated) -
+        log_hazard(c.cases_control, c.n_control)
+    se = sqrt(
+        var_log_hazard(c.cases_treated, c.n_treated) +
+            var_log_hazard(c.cases_control, c.n_control)
+    )
+    return _efficacy_interval(log_ratio, se, level)
+end
+
+function _efficacy_interval(log_ratio, se, level)
+    0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
+    z = quantile(Normal(), (1 + level) / 2)
+    defined = isfinite(log_ratio) && isfinite(se)
+    lower = defined ? 1 - exp(log_ratio + z * se) : NaN
+    upper = defined ? 1 - exp(log_ratio - z * se) : NaN
+    return (efficacy = 1 - exp(log_ratio), lower = lower, upper = upper)
+end
