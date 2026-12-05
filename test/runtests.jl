@@ -12,6 +12,7 @@ using Test
     include("test_group_sequential.jl")
     include("test_stepped_wedge.jl")
     include("test_adaptive.jl")
+    include("test_sites.jl")
     include("test_test_negative.jl")
     include("test_case_ascertained.jl")
     include("test_epibranch_final_size.jl")
@@ -21,6 +22,7 @@ using Test
     include("test_epibranch_ring.jl")
     include("test_epibranch_household.jl")
     include("test_epibranch_adaptive.jl")
+    include("test_epibranch_sites.jl")
     include("test_outside.jl")
     include("test_quality.jl")
 end

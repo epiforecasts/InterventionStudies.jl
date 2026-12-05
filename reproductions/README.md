@@ -19,3 +19,13 @@ The risks are close to those of the published code. One minus their ratio is 0.6
 ## Bellan et al. (2015): false positives in stepped-wedge trials
 
 `stepped_wedge_false_positives.jl` checks a finding of Bellan et al. (2015, Lancet Infect Dis 15: 703-10): analysed with a Cox model, stepped-wedge trials had false-positive rates up to 0.09 when the trend in risk differed between clusters, while permutation tests kept the nominal rate. Their model of cluster hazards projected from Sierra Leone incidence is not rebuilt. Here 20 communities of 500 people each have their own epidemic, and the vaccine has no effect. Over 200 trials, a Cox model on calendar time with cluster-robust errors gave a false-positive rate of 0.135. A permutation test with 99 permutations gave 0.045.
+
+## Madewell et al. (2021): number of trial sites
+
+`madewell2021_sites.jl` checks a finding of Madewell et al. (2021, Clin Trials 18: 630-638): with 15,000 participants split equally among the sites forecast to have the highest incidence, the probability that a trial gets at least 60 cases in a year was highest at about 8 to 11 sites. Their GLEAM epidemics at 100 sites are not rebuilt. Here 30 communities of 5,000 people, with reproduction numbers from 0.8 to 1.8 and a little mixing between them, have epidemics that start at different times. Sites are ranked on 100 simulated epidemics and the trials are run in 200 others, starting on day 250 when most epidemics are waning.
+
+| Sites | 1 | 2 | 4 | 6 | 8 | 10 | 12 | 15 | 20 | 30 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Probability of at least 60 cases | 0.41 | 0.41 | 0.57 | 0.64 | 0.62 | 0.59 | 0.54 | 0.48 | 0.41 | 0.32 |
+
+The probability peaks at 6 to 8 sites. With fewer sites the trial depends on a few epidemics that may have ended; with more, participants go to sites with little transmission. In 22% of the simulations the epidemic never took off, which caps the probability at 0.78.
