@@ -1,40 +1,40 @@
 """
-    ArmCounts(cases_treated, n_treated, cases_control, n_control)
+    ArmCounts(cases_intervention, n_intervention, cases_control, n_control)
 
 Cases and participants in the two arms of a study.
 """
 struct ArmCounts
-    cases_treated::Int
-    n_treated::Int
+    cases_intervention::Int
+    n_intervention::Int
     cases_control::Int
     n_control::Int
-    function ArmCounts(cases_treated, n_treated, cases_control, n_control)
-        0 <= cases_treated <= n_treated ||
-            throw(ArgumentError("cases_treated must be between 0 and n_treated"))
+    function ArmCounts(cases_intervention, n_intervention, cases_control, n_control)
+        0 <= cases_intervention <= n_intervention ||
+            throw(ArgumentError("cases_intervention must be between 0 and n_intervention"))
         0 <= cases_control <= n_control ||
             throw(ArgumentError("cases_control must be between 0 and n_control"))
-        return new(cases_treated, n_treated, cases_control, n_control)
+        return new(cases_intervention, n_intervention, cases_control, n_control)
     end
 end
 
 """
-    arm_counts(table; arm = :arm, outcome = :infected, treated = "vaccine",
+    arm_counts(table; arm = :arm, outcome = :infected, intervention = "intervention",
                control = "control", exclude = nothing)
 
 Count cases and participants in each arm of a study table with one row per
 person. `table` is any table that Tables.jl can read, such as a `DataFrame`.
 
 `arm` names the column holding each person's arm, and `outcome` the column
-that is `true` for a case. Arm values are compared as strings, so `:vaccine`
-and `"vaccine"` are the same arm. Rows in neither arm are left out. `exclude`
+that is `true` for a case. Arm values are compared as strings, so `:intervention`
+and `"intervention"` are the same arm. Rows in neither arm are left out. `exclude`
 names a column whose `true` rows are left out, such as the index cases that
 started the outbreak; a `missing` value there keeps the row.
 """
 function arm_counts(
         table; arm::Symbol = :arm, outcome::Symbol = :infected,
-        treated = "vaccine", control = "control", exclude::Union{Nothing, Symbol} = nothing
+        intervention = "intervention", control = "control", exclude::Union{Nothing, Symbol} = nothing
     )
-    treated_label, control_label = string(treated), string(control)
+    intervention_label, control_label = string(intervention), string(control)
     counts = zeros(Int, 4)
     for row in Tables.rows(table)
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
@@ -44,7 +44,7 @@ function arm_counts(
         ismissing(label) && continue
         label = string(label)
         case = Tables.getcolumn(row, outcome) === true
-        if label == treated_label
+        if label == intervention_label
             counts[1] += case
             counts[2] += 1
         elseif label == control_label

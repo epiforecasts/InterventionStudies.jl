@@ -10,11 +10,11 @@ function InterventionStudies.add_design(
         model::ModelSpec, design::IndividuallyRandomised; vaccine...
     )
     randomise = (rng, ind) ->
-    (ind.state[:arm] = rand(rng) < design.allocation ? :vaccine : :control)
+    (ind.state[:arm] = rand(rng) < design.allocation ? :intervention : :control)
     vaccinate = MassVaccination(;
         vaccine...,
-        eligibility_time = (rng, ind) -> ind.state[:arm] == :vaccine ?
-            design.vaccination_time : design.control_vaccination_time
+        eligibility_time = (rng, ind) -> ind.state[:arm] == :intervention ?
+            design.intervention_time : design.control_intervention_time
     )
     return _compose(model, [randomise], vaccinate)
 end
@@ -25,18 +25,18 @@ function InterventionStudies.add_design(
     # group_attribute holds numbers only, so the cluster's arm is drawn as an
     # indicator and turned into the arm by the next attribute.
     draw = group_attribute(
-        :vaccine_cluster; group_key = design.cluster,
+        :intervention_cluster; group_key = design.cluster,
         value = (rng, ind) -> float(rand(rng) < design.allocation)
     )
     assign = (rng, ind) -> begin
-        ind.state[:arm] = ind.state[:vaccine_cluster] == 1 ? :vaccine : :control
+        ind.state[:arm] = ind.state[:intervention_cluster] == 1 ? :intervention : :control
         ind.state[:eligible] = rand(rng) < design.coverage
     end
     vaccinate = MassVaccination(;
         vaccine...,
         eligibility_time = (rng, ind) -> !ind.state[:eligible] ? Inf :
-            ind.state[:arm] == :vaccine ? design.vaccination_time :
-            design.control_vaccination_time
+            ind.state[:arm] == :intervention ? design.intervention_time :
+            design.control_intervention_time
     )
     return _compose(model, [draw, assign], vaccinate)
 end

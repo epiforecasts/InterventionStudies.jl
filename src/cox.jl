@@ -1,7 +1,7 @@
 """
     CoxHazardRatio(; strata = nothing, cluster = nothing, entry = nothing)
 
-Efficacy as one minus the hazard ratio (vaccine over control) from a Cox
+Efficacy as one minus the hazard ratio (intervention over control) from a Cox
 proportional hazards model with the arm as its only covariate, with a Wald
 interval on the log scale. Tied event times are handled with Breslow's
 method. This recovers the efficacy of a leaky vaccine when both arms face the
@@ -40,7 +40,7 @@ arm has no cases.
 function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
     columns = Tables.columntable(data)
-    x = [string(a) == "vaccine" for a in columns.arm]
+    x = [string(a) == "intervention" for a in columns.arm]
     time = Float64.(columns.time)
     event = collect(Bool, columns.event)
     entry = est.entry === nothing ? fill(-Inf, length(x)) :
@@ -79,7 +79,7 @@ function _strata_rows(strata)
 end
 
 # Distinct event times in a stratum, in order, with for each the events in all
-# and in the vaccine arm, and the rows at risk in each arm: those that entered
+# and in the intervention arm, and the rows at risk in each arm: those that entered
 # before the time and leave at or after it.
 function _risk_sets(rows, x, entry, time, event)
     times = sort!(unique(time[i] for i in rows if event[i]))

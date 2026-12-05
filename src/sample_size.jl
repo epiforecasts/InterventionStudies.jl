@@ -24,24 +24,24 @@ function intracluster_correlation(data)
 end
 
 """
-    cluster_sample_size(risk_control, risk_vaccine; cluster_size, icc,
+    cluster_sample_size(risk_control, risk_intervention; cluster_size, icc,
                         alpha = 0.05, power = 0.8)
 
 Clusters needed in each arm to detect a difference between the risks of a case
-in the two arms, `risk_control` and `risk_vaccine`, with a two-sided test at
+in the two arms, `risk_control` and `risk_intervention`, with a two-sided test at
 level `alpha`: the sample size for comparing two proportions, divided by the
 cluster size and multiplied by the design effect `1 + icc (cluster_size - 1)`.
 This is the calculation of Hitchings, Grais and Lipsitch (2017) for ring
 trials. Rounded up to a whole number of clusters.
 """
 function cluster_sample_size(
-        risk_control::Real, risk_vaccine::Real; cluster_size::Real, icc::Real,
+        risk_control::Real, risk_intervention::Real; cluster_size::Real, icc::Real,
         alpha::Real = 0.05, power::Real = 0.8
     )
-    risk_control != risk_vaccine ||
+    risk_control != risk_intervention ||
         throw(ArgumentError("the risks must differ"))
     z = quantile(Normal(), 1 - alpha / 2) + quantile(Normal(), power)
-    variance = risk_control * (1 - risk_control) + risk_vaccine * (1 - risk_vaccine)
-    individuals = z^2 * variance / (risk_control - risk_vaccine)^2
+    variance = risk_control * (1 - risk_control) + risk_intervention * (1 - risk_intervention)
+    individuals = z^2 * variance / (risk_control - risk_intervention)^2
     return ceil(Int, individuals / cluster_size * (1 + icc * (cluster_size - 1)))
 end

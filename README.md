@@ -1,15 +1,15 @@
 # InterventionStudies.jl
 
-Estimation of the effects of interventions against infectious diseases from trials and observational studies in simulated outbreaks. The designs so far are vaccine trials.
+Estimation of the effects of interventions against infectious diseases from trials and observational studies in simulated outbreaks. With EpiBranch.jl the intervention is vaccination.
 
 The functions take a table with one row per person in the study population, such as the line list of an [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl) simulation.
 
 ## Designs
 
-- `IndividuallyRandomised`: a two-arm trial randomised by person, with the control arm vaccinated never or after a delay.
+- `IndividuallyRandomised`: a two-arm trial randomised by person, with the control arm receiving the intervention never or after a delay.
 - `ClusterRandomised`: a two-arm trial randomised by community or household, with coverage below one so that direct, indirect, total and overall effects can be estimated.
-- `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed vaccination, followed from each ring's own enrolment.
-- `SteppedWedge`: clusters cross over from control to vaccination at randomised steps, analysed on calendar time.
+- `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed intervention, followed from each ring's own enrolment.
+- `SteppedWedge`: clusters cross over from control to the intervention at randomised steps, analysed on calendar time.
 - `AdaptiveTrial`: continuous enrolment with allocation that is fixed or adapts to the results so far (`ThompsonAllocation`), simulated with `simulate_trial` under an external force of infection.
 
 ## Estimators
@@ -35,7 +35,7 @@ Pkg.add(url = "https://github.com/epiforecasts/InterventionStudies.jl")
 
 ## Example
 
-A trial in a closed population of 3000, randomised 1:1, with a leaky vaccine of efficacy 0.6 given to the vaccine arm at the start, simulated with EpiBranch.jl and analysed with a Cox model over 100 days of follow-up:
+A trial in a closed population of 3000, randomised 1:1, with a leaky vaccine of efficacy 0.6 given to the intervention arm at the start, simulated with EpiBranch.jl and analysed with a Cox model over 100 days of follow-up:
 
 ```julia
 using EpiBranch, InterventionStudies, Distributions, StableRNGs

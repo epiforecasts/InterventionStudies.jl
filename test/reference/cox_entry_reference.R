@@ -20,7 +20,7 @@ for (cluster in 1:k) {
         arm = "control", cluster = cluster, stratum = (cluster - 1) %/% 10 + 1)
       t2 <- switch_time + rexp(1, 0.4 * hazard)
       rows[[length(rows) + 1]] <- data.frame(entry = switch_time, time = min(ceiling(t2), 60),
-        event = as.integer(t2 <= 60), arm = "vaccine", cluster = cluster,
+        event = as.integer(t2 <= 60), arm = "intervention", cluster = cluster,
         stratum = (cluster - 1) %/% 10 + 1)
     }
   }
@@ -28,10 +28,10 @@ for (cluster in 1:k) {
 data <- do.call(rbind, rows)
 write.csv(data, "cox_entry_data.csv", row.names = FALSE)
 fits <- list(
-  plain = coxph(Surv(entry, time, event) ~ I(arm == "vaccine"), data, ties = "breslow"),
-  strata = coxph(Surv(entry, time, event) ~ I(arm == "vaccine") + strata(stratum), data,
+  plain = coxph(Surv(entry, time, event) ~ I(arm == "intervention"), data, ties = "breslow"),
+  strata = coxph(Surv(entry, time, event) ~ I(arm == "intervention") + strata(stratum), data,
     ties = "breslow"),
-  both = coxph(Surv(entry, time, event) ~ I(arm == "vaccine") + strata(stratum), data,
+  both = coxph(Surv(entry, time, event) ~ I(arm == "intervention") + strata(stratum), data,
     ties = "breslow", cluster = cluster)
 )
 out <- data.frame(

@@ -13,7 +13,7 @@ using DataFrames
     # Person 1: case at 5, before crossover. Person 2: control until 10, then
     # vaccine from 15, case at 25. Person 3: case at 12, before crossover at 30.
     # Person 4: control until 30, vaccine from 35 to 40.
-    @test data.arm == ["control", "control", "vaccine", "control", "control", "vaccine"]
+    @test data.arm == ["control", "control", "intervention", "control", "control", "intervention"]
     @test data.entry == [0.0, 0.0, 15.0, 0.0, 0.0, 35.0]
     @test data.time == [5.0, 10.0, 25.0, 12.0, 30.0, 40.0]
     @test data.event == [true, false, true, true, false, false]

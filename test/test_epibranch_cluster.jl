@@ -37,9 +37,9 @@ end
         push!(effects[:overall], risk_ratio(data))
         push!(effects[:total], risk_ratio(data[data.eligible, :]))
         push!(effects[:indirect], risk_ratio(data[.!data.eligible, :]))
-        vaccine_clusters = data[data.arm .== "vaccine", :]
-        vaccine_clusters.arm = ifelse.(vaccine_clusters.eligible, "vaccine", "control")
-        push!(effects[:direct], risk_ratio(vaccine_clusters))
+        intervention_clusters = data[data.arm .== "intervention", :]
+        intervention_clusters.arm = ifelse.(intervention_clusters.eligible, "intervention", "control")
+        push!(effects[:direct], risk_ratio(intervention_clusters))
     end
     a_control = cluster_final_size(r0, 0.0)
     a_vaccine = cluster_final_size(r0, coverage * efficacy)

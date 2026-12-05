@@ -1,7 +1,7 @@
 """
     ClusterRiskRatio()
 
-Effect as one minus the ratio of the mean risk of a case per cluster, vaccine
+Effect as one minus the ratio of the mean risk of a case per cluster, intervention
 arm over control arm, the cluster-level analysis of a cluster-randomised trial
 (Hayes and Moulton). Each cluster counts once, whatever its size, so outcomes
 that are correlated within clusters do not narrow the interval. The interval
@@ -24,13 +24,13 @@ function estimate_effect(::ClusterRiskRatio, data; level::Real = 0.95)
         totals[c] = (arm, n + 1, cases + e)
     end
     risks(label) = [cases / n for (arm, n, cases) in values(totals) if arm == label]
-    vaccine, control = risks("vaccine"), risks("control")
-    k_v, k_c = length(vaccine), length(control)
+    intervention, control = risks("intervention"), risks("control")
+    k_v, k_c = length(intervention), length(control)
     (k_v >= 2 && k_c >= 2) ||
         throw(ArgumentError("each arm needs at least two clusters"))
-    m_v, m_c = mean(vaccine), mean(control)
+    m_v, m_c = mean(intervention), mean(control)
     log_ratio = log(m_v) - log(m_c)
-    se = sqrt(var(vaccine) / (k_v * m_v^2) + var(control) / (k_c * m_c^2))
+    se = sqrt(var(intervention) / (k_v * m_v^2) + var(control) / (k_c * m_c^2))
     t = quantile(TDist(k_v + k_c - 2), (1 + level) / 2)
     defined = isfinite(log_ratio) && isfinite(se)
     return (

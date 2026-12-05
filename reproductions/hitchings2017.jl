@@ -38,7 +38,7 @@ const LATENT = Gamma(9.31^2 / 27.92, 27.92 / 9.31)
 const INFECTIOUS = Gamma(7.41^2 / 10.49, 10.49 / 7.41)
 const DETECTION = Geometric(0.2)  # failures before detection, so the day is this plus one
 whole_days(rng, d) = ceil(Int, rand(rng, d))
-const DESIGN = RingTrial(vaccination_delay = 1.0, control_vaccination_delay = 22.0)
+const DESIGN = RingTrial(intervention_delay = 1.0, control_intervention_delay = 22.0)
 
 # HouseholdProcess numbers people household by household, and draws attributes
 # in that order before it assigns households, so each ring's values are kept by
@@ -56,7 +56,7 @@ function ring_attributes()
             detection = rand(rng, DETECTION) + 1
         end
         if index
-            rings[ring] = (latent + detection, rand(rng) < DESIGN.allocation ? :vaccine : :control)
+            rings[ring] = (latent + detection, rand(rng) < DESIGN.allocation ? :intervention : :control)
         end
         enrolment, arm = rings[ring]
         ind.state[:ring] = ring
@@ -75,8 +75,8 @@ function ring_model(n_rings)
         efficacy = VE, mode = LeakyMode(), delay_to_immunity = 4.0,
         eligibility_time = (rng, ind) -> ind.state[:ring_index] ? Inf :
             ind.state[:enrolment_time] + (
-                ind.state[:arm] == :vaccine ? DESIGN.vaccination_delay :
-                DESIGN.control_vaccination_delay
+                ind.state[:arm] == :intervention ? DESIGN.intervention_delay :
+                DESIGN.control_intervention_delay
             )
     )
     return ModelSpec(
@@ -111,7 +111,7 @@ end
 # as in the paper (15,000 rings).
 large = simulate_trial(StableRNG(1), 15_000)
 risk(arm) = mean(large.event[large.arm .== arm])
-risk_vaccine, risk_control = risk("vaccine"), risk("control")
+risk_vaccine, risk_control = risk("intervention"), risk("control")
 icc = intracluster_correlation(large)
 n_rings = cluster_sample_size(risk_control, risk_vaccine; cluster_size = M, icc)
 println("Risk in the window: immediate $(round(risk_vaccine, digits = 4)), delayed $(round(risk_control, digits = 4))")

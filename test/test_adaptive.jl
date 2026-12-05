@@ -8,20 +8,20 @@ using Statistics
 
     # Everyone enrolled on day 0 and at risk on days 1 to 120 at a constant
     # daily hazard: the risk of a case is 1 - exp(-120 h) in the control arm
-    # and 1 - exp(-120 (1 - e) h) in the vaccine arm.
+    # and 1 - exp(-120 (1 - e) h) in the intervention arm.
     design = AdaptiveTrial(; enrolment_rate = 20_000, enrolment_end = 1)
     result = simulate_trial(StableRNG(3), t -> 0.01, design; efficacy = 0.6, end_of_follow_up = 120)
     data = result.data
     risk(arm) = mean(data.event[data.arm .== arm])
     @test risk("control") ≈ 1 - exp(-1.2) atol = 0.015
-    @test risk("vaccine") ≈ 1 - exp(-0.48) atol = 0.015
+    @test risk("intervention") ≈ 1 - exp(-0.48) atol = 0.015
     @test all(==(0.5), result.allocation)
     @test estimate_effect(CoxHazardRatio(entry = :entry), data).effect ≈ 0.6 atol = 0.03
 
     rng = StableRNG(4)
-    better = (cases = (vaccine = 5, control = 30), person_time = (vaccine = 1000.0, control = 1000.0))
+    better = (cases = (intervention = 5, control = 30), person_time = (intervention = 1000.0, control = 1000.0))
     @test InterventionStudies.allocation_probability(ThompsonAllocation(), rng, better) == 0.9
-    even = (cases = (vaccine = 0, control = 0), person_time = (vaccine = 0.0, control = 0.0))
+    even = (cases = (intervention = 0, control = 0), person_time = (intervention = 0.0, control = 0.0))
     @test InterventionStudies.allocation_probability(ThompsonAllocation(), rng, even) ≈ 0.5 atol = 0.05
 end
 

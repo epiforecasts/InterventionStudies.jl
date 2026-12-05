@@ -11,16 +11,16 @@ hazard <- 0.05 * c(1, 1.5, 0.7, 2)[stratum] * frailty * ifelse(arm == 1, 0.4, 1)
 t <- rexp(n, hazard)
 time <- pmin(round(t), 30)
 event <- as.integer(t <= 30)
-data <- data.frame(arm = ifelse(arm == 1, "vaccine", "control"), time, event,
+data <- data.frame(arm = ifelse(arm == 1, "intervention", "control"), time, event,
   stratum, cluster)
 write.csv(data, "cox_data.csv", row.names = FALSE)
 fits <- list(
-  plain = coxph(Surv(time, event) ~ I(arm == "vaccine"), data, ties = "breslow"),
-  strata = coxph(Surv(time, event) ~ I(arm == "vaccine") + strata(stratum), data,
+  plain = coxph(Surv(time, event) ~ I(arm == "intervention"), data, ties = "breslow"),
+  strata = coxph(Surv(time, event) ~ I(arm == "intervention") + strata(stratum), data,
     ties = "breslow"),
-  cluster = coxph(Surv(time, event) ~ I(arm == "vaccine"), data, ties = "breslow",
+  cluster = coxph(Surv(time, event) ~ I(arm == "intervention"), data, ties = "breslow",
     cluster = cluster),
-  both = coxph(Surv(time, event) ~ I(arm == "vaccine") + strata(stratum), data,
+  both = coxph(Surv(time, event) ~ I(arm == "intervention") + strata(stratum), data,
     ties = "breslow", cluster = cluster)
 )
 out <- data.frame(

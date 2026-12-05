@@ -18,7 +18,7 @@ function smith_trial(rng, model; n, R, hazard, T)
     immune = [v && model == 2 && rand(rng) > R for v in vaccinated]
     t = [im ? Inf : rand(rng, Exponential(1 / r)) for (im, r) in zip(immune, rate)]
     return DataFrame(
-        arm = ifelse.(vaccinated, "vaccine", "control"), time = min.(t, T), event = t .<= T
+        arm = ifelse.(vaccinated, "intervention", "control"), time = min.(t, T), event = t .<= T
     )
 end
 

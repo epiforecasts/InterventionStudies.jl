@@ -9,7 +9,7 @@ abstract type AbstractEstimator end
 """
     AttackRateRatio()
 
-Efficacy as one minus the ratio of attack rates (treated over control), with
+Efficacy as one minus the ratio of attack rates (intervention over control), with
 a Wald interval on the log scale. This recovers the efficacy of an
 all-or-nothing vaccine. For a leaky vaccine it is smaller than the reduction
 in the hazard of infection, and more so the higher the attack rate.
@@ -20,7 +20,7 @@ struct AttackRateRatio <: AbstractEstimator end
     CumulativeHazardRatio()
 
 Efficacy as one minus the ratio of cumulative hazards, `log(1 - a)` for an
-attack rate `a`, treated over control, with a delta-method interval. When
+attack rate `a`, intervention over control, with a delta-method interval. When
 everyone in the population faces the same force of infection over follow-up,
 this recovers the efficacy of a leaky vaccine.
 """
@@ -37,8 +37,8 @@ when every participant in an arm is a case.
 function estimate_effect end
 
 function estimate_effect(::AttackRateRatio, c::ArmCounts; level::Real = 0.95)
-    log_ratio = log(c.cases_treated / c.n_treated) - log(c.cases_control / c.n_control)
-    se = sqrt(1 / c.cases_treated - 1 / c.n_treated + 1 / c.cases_control - 1 / c.n_control)
+    log_ratio = log(c.cases_intervention / c.n_intervention) - log(c.cases_control / c.n_control)
+    se = sqrt(1 / c.cases_intervention - 1 / c.n_intervention + 1 / c.cases_control - 1 / c.n_control)
     return _effect_interval(log_ratio, se, level)
 end
 
@@ -49,10 +49,10 @@ function estimate_effect(::CumulativeHazardRatio, c::ArmCounts; level::Real = 0.
         p = cases / n
         return p / ((1 - p) * n * log1p(-p)^2)
     end
-    log_ratio = log_hazard(c.cases_treated, c.n_treated) -
+    log_ratio = log_hazard(c.cases_intervention, c.n_intervention) -
         log_hazard(c.cases_control, c.n_control)
     se = sqrt(
-        var_log_hazard(c.cases_treated, c.n_treated) +
+        var_log_hazard(c.cases_intervention, c.n_intervention) +
             var_log_hazard(c.cases_control, c.n_control)
     )
     return _effect_interval(log_ratio, se, level)

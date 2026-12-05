@@ -10,7 +10,7 @@ using Statistics
     @test_throws ArgumentError ClusterRandomised(allocation = 0)
 
     table = DataFrame(
-        arm = ["vaccine", "vaccine", "control", "control"],
+        arm = ["intervention", "intervention", "control", "control"],
         community = [1, 1, 2, 2], eligible = [true, false, true, true],
         event_time = [2.0, NaN, 5.0, 20.0],
     )
@@ -22,7 +22,7 @@ end
 
 @testset "ClusterRiskRatio" begin
     data = DataFrame(
-        arm = repeat(["vaccine", "vaccine", "control", "control"]; inner = 10),
+        arm = repeat(["intervention", "intervention", "control", "control"]; inner = 10),
         cluster = repeat(1:4; inner = 10),
         time = ones(40),
         event = vcat(trues(2), falses(8), trues(4), falses(6), trues(5), falses(5), trues(7), falses(3)),
@@ -44,8 +44,8 @@ end
     efficacy, reps, k, m = 0.5, 1000, 12, 50
     covered = naive = 0
     for _ in 1:reps
-        arms = repeat(["vaccine", "control"]; inner = k)
-        risk = [rand(rng, Beta(2, 6)) * (a == "vaccine" ? 1 - efficacy : 1) for a in arms]
+        arms = repeat(["intervention", "control"]; inner = k)
+        risk = [rand(rng, Beta(2, 6)) * (a == "intervention" ? 1 - efficacy : 1) for a in arms]
         cases = rand.(rng, Binomial.(m, risk))
         data = DataFrame(
             arm = repeat(arms; inner = m), cluster = repeat(1:(2k); inner = m),

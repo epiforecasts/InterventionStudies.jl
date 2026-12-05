@@ -2,17 +2,17 @@
     AbstractAllocationRule
 
 Supertype of rules for the probability of allocating the next participants of
-an [`AdaptiveTrial`](@ref) to the vaccine arm. A new rule subtypes it and adds
+an [`AdaptiveTrial`](@ref) to the intervention arm. A new rule subtypes it and adds
 a method of `InterventionStudies.allocation_probability(rule, rng, summary)`,
 where `summary` holds `cases` and `person_time` of each arm so far as named
-tuples `(vaccine, control)`.
+tuples `(intervention, control)`.
 """
 abstract type AbstractAllocationRule end
 
 """
     FixedAllocation(probability = 0.5)
 
-Allocation to the vaccine arm with a fixed probability, whatever the data.
+Allocation to the intervention arm with a fixed probability, whatever the data.
 """
 struct FixedAllocation <: AbstractAllocationRule
     probability::Float64
@@ -30,9 +30,9 @@ allocation_probability(rule::FixedAllocation, rng, summary) = rule.probability
 
 Response-adaptive allocation by Thompson sampling. The rate of cases in each
 arm has a gamma posterior (shape one plus the cases, rate one plus the
-person-time), and the probability of allocating to the vaccine arm is
+person-time), and the probability of allocating to the intervention arm is
 `q^c / (q^c + (1 - q)^c)`, with `q` the posterior probability that the
-vaccine arm has the lower rate and `c` the `exponent`, kept within `bounds`.
+intervention arm has the lower rate and `c` the `exponent`, kept within `bounds`.
 `q` is estimated from `draws` posterior draws.
 """
 struct ThompsonAllocation <: AbstractAllocationRule
@@ -46,9 +46,9 @@ ThompsonAllocation(; exponent::Real = 0.5, bounds = (0.1, 0.9), draws::Integer =
 
 function allocation_probability(rule::ThompsonAllocation, rng, summary)
     posterior(arm) = Gamma(1 + summary.cases[arm], 1 / (1 + summary.person_time[arm]))
-    vaccine = rand(rng, posterior(:vaccine), rule.draws)
+    treated = rand(rng, posterior(:intervention), rule.draws)
     control = rand(rng, posterior(:control), rule.draws)
-    q = mean(vaccine .< control)
+    q = mean(treated .< control)
     p = q^rule.exponent / (q^rule.exponent + (1 - q)^rule.exponent)
     return clamp(p, rule.bounds...)
 end
@@ -58,10 +58,10 @@ end
                   enrolment_end, count_from = 0)
 
 An individually randomised trial with continuous enrolment, `enrolment_rate`
-participants a day (Poisson) until day `enrolment_end`, each vaccinated on
-enrolment. The probability of allocation to the vaccine arm is set by `rule`
+participants a day (Poisson) until day `enrolment_end`, each receiving the
+intervention on enrolment. The probability of allocation to the intervention arm is set by `rule`
 and updated every `interval` days from the cases and person-time so far.
-Cases in the first `count_from` days after enrolment, while the vaccine takes
+Cases in the first `count_from` days after enrolment, while the intervention takes
 effect, are not counted, and those people are not followed further.
 Simulate with [`simulate_trial`](@ref).
 """
@@ -88,16 +88,17 @@ end
                    end_of_follow_up)
 
 Simulate an [`AdaptiveTrial`](@ref) in daily steps under an external force of
-infection: participants are too few to change the epidemic, and an unvaccinated
-participant is infected on day `t` with probability `1 - exp(-hazard(t))`. The
-vaccine is leaky: it multiplies the daily hazard by `1 - efficacy`.
+infection: participants are too few to change the epidemic, and a participant in
+the control arm is infected on day `t` with probability `1 - exp(-hazard(t))`.
+The intervention multiplies the daily hazard by `1 - efficacy`, as a leaky
+vaccine does.
 
 Returns a named tuple. Its `data` are the trial data on calendar time, one row
 per participant, with the columns `arm`, `entry` (the day from which the
 participant's cases count), `time` (the day of their case or the end of
 follow-up), `event` and `enrolment`, for `CoxHazardRatio(entry = :entry)` or
 [`arm_counts`](@ref) with `outcome = :event`. Its `allocation` holds the
-probability of allocation to the vaccine arm in force on each day from day 0.
+probability of allocation to the intervention arm in force on each day from day 0.
 
 Analyses that pool participants enrolled at different times, such as the
 ratio of attack rates, compare arms enrolled under different hazards when the
@@ -112,7 +113,7 @@ function simulate_trial(
     end_of_follow_up > design.enrolment_end || throw(
         ArgumentError("end_of_follow_up must be after enrolment ends")
     )
-    vaccine = Bool[]
+    treated = Bool[]
     enrolment = Int[]
     case_day = Int[]
     p = allocation_probability(design.rule, rng, _empty_summary())
@@ -120,28 +121,28 @@ function simulate_trial(
     for day in 0:end_of_follow_up
         if day > 0 && day % design.interval == 0 && day < design.enrolment_end
             p = allocation_probability(
-                design.rule, rng, _summary(vaccine, enrolment, case_day, day, design.count_from)
+                design.rule, rng, _summary(treated, enrolment, case_day, day, design.count_from)
             )
         end
         push!(allocation, p)
         if day < design.enrolment_end
             for _ in 1:rand(rng, Poisson(design.enrolment_rate))
-                push!(vaccine, rand(rng) < p)
+                push!(treated, rand(rng) < p)
                 push!(enrolment, day)
                 push!(case_day, typemax(Int))
             end
         end
         h = hazard(day)
-        for i in eachindex(vaccine)
+        for i in eachindex(treated)
             (case_day[i] == typemax(Int) && enrolment[i] < day) || continue
-            rate = vaccine[i] ? (1 - efficacy) * h : h
+            rate = treated[i] ? (1 - efficacy) * h : h
             rand(rng) < -expm1(-rate) && (case_day[i] = day)
         end
     end
-    keep = [case_day[i] > enrolment[i] + design.count_from for i in eachindex(vaccine)]
+    keep = [case_day[i] > enrolment[i] + design.count_from for i in eachindex(treated)]
     entry = enrolment .+ design.count_from
     data = DataFrame(
-        arm = ifelse.(vaccine, "vaccine", "control"),
+        arm = ifelse.(treated, "intervention", "control"),
         entry = float.(entry),
         time = float.(min.(case_day, end_of_follow_up)),
         event = case_day .<= end_of_follow_up,
@@ -150,20 +151,20 @@ function simulate_trial(
     return (data = data, allocation = allocation)
 end
 
-_empty_summary() = (cases = (vaccine = 0, control = 0), person_time = (vaccine = 0.0, control = 0.0))
+_empty_summary() = (cases = (intervention = 0, control = 0), person_time = (intervention = 0.0, control = 0.0))
 
-function _summary(vaccine, enrolment, case_day, day, count_from)
+function _summary(treated, enrolment, case_day, day, count_from)
     cases = Dict(true => 0, false => 0)
     time = Dict(true => 0.0, false => 0.0)
-    for i in eachindex(vaccine)
+    for i in eachindex(treated)
         start = enrolment[i] + count_from
         stop = min(case_day[i], day)
         stop > start || continue
-        time[vaccine[i]] += stop - start
-        cases[vaccine[i]] += case_day[i] <= day
+        time[treated[i]] += stop - start
+        cases[treated[i]] += case_day[i] <= day
     end
     return (
-        cases = (vaccine = cases[true], control = cases[false]),
-        person_time = (vaccine = time[true], control = time[false]),
+        cases = (intervention = cases[true], control = cases[false]),
+        person_time = (intervention = time[true], control = time[false]),
     )
 end

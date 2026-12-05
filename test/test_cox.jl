@@ -6,8 +6,8 @@ using StableRNGs
 # Exponential event times with a known hazard ratio, censored at a fixed time:
 # the Cox estimate should recover one minus the hazard ratio.
 function exponential_trial(rng; n, hazard, efficacy, follow_up)
-    arm = [isodd(i) ? "vaccine" : "control" for i in 1:n]
-    rate = [a == "vaccine" ? (1 - efficacy) * hazard : hazard for a in arm]
+    arm = [isodd(i) ? "intervention" : "control" for i in 1:n]
+    rate = [a == "intervention" ? (1 - efficacy) * hazard : hazard for a in arm]
     t = rand.(rng, Exponential.(1 ./ rate))
     return DataFrame(arm = arm, time = min.(t, follow_up), event = t .<= follow_up)
 end
@@ -26,7 +26,7 @@ end
     end
     @test 0.92 <= covered / 400 <= 0.98
 
-    no_cases = DataFrame(arm = ["vaccine", "control"], time = [1.0, 0.5], event = [false, true])
+    no_cases = DataFrame(arm = ["intervention", "control"], time = [1.0, 0.5], event = [false, true])
     @test all(isnan, estimate_effect(CoxHazardRatio(), no_cases))
 end
 

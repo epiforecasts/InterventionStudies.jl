@@ -18,7 +18,7 @@ end
     state = simulate(model; n_initial = 10, rng = StableRNG(2))
     data = trial_data(state, design; end_of_follow_up = 100.0)
     @test nrow(data) == 3000 - 10
-    @test Set(data.arm) == Set(["vaccine", "control"])
+    @test Set(data.arm) == Set(["intervention", "control"])
     @test all(data.time .>= 0)
 
     # Both arms share one force of infection, so the Cox estimate recovers the
@@ -36,7 +36,7 @@ end
     @test oc.power == 1
 
     # Deferred vaccination of the control arm ends follow-up for both arms.
-    deferred = IndividuallyRandomised(control_vaccination_time = 3.0)
+    deferred = IndividuallyRandomised(control_intervention_time = 3.0)
     state = simulate(
         homogeneous_trial(deferred; efficacy = 0.6, mode = LeakyMode());
         n_initial = 10, rng = StableRNG(2)
@@ -56,7 +56,7 @@ end
     state = simulate(model; n_initial = 20, rng)
     table = person_table(state)
     @test nrow(table) == 20_000
-    @test count(table.vaccinated) == count(coalesce.(table.arm .== "vaccine", false))
+    @test count(table.vaccinated) == count(coalesce.(table.arm .== "intervention", false))
     unvaccinated = table[.!table.vaccinated .& .!table.index, :]
     attack = count(!isnan, unvaccinated.event_time) / nrow(unvaccinated)
     cumulative_hazard = -log(1 - attack)
