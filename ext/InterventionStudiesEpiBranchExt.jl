@@ -3,7 +3,8 @@ module InterventionStudiesEpiBranchExt
 using EpiBranch: EpiBranch, ModelSpec, MassVaccination, SimulationState, individuals,
     is_infected, group_attribute
 using DataFrames: DataFrame
-using InterventionStudies: InterventionStudies, IndividuallyRandomised, ClusterRandomised
+using InterventionStudies: InterventionStudies, IndividuallyRandomised, ClusterRandomised,
+    SteppedWedge, crossover_time
 
 function InterventionStudies.add_design(
         model::ModelSpec, design::IndividuallyRandomised; vaccine...
@@ -40,21 +41,42 @@ function InterventionStudies.add_design(
     return _compose(model, [draw, assign], vaccinate)
 end
 
+function InterventionStudies.add_design(
+        model::ModelSpec, design::SteppedWedge; vaccine...
+    )
+    draw = group_attribute(
+        :crossover_step; group_key = design.cluster,
+        value = (rng, ind) -> float(rand(rng, 1:design.steps))
+    )
+    assign = (rng, ind) ->
+    (ind.state[:crossover_time] = crossover_time(design, Int(ind.state[:crossover_step])))
+    vaccinate = MassVaccination(;
+        vaccine..., eligibility_time = (rng, ind) -> ind.state[:crossover_time]
+    )
+    return _compose(model, [draw, assign], vaccinate)
+end
+
 _compose(model, attributes, vaccinate) = ModelSpec(
     model;
     attributes = [EpiBranch.attributes(model); attributes],
     interventions = [EpiBranch.interventions(model); vaccinate]
 )
 
-function InterventionStudies.person_table(state::SimulationState; event::Symbol = :infection)
+function InterventionStudies.person_table(
+        state::SimulationState; event::Symbol = :infection, columns = ()
+    )
     people = individuals(state)
-    return DataFrame(
+    table = DataFrame(
         id = [ind.id for ind in people],
         arm = [haskey(ind.state, :arm) ? String(ind.state[:arm]) : missing for ind in people],
         vaccinated = [get(ind.state, :vaccinated, false) === true for ind in people],
         index = [get(ind.state, :index, false) === true for ind in people],
         event_time = [_event_time(ind, event) for ind in people],
     )
+    for key in columns
+        table[!, key] = [get(ind.state, key, missing) for ind in people]
+    end
+    return table
 end
 
 function InterventionStudies.trial_data(
@@ -78,6 +100,17 @@ function InterventionStudies.trial_data(
     return InterventionStudies.trial_data(
         table, design; cluster = :cluster, eligible = :eligible,
         event_time = :event_time, exclude = :index, kwargs...
+    )
+end
+
+function InterventionStudies.trial_data(
+        state::SimulationState, design::SteppedWedge; event::Symbol = :infection, kwargs...
+    )
+    table = InterventionStudies.person_table(
+        state; event, columns = (design.cluster, :crossover_time)
+    )
+    return InterventionStudies.trial_data(
+        table, design; event_time = :event_time, exclude = :index, kwargs...
     )
 end
 

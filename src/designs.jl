@@ -128,7 +128,43 @@ RingTrial(;
 ) = RingTrial(ring, enrolment, allocation, vaccination_delay, control_vaccination_delay)
 
 """
-    person_table(simulation; event = :infection)
+    SteppedWedge(; cluster = :community, steps, first_step = 0.0, step_length)
+
+A stepped-wedge trial: every cluster, named by the attribute `cluster`, starts
+in the control arm and crosses over to vaccination at one of `steps` times,
+`first_step`, `first_step + step_length` and so on, drawn at random for each
+cluster. Everyone in a cluster is vaccinated when it crosses over. Comparing
+periods before and after crossover at the same calendar time needs an analysis
+on calendar time, such as a [`CoxHazardRatio`](@ref) with entry times and
+strata by cluster; see [`trial_data`](@ref).
+"""
+struct SteppedWedge <: AbstractDesign
+    cluster::Symbol
+    steps::Int
+    first_step::Float64
+    step_length::Float64
+    function SteppedWedge(cluster, steps, first_step, step_length)
+        steps >= 1 || throw(ArgumentError("steps must be at least 1"))
+        step_length > 0 || throw(ArgumentError("step_length must be positive"))
+        return new(cluster, steps, first_step, step_length)
+    end
+end
+
+SteppedWedge(;
+    cluster::Symbol = :community, steps::Integer, first_step::Real = 0.0,
+    step_length::Real
+) = SteppedWedge(cluster, steps, first_step, step_length)
+
+"""
+    crossover_time(design::SteppedWedge, step)
+
+The time at which clusters allocated to `step` (from 1) cross over to
+vaccination.
+"""
+crossover_time(d::SteppedWedge, step::Integer) = d.first_step + (step - 1) * d.step_length
+
+"""
+    person_table(simulation; event = :infection, columns = ())
 
 A table with one row per person in a simulated population, the input of
 [`trial_data`](@ref) and [`test_negative_data`](@ref). Methods are defined in
@@ -138,8 +174,9 @@ With EpiBranch.jl loaded, `simulation` is the state `simulate` returns, and the
 table has the columns `id`, `arm` (`missing` for people outside a trial),
 `vaccinated`, `index` (`true` for the cases that started the outbreak) and
 `event_time`: the time of infection, or with `event = :onset`, for example,
-the time recorded under `:onset_time`, and `NaN` for people without one. Times
-are kept as the simulation recorded them, not rounded to dates as in the line
+the time recorded under `:onset_time`, and `NaN` for people without one.
+`columns` lists further attributes to add, such as `(:community,)`. Times are
+kept as the simulation recorded them, not rounded to dates as in the line
 list.
 """
 function person_table end

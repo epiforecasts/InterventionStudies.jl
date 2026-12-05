@@ -1,0 +1,26 @@
+using DataFrames
+
+@testset "SteppedWedge trial_data by hand" begin
+    design = SteppedWedge(steps = 3, first_step = 10.0, step_length = 10.0)
+    @test crossover_time(design, 3) == 30.0
+    @test_throws ArgumentError SteppedWedge(steps = 0, step_length = 1.0)
+    table = DataFrame(
+        community = [1, 1, 2, 2],
+        crossover_time = [10.0, 10.0, 30.0, 30.0],
+        event_time = [5.0, 25.0, 12.0, NaN],
+    )
+    data = trial_data(table, design; count_from = 5.0, end_of_follow_up = 40.0)
+    # Person 1: case at 5, before crossover. Person 2: control until 10, then
+    # vaccine from 15, case at 25. Person 3: case at 12, before crossover at 30.
+    # Person 4: control until 30, vaccine from 35 to 40.
+    @test data.arm == ["control", "control", "vaccine", "control", "control", "vaccine"]
+    @test data.entry == [0.0, 0.0, 15.0, 0.0, 0.0, 35.0]
+    @test data.time == [5.0, 10.0, 25.0, 12.0, 30.0, 40.0]
+    @test data.event == [true, false, true, true, false, false]
+    @test data.cluster == [1, 1, 1, 2, 2, 2]
+
+    # A case while the vaccine takes effect counts in neither arm.
+    early = DataFrame(community = [1], crossover_time = [10.0], event_time = [12.0])
+    data = trial_data(early, design; count_from = 5.0, end_of_follow_up = 40.0)
+    @test data.arm == ["control"] && data.event == [false]
+end

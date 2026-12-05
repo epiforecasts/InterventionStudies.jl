@@ -50,3 +50,26 @@ end
         @test r.upper ≈ 1 - exp(reference[name].coef - z * reference[name].se) rtol = 1.0e-6
     end
 end
+
+@testset "Cox with delayed entry against R's survival package" begin
+    reference_dir = joinpath(@__DIR__, "reference")
+    raw = readdlm(joinpath(reference_dir, "cox_entry_data.csv"), ',', Any; header = true)[1]
+    data = DataFrame(raw, [:entry, :time, :event, :arm, :cluster, :stratum])
+    data.arm = replace.(string.(data.arm), "\"" => "")
+    data.event = data.event .== 1
+    ref = readdlm(joinpath(reference_dir, "cox_entry_reference.csv"), ',', Any; header = true)[1]
+    reference = Dict(replace(string(r[1]), "\"" => "") => (coef = Float64(r[2]), se = Float64(r[3])) for r in eachrow(ref))
+    z = 1.959963984540054
+    for (name, est) in (
+            "plain" => CoxHazardRatio(entry = :entry),
+            "strata" => CoxHazardRatio(entry = :entry, strata = :stratum),
+            "both" => CoxHazardRatio(entry = :entry, strata = :stratum, cluster = :cluster),
+        )
+        r = estimate_effect(est, data)
+        @test r.effect ≈ 1 - exp(reference[name].coef) rtol = 1.0e-6
+        @test r.lower ≈ 1 - exp(reference[name].coef + z * reference[name].se) rtol = 1.0e-6
+    end
+    bad = copy(data)
+    bad.entry[1] = bad.time[1]
+    @test_throws ArgumentError estimate_effect(CoxHazardRatio(entry = :entry), bad)
+end

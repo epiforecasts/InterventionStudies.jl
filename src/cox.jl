@@ -1,5 +1,5 @@
 """
-    CoxHazardRatio(; strata = nothing, cluster = nothing)
+    CoxHazardRatio(; strata = nothing, cluster = nothing, entry = nothing)
 
 Efficacy as one minus the hazard ratio (vaccine over control) from a Cox
 proportional hazards model with the arm as its only covariate, with a Wald
@@ -13,15 +13,21 @@ the baseline hazard may differ: each stratum has its own baseline hazard,
 while the hazard ratio is shared. `cluster` names a column of the unit of
 randomisation, such as the ring or community, and replaces the model-based
 standard error with the robust one of Lin and Wei, summed over clusters, which
-allows for correlated outcomes within a cluster.
+allows for correlated outcomes within a cluster. `entry` names a column of the
+time each row enters the risk set, for data in which a person contributes
+several rows, such as a stepped-wedge trial in which their arm changes; a row
+is at risk at times after `entry` up to its `time`.
 """
 struct CoxHazardRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
     cluster::Union{Nothing, Symbol}
+    entry::Union{Nothing, Symbol}
 end
 
-CoxHazardRatio(; strata::Union{Nothing, Symbol} = nothing, cluster::Union{Nothing, Symbol} = nothing) =
-    CoxHazardRatio(strata, cluster)
+CoxHazardRatio(;
+    strata::Union{Nothing, Symbol} = nothing, cluster::Union{Nothing, Symbol} = nothing,
+    entry::Union{Nothing, Symbol} = nothing
+) = CoxHazardRatio(strata, cluster, entry)
 
 """
     estimate_effect(estimator::CoxHazardRatio, data; level = 0.95)
@@ -37,15 +43,20 @@ function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
     x = [string(a) == "vaccine" for a in columns.arm]
     time = Float64.(columns.time)
     event = collect(Bool, columns.event)
+    entry = est.entry === nothing ? fill(-Inf, length(x)) :
+        Float64.(Tables.getcolumn(columns, est.entry))
+    all(entry .< time) ||
+        throw(ArgumentError("every row must enter the risk set before its time"))
     if !any(event .& x) || !any(event .& .!x)
         return (effect = NaN, lower = NaN, upper = NaN)
     end
-    strata = _groups(columns, est.strata, length(x))
-    beta, information = _cox_fit(x, time, event, strata)
+    strata = _strata_rows(_groups(columns, est.strata, length(x)))
+    sets = [_risk_sets(rows, x, entry, time, event) for rows in strata]
+    beta, information = _cox_fit(reduce(vcat, sets))
     se = if est.cluster === nothing
         1 / sqrt(information)
     else
-        residuals = _cox_score_residuals(beta, x, time, event, strata)
+        residuals = _cox_score_residuals(beta, strata, sets, x, entry, time, event)
         clusters = _groups(columns, est.cluster, length(x))
         totals = Dict{eltype(clusters), Float64}()
         for (c, r) in zip(clusters, residuals)
@@ -59,42 +70,40 @@ end
 _groups(columns, ::Nothing, n) = fill(1, n)
 _groups(columns, name::Symbol, n) = collect(Tables.getcolumn(columns, name))
 
-# The rows of each stratum ordered by time, latest first, so that a running
-# sum over the rows gives the risk set at each time.
-function _strata_rows(time, strata)
+function _strata_rows(strata)
     rows = Dict{eltype(strata), Vector{Int}}()
     for (i, s) in pairs(strata)
         push!(get!(rows, s, Int[]), i)
     end
-    return [sort(r; by = i -> time[i], rev = true) for r in values(rows)]
+    return collect(values(rows))
 end
 
-# Distinct event times in a stratum with, for each, the events in all and in
-# the vaccine arm, and the people at risk in each arm.
-function _risk_sets(rows, x, time, event)
-    sets = NamedTuple{
-        (:time, :events, :events_x, :at_risk_0, :at_risk_1),
-        Tuple{Float64, Int, Int, Int, Int},
-    }[]
-    n0 = n1 = 0
-    k = 1
-    while k <= length(rows)
-        t = time[rows[k]]
-        d = d1 = 0
-        while k <= length(rows) && time[rows[k]] == t
-            i = rows[k]
-            x[i] ? (n1 += 1) : (n0 += 1)
-            d += event[i]
-            d1 += event[i] & x[i]
-            k += 1
-        end
-        d > 0 && push!(sets, (time = t, events = d, events_x = d1, at_risk_0 = n0, at_risk_1 = n1))
+# Distinct event times in a stratum, in order, with for each the events in all
+# and in the vaccine arm, and the rows at risk in each arm: those that entered
+# before the time and leave at or after it.
+function _risk_sets(rows, x, entry, time, event)
+    times = sort!(unique(time[i] for i in rows if event[i]))
+    exits = [sort([time[i] for i in rows if x[i] == arm]) for arm in (false, true)]
+    entries = [sort([entry[i] for i in rows if x[i] == arm]) for arm in (false, true)]
+    at_risk(arm, t) = (length(exits[arm + 1]) - searchsortedfirst(exits[arm + 1], t) + 1) -
+        (length(entries[arm + 1]) - searchsortedfirst(entries[arm + 1], t) + 1)
+    events = zeros(Int, length(times))
+    events_x = zeros(Int, length(times))
+    for i in rows
+        event[i] || continue
+        k = searchsortedfirst(times, time[i])
+        events[k] += 1
+        events_x[k] += x[i]
     end
-    return reverse!(sets)
+    return [
+        (
+            time = t, events = events[k], events_x = events_x[k],
+            at_risk_0 = at_risk(false, t), at_risk_1 = at_risk(true, t),
+        ) for (k, t) in pairs(times)
+    ]
 end
 
-function _cox_fit(x, time, event, strata)
-    sets = reduce(vcat, [_risk_sets(r, x, time, event) for r in _strata_rows(time, strata)])
+function _cox_fit(sets)
     function score_information(beta)
         u = info = 0.0
         for s in sets
@@ -117,24 +126,27 @@ function _cox_fit(x, time, event, strata)
 end
 
 # Score residuals of Lin and Wei (1989), with Breslow's handling of ties, as R's
-# survival package computes them for its robust variance.
-function _cox_score_residuals(beta, x, time, event, strata)
+# survival package computes them for its robust variance. A row is at risk at
+# the event times after its entry up to its own time.
+function _cox_score_residuals(beta, strata, sets, x, entry, time, event)
     residuals = zeros(length(x))
     risk = exp(beta)
-    for rows in _strata_rows(time, strata)
-        sets = _risk_sets(rows, x, time, event)
-        times = [s.time for s in sets]
-        mean_x = [s.at_risk_1 * risk / (s.at_risk_0 + s.at_risk_1 * risk) for s in sets]
-        increment = [s.events / (s.at_risk_0 + s.at_risk_1 * risk) for s in sets]
-        a = cumsum(increment)
-        b = cumsum(increment .* mean_x)
+    for (rows, stratum_sets) in zip(strata, sets)
+        times = [s.time for s in stratum_sets]
+        mean_x = [s.at_risk_1 * risk / (s.at_risk_0 + s.at_risk_1 * risk) for s in stratum_sets]
+        increment = [s.events / (s.at_risk_0 + s.at_risk_1 * risk) for s in stratum_sets]
+        a = [0.0; cumsum(increment)]
+        b = [0.0; cumsum(increment .* mean_x)]
         for i in rows
-            k = searchsortedlast(times, time[i])
-            k == 0 && continue
+            last_time = searchsortedlast(times, time[i])
+            first_time = searchsortedlast(times, entry[i])
             weight = x[i] ? risk : 1.0
-            residuals[i] = -weight * (x[i] * a[k] - b[k])
+            residuals[i] = -weight * (
+                x[i] * (a[last_time + 1] - a[first_time + 1]) -
+                    (b[last_time + 1] - b[first_time + 1])
+            )
             if event[i]
-                residuals[i] += x[i] - mean_x[k]
+                residuals[i] += x[i] - mean_x[last_time]
             end
         end
     end

@@ -116,3 +116,56 @@ function trial_data(
     end
     return DataFrame(arm = arms, cluster = _narrow(clusters), time = times, event = events)
 end
+
+"""
+    trial_data(table, design::SteppedWedge; event_time = :event_time,
+               crossover = :crossover_time, cluster = design.cluster,
+               start = 0.0, count_from = 0.0, end_of_follow_up,
+               exclude = nothing)
+
+The analysis data of a stepped-wedge trial, on calendar time: up to two rows
+per person, one for the time before their cluster crosses over (arm
+`"control"`) and one from `count_from` after it (arm `"vaccine"`), with the
+columns `arm`, `cluster`, `entry` (when the row enters the risk set), `time`
+(when it leaves) and `event`. Cases between crossover and `count_from` after it,
+while the vaccine takes effect, are counted in neither arm, and the person is
+not followed further. `crossover` names the column of each person's crossover
+time. Follow-up runs from `start` to `end_of_follow_up`. Analyse with
+`CoxHazardRatio(entry = :entry, strata = :cluster)`.
+"""
+function trial_data(
+        table, design::SteppedWedge; event_time::Symbol = :event_time,
+        crossover::Symbol = :crossover_time, cluster::Symbol = design.cluster,
+        start::Real = 0.0, count_from::Real = 0.0, end_of_follow_up::Real,
+        exclude::Union{Nothing, Symbol} = nothing
+    )
+    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    end_of_follow_up > start ||
+        throw(ArgumentError("end_of_follow_up must be after start"))
+    arms, clusters, entries, times, events = String[], Any[], Float64[], Float64[], Bool[]
+    function add!(label, c, from, to, t)
+        to > from || return
+        push!(arms, label)
+        push!(clusters, c)
+        push!(entries, from)
+        push!(times, min(t, to))
+        return push!(events, t <= to)
+    end
+    for row in Tables.rows(table)
+        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+            continue
+        end
+        t = Tables.getcolumn(row, event_time)
+        t = ismissing(t) || isnan(t) ? Inf : t
+        t <= start && continue
+        c = Tables.getcolumn(row, cluster)
+        switch = Tables.getcolumn(row, crossover)
+        protected = switch + count_from
+        add!("control", c, start, min(switch, end_of_follow_up), t)
+        t > protected &&
+            add!("vaccine", c, max(start, protected), end_of_follow_up, t)
+    end
+    return DataFrame(
+        arm = arms, cluster = _narrow(clusters), entry = entries, time = times, event = events
+    )
+end

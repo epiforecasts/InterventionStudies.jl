@@ -15,3 +15,7 @@ Published simulation studies of outbreak trials, rerun with this package and Epi
 | Risk in the counting window, immediate arm | 0.45% (published code, 3,000 rings) | 0.31% |
 
 The estimate of efficacy agrees. The risks, and with them the sample size, are lower here because the published code enrols a ring at the first detection of any of its cases, while the paper's S1 Appendix, followed here, discards rings whose index case is never detected. In the published code a ring starts with 0.87 people exposed or infectious on average, against 0.64 here. With 115 rings per arm the cluster-level analysis detected the effect in 92.5% of trials, more than the 80% the sample size formula targets.
+
+## Bellan et al. (2015): false positives in stepped-wedge trials
+
+`stepped_wedge_false_positives.jl` checks a finding of Bellan et al. (2015, Lancet Infect Dis 15: 703-10): analysed with a Cox model, stepped-wedge trials had false-positive rates up to 0.09 when the trend in risk differed between clusters, while permutation tests kept the nominal rate. Their model of cluster hazards projected from Sierra Leone incidence is not rebuilt. Here 20 communities of 500 people each have their own epidemic, and the vaccine has no effect. Over 200 trials, a Cox model on calendar time with cluster-robust errors gave a false-positive rate of 0.135. A permutation test with 99 permutations gave 0.045.

@@ -9,16 +9,16 @@ module InterventionStudies
 
 using DataFrames: DataFrame
 using Distributions: Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
-using Random: Random, AbstractRNG
+using Random: Random, AbstractRNG, shuffle
 using Statistics: mean, var
 using Tables: Tables
 
-export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, add_design, person_table, trial_data
+export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, SteppedWedge, crossover_time, add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data
 export estimate_effect, operating_characteristics
-export intracluster_correlation, cluster_sample_size
+export intracluster_correlation, cluster_sample_size, permutation_test
 export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, z_statistic
 
 include("designs.jl")
@@ -31,5 +31,6 @@ include("operating_characteristics.jl")
 include("sequential.jl")
 include("test_negative.jl")
 include("sample_size.jl")
+include("permutation.jl")
 
 end
