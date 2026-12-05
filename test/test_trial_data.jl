@@ -34,7 +34,7 @@ end
 @testset "trial_data for a ring trial" begin
     table = DataFrame(
         arm = ["intervention", "intervention", "control", "control", "control"],
-        ring = [1, 1, 2, 2, 2], enrolment_time = [5.0, 5.0, 30.0, 30.0, 30.0],
+        cluster = [1, 1, 2, 2, 2], enrolment_time = [5.0, 5.0, 30.0, 30.0, 30.0],
         event_time = [12.0, 30.0, 45.0, 35.0, NaN],
     )
     design = RingTrial()

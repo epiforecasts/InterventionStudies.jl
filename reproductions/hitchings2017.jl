@@ -99,7 +99,7 @@ function simulate_trial(rng, n_rings)
         get(ind.state, :infectious_time, NaN) : NaN
     table = DataFrame(
         arm = [String(ind.state[:arm]) for ind in people],
-        ring = [ind.state[:ring] for ind in people],
+        cluster = [ind.state[:ring] for ind in people],
         enrolment_time = [ind.state[:enrolment_time] for ind in people],
         event_time = [onset(ind) for ind in people],
         index = [ind.state[:ring_index] for ind in people],

@@ -1,0 +1,45 @@
+using EpiBranch
+using DataFrames
+using Distributions
+using StableRNGs
+using Statistics
+
+# Contacts traced at depth one are exposed only by the index case, at times
+# that do not depend on the ring's arm, and the index case keeps exposing them
+# after the ring is enrolled because it is not isolated. Among ring members at
+# risk at enrolment, the risk of infection before the delayed arm is vaccinated
+# is then lower by the efficacy in the immediate arm.
+@testset "EpiBranch ring trial with rings formed by tracing" begin
+    efficacy = 0.7
+    design = RingTrial(; control_intervention_delay = 21.0)
+    outbreak = ModelSpec(
+        BranchingProcess(Poisson(20.0), Exponential(10.0));
+        attributes = [
+            clinical_presentation(incubation_period = LogNormal(1.0, 0.4));
+            transmission_traits(susceptibility = 0.08)
+        ],
+        interventions = [
+            ContactTracing(;
+                probability = 1.0, delay = Exponential(1.0),
+                eligibility = OnSymptomOnset(), action = FlagOnly(), depth = 1
+            ),
+        ]
+    )
+    model = add_design(outbreak, design, when -> RingVaccination(; efficacy, dose_delay = when))
+
+    estimates = Float64[]
+    for seed in 1:20
+        state = simulate(model; max_cases = 400, rng = StableRNG(seed))
+        table = person_table(state, design)
+        enrolled = table[.!ismissing.(table.arm), :]
+        @test all(length(unique(g.arm)) == 1 for g in groupby(enrolled, :cluster))
+        @test enrolled.intervention_time .- enrolled.enrolment_time ≈
+            ifelse.(enrolled.arm .== "intervention", 0.0, 21.0)
+        data = trial_data(state, design; count_from = 0.0, count_until = 21.0)
+        push!(estimates, estimate_effect(AttackRateRatio(), arm_counts(data; outcome = :event)).effect)
+    end
+    # Outbreaks that die out with a ring or two have no estimate.
+    finite = filter(isfinite, estimates)
+    @test length(finite) >= 10
+    @test median(finite) ≈ efficacy atol = 0.05
+end

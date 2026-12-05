@@ -1,121 +1,147 @@
 module InterventionStudiesEpiBranchExt
 
 using EpiBranch: EpiBranch, AbstractIntervention, ModelSpec, SimulationState,
-    individuals, is_infected, group_attribute
+    individuals, is_infected, is_traced, is_vaccinated, group_attribute
 using DataFrames: DataFrame
-using InterventionStudies: InterventionStudies, IndividuallyRandomised, ClusterRandomised,
-    SteppedWedge, crossover_time
+using Random: Xoshiro
+using InterventionStudies: InterventionStudies, AbstractDesign, AbstractUnit,
+    Individuals, Clusters, Rings, allocation_unit, assign, receives_intervention
 
-function InterventionStudies.add_design(
-        model::ModelSpec, design::IndividuallyRandomised, intervention
+function InterventionStudies.add_design(model::ModelSpec, design::AbstractDesign, intervention)
+    unit = allocation_unit(design)
+    attributes, allocation = _allocation(unit, design)
+    return ModelSpec(
+        model;
+        attributes = [EpiBranch.attributes(model); attributes],
+        interventions = [
+            EpiBranch.interventions(model); allocation;
+            _interventions(intervention, _intervention_time(unit))
+        ]
     )
-    randomise = (rng, ind) -> begin
-        arm = rand(rng) < design.allocation ? :intervention : :control
-        ind.state[:arm] = arm
-        ind.state[:intervention_time] = arm === :intervention ?
-            design.intervention_time : design.control_intervention_time
-    end
-    return _compose(model, [randomise], intervention)
 end
 
-function InterventionStudies.add_design(
-        model::ModelSpec, design::ClusterRandomised, intervention
-    )
-    # group_attribute holds numbers only, so the cluster's arm is drawn as an
-    # indicator and turned into the arm by the next attribute.
-    draw = group_attribute(
-        :intervention_cluster; group_key = design.cluster,
-        value = (rng, ind) -> float(rand(rng) < design.allocation)
-    )
-    assign = (rng, ind) -> begin
-        arm = ind.state[:intervention_cluster] == 1 ? :intervention : :control
-        eligible = rand(rng) < design.coverage
-        ind.state[:arm] = arm
-        ind.state[:eligible] = eligible
-        ind.state[:intervention_time] = !eligible ? Inf :
-            arm === :intervention ? design.intervention_time :
-            design.control_intervention_time
-    end
-    return _compose(model, [draw, assign], intervention)
+_interventions(iv::AbstractIntervention, when) = AbstractIntervention[iv]
+_interventions(ivs::AbstractVector{<:AbstractIntervention}, when) = ivs
+_interventions(build, when) = _interventions(build(when), when)
+
+function _record!(ind, design, allocation, rng)
+    eligible = receives_intervention(design, rng)
+    ind.state[:arm] = allocation.arm
+    ind.state[:eligible] = eligible
+    ind.state[:intervention_time] = eligible ? Float64(allocation.intervention_time) : Inf
+    return nothing
 end
 
-function InterventionStudies.add_design(
-        model::ModelSpec, design::SteppedWedge, intervention
-    )
-    draw = group_attribute(
-        :crossover_step; group_key = design.cluster,
-        value = (rng, ind) -> float(rand(rng, 1:design.steps))
-    )
-    assign = (rng, ind) -> begin
-        t = crossover_time(design, Int(ind.state[:crossover_step]))
-        ind.state[:crossover_time] = t
-        ind.state[:intervention_time] = t
-    end
-    return _compose(model, [draw, assign], intervention)
+# Each person draws their own allocation as they are created.
+function _allocation(::Individuals, design)
+    allocate = (rng, ind) -> _record!(ind, design, assign(design, rng), rng)
+    return Any[allocate], AbstractIntervention[]
 end
 
-_intervention_time(rng, ind) = ind.state[:intervention_time]
+# group_attribute holds numbers only, so each cluster draws a seed, and its
+# members draw the cluster's allocation from a generator built from that seed:
+# the same allocation for all of them, of whatever form the design returns.
+function _allocation(unit::Clusters, design)
+    seed = group_attribute(
+        :_allocation_seed; group_key = unit.key,
+        value = (rng, ind) -> Float64(rand(rng, UInt32))
+    )
+    allocate = (rng, ind) -> begin
+        cluster_rng = Xoshiro(UInt32(ind.state[:_allocation_seed]))
+        _record!(ind, design, assign(design, cluster_rng), rng)
+        ind.state[:cluster] = ind.state[unit.key]
+    end
+    return Any[seed, allocate], AbstractIntervention[]
+end
 
-_interventions(iv::AbstractIntervention) = [iv]
-_interventions(ivs::AbstractVector{<:AbstractIntervention}) = ivs
-_interventions(build) = _interventions(build(_intervention_time))
+# Rings are formed by tracing, so their allocation is drawn by an intervention
+# that sees each case's contacts as the case settles, before anyone is traced.
+function _allocation(::Rings, design)
+    eligibility = (rng, ind) -> (ind.state[:eligible] = receives_intervention(design, rng))
+    return Any[eligibility], AbstractIntervention[_RingAllocation(design)]
+end
 
-_compose(model, attributes, intervention) = ModelSpec(
-    model;
-    attributes = [EpiBranch.attributes(model); attributes],
-    interventions = [EpiBranch.interventions(model); _interventions(intervention)]
-)
+_intervention_time(::AbstractUnit) = (rng, ind) -> ind.state[:intervention_time]
+_intervention_time(::Rings) = (rng, ind) -> begin
+    allocation = _ring_allocation(ind)
+    allocation === nothing || !ind.state[:eligible] ? Inf : Float64(allocation.intervention_time)
+end
+
+# Draws the allocation of the ring each case would start if detected, and
+# passes it to the case's contacts with the allocations of the rings the case
+# belongs to. Tracing at depth two reaches contacts of contacts, so each person
+# keeps the allocations of their infector's ring and of their infector's
+# infector's ring; the ring that enrols them, `:traced_by`, is one of these.
+struct _RingAllocation{D} <: AbstractIntervention
+    design::D
+end
+
+const _RING_DEPTH = 2
+
+function EpiBranch.trace_contacts!(r::_RingAllocation, state, infector, contacts)
+    own = get!(() -> Pair{Int, Any}[], infector.state, :ring_allocations)
+    if isempty(own) || first(own[1]) != infector.id
+        rng = EpiBranch.stream(state.rng, infector.id, :ring_allocation)
+        pushfirst!(own, infector.id => assign(r.design, rng))
+    end
+    passed = own[1:min(end, _RING_DEPTH)]
+    for contact in contacts
+        allocations = get!(() -> Pair{Int, Any}[], contact.state, :ring_allocations)
+        for p in passed
+            any(q -> first(q) == first(p), allocations) || push!(allocations, p)
+        end
+    end
+    return nothing
+end
+
+function _ring_allocation(ind)
+    is_traced(ind) || return nothing
+    ring = ind.state[:traced_by]
+    for (id, allocation) in get(ind.state, :ring_allocations, ())
+        id == ring && return allocation
+    end
+    return nothing
+end
 
 function InterventionStudies.person_table(
-        state::SimulationState; event::Symbol = :infection, columns = ()
+        state::SimulationState, design = nothing; event::Symbol = :infection,
+        columns = ()
     )
     people = individuals(state)
     table = DataFrame(
         id = [ind.id for ind in people],
-        arm = [haskey(ind.state, :arm) ? String(ind.state[:arm]) : missing for ind in people],
-        vaccinated = [get(ind.state, :vaccinated, false) === true for ind in people],
         index = [get(ind.state, :index, false) === true for ind in people],
         event_time = [_event_time(ind, event) for ind in people],
+        vaccinated = [is_vaccinated(ind) for ind in people],
     )
+    design === nothing || _allocation_columns!(table, people, allocation_unit(design))
     for key in columns
         table[!, key] = [get(ind.state, key, missing) for ind in people]
     end
     return table
 end
 
-function InterventionStudies.trial_data(
-        state::SimulationState, design::IndividuallyRandomised;
-        event::Symbol = :infection, kwargs...
-    )
-    return InterventionStudies.trial_data(
-        InterventionStudies.person_table(state; event), design;
-        event_time = :event_time, exclude = :index, kwargs...
-    )
+function _allocation_columns!(table, people, unit::Union{Individuals, Clusters})
+    table.arm = [String(ind.state[:arm]) for ind in people]
+    table.intervention_time = [Float64(ind.state[:intervention_time]) for ind in people]
+    table.eligible = [ind.state[:eligible] for ind in people]
+    unit isa Clusters && (table.cluster = [ind.state[:cluster] for ind in people])
+    return table
 end
 
-function InterventionStudies.trial_data(
-        state::SimulationState, design::ClusterRandomised;
-        event::Symbol = :infection, kwargs...
-    )
-    table = InterventionStudies.person_table(state; event)
-    people = individuals(state)
-    table.cluster = [get(ind.state, design.cluster, missing) for ind in people]
-    table.eligible = [get(ind.state, :eligible, false) for ind in people]
-    return InterventionStudies.trial_data(
-        table, design; cluster = :cluster, eligible = :eligible,
-        event_time = :event_time, exclude = :index, kwargs...
-    )
-end
-
-function InterventionStudies.trial_data(
-        state::SimulationState, design::SteppedWedge; event::Symbol = :infection, kwargs...
-    )
-    table = InterventionStudies.person_table(
-        state; event, columns = (design.cluster, :crossover_time)
-    )
-    return InterventionStudies.trial_data(
-        table, design; event_time = :event_time, exclude = :index, kwargs...
-    )
+function _allocation_columns!(table, people, ::Rings)
+    allocations = [_ring_allocation(ind) for ind in people]
+    enrolled = allocations .!== nothing
+    enrolment = [e ? Float64(ind.state[:trace_time]) : NaN for (ind, e) in zip(people, enrolled)]
+    table.arm = [a === nothing ? missing : String(a.arm) for a in allocations]
+    table.eligible = [ind.state[:eligible] for ind in people]
+    table.intervention_time = [
+        a === nothing || !e ? Inf : t + a.intervention_time
+            for (a, e, t) in zip(allocations, table.eligible, enrolment)
+    ]
+    table.cluster = [e ? ind.state[:traced_by] : missing for (ind, e) in zip(people, enrolled)]
+    table.enrolment_time = enrolment
+    return table
 end
 
 function _event_time(ind, event::Symbol)

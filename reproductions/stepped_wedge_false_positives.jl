@@ -29,12 +29,12 @@ n_trials = 200
 cox_positive = permutation_positive = 0
 for _ in 1:n_trials
     state = simulate(model; n_initial = 60, rng)
-    table = person_table(state; columns = (:community, :crossover_time))
+    table = person_table(state, design)
     data = trial_data(table, design; end_of_follow_up = 200.0, exclude = :index)
     estimate = estimate_effect(cox, data)
     global cox_positive += !(estimate.lower <= 0 <= estimate.upper)
     test = permutation_test(
-        rng, table, design, cox; allocation = :crossover_time,
+        rng, table, design, cox; allocation = :intervention_time,
         n_permutations = 99, end_of_follow_up = 200.0, exclude = :index
     )
     global permutation_positive += test.p_value <= 0.05

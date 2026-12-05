@@ -39,7 +39,7 @@ end
     for _ in 1:100
         table = DataFrame(
             arm = repeat(vcat(fill("intervention", 5), fill("control", 5)); inner = 20),
-            community = repeat(1:10; inner = 20), eligible = trues(200),
+            cluster = repeat(1:10; inner = 20), eligible = trues(200),
             event_time = ifelse.(rand(rng, 200) .< 0.3, 1.0, NaN),
         )
         r = permutation_test(
@@ -49,6 +49,6 @@ end
         small += r.p_value <= 0.1
     end
     @test 0.03 <= small / 100 <= 0.2
-    bad = DataFrame(arm = ["intervention", "control"], community = [1, 1], eligible = [true, true], event_time = [1.0, NaN])
+    bad = DataFrame(arm = ["intervention", "control"], cluster = [1, 1], eligible = [true, true], event_time = [1.0, NaN])
     @test_throws ArgumentError permutation_test(rng, bad, design, ClusterRiskRatio(); allocation = :arm, end_of_follow_up = 2.0)
 end

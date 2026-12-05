@@ -13,7 +13,9 @@ using Random: Random, AbstractRNG, shuffle
 using Statistics: mean, var
 using Tables: Tables
 
-export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, SteppedWedge, crossover_time, add_design, person_table, trial_data
+export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, SteppedWedge, crossover_time
+export AbstractUnit, Individuals, Clusters, Rings
+export add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data
@@ -22,7 +24,9 @@ export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTria
 export intracluster_correlation, cluster_sample_size, permutation_test
 export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, crossing_probability, z_statistic
 
+include("interface.jl")
 include("designs.jl")
+include("simulators.jl")
 include("trial_data.jl")
 include("arm_counts.jl")
 include("estimators.jl")
@@ -34,5 +38,9 @@ include("test_negative.jl")
 include("sample_size.jl")
 include("permutation.jl")
 include("adaptive.jl")
+
+@static if VERSION >= v"1.11"
+    include("public.jl")
+end
 
 end

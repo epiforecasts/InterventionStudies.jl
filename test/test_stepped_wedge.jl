@@ -5,8 +5,8 @@ using DataFrames
     @test crossover_time(design, 3) == 30.0
     @test_throws ArgumentError SteppedWedge(steps = 0, step_length = 1.0)
     table = DataFrame(
-        community = [1, 1, 2, 2],
-        crossover_time = [10.0, 10.0, 30.0, 30.0],
+        cluster = [1, 1, 2, 2],
+        intervention_time = [10.0, 10.0, 30.0, 30.0],
         event_time = [5.0, 25.0, 12.0, NaN],
     )
     data = trial_data(table, design; count_from = 5.0, end_of_follow_up = 40.0)
@@ -20,7 +20,7 @@ using DataFrames
     @test data.cluster == [1, 1, 1, 2, 2, 2]
 
     # A case while the vaccine takes effect counts in neither arm.
-    early = DataFrame(community = [1], crossover_time = [10.0], event_time = [12.0])
+    early = DataFrame(cluster = [1], intervention_time = [10.0], event_time = [12.0])
     data = trial_data(early, design; count_from = 5.0, end_of_follow_up = 40.0)
     @test data.arm == ["control"] && data.event == [false]
 end

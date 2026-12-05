@@ -74,15 +74,19 @@ EpiBranch.is_eligible_for_isolation(::InInterventionArm, ind, state) =
     isolation = Isolation(; delay = 0.0, duration = Inf, eligibility = InInterventionArm())
     model = add_design(outbreak, design, isolation)
 
-    effects = Float64[]
+    # In a cluster with few index cases the outbreak can die out by chance, so
+    # the typical cluster is compared with the final size, not the pooled risk.
+    attack = Dict("intervention" => Float64[], "control" => Float64[])
     for seed in 1:12
         state = simulate(model; n_initial = 200, rng = StableRNG(seed))
         people = individuals(state)
         @test !any(is_isolated(ind) for ind in people if ind.state[:arm] === :control)
         @test any(is_isolated(ind) for ind in people if ind.state[:arm] === :intervention)
         data = trial_data(state, design; end_of_follow_up = 1000.0)
-        push!(effects, estimate_effect(AttackRateRatio(), arm_counts(data; outcome = :event)).effect)
+        for cluster in groupby(data, :cluster)
+            push!(attack[first(cluster.arm)], mean(cluster.event))
+        end
     end
-    expected = 1 - cluster_final_size(r0 / (1 + onset), 0.0) / cluster_final_size(r0, 0.0)
-    @test median(effects) ≈ expected atol = 0.03
+    @test median(attack["intervention"]) ≈ cluster_final_size(r0 / (1 + onset), 0.0) atol = 0.02
+    @test median(attack["control"]) ≈ cluster_final_size(r0, 0.0) atol = 0.02
 end

@@ -54,7 +54,7 @@ end
     model = homogeneous_trial(design; efficacy = 1 - theta, mode = LeakyMode(), n = 20_000, r0 = 1.5)
     rng = StableRNG(9)
     state = simulate(model; n_initial = 20, rng)
-    table = person_table(state)
+    table = person_table(state, design)
     @test nrow(table) == 20_000
     @test count(table.vaccinated) == count(coalesce.(table.arm .== "intervention", false))
     unvaccinated = table[.!table.vaccinated .& .!table.index, :]

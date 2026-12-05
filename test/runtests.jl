@@ -16,5 +16,6 @@ using Test
     include("test_epibranch_trial.jl")
     include("test_epibranch_cluster.jl")
     include("test_epibranch_stepped_wedge.jl")
+    include("test_epibranch_ring.jl")
     include("test_quality.jl")
 end

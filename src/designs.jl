@@ -1,12 +1,4 @@
 """
-    AbstractDesign
-
-Supertype of study designs. A design says who is allocated to which arm and
-when each arm receives the intervention.
-"""
-abstract type AbstractDesign end
-
-"""
     IndividuallyRandomised(; allocation = 0.5, intervention_time = 0.0,
                            control_intervention_time = Inf)
 
@@ -36,29 +28,10 @@ IndividuallyRandomised(;
     control_intervention_time::Real = Inf
 ) = IndividuallyRandomised(allocation, intervention_time, control_intervention_time)
 
-"""
-    add_design(model, design, intervention)
+allocation_unit(::IndividuallyRandomised) = Individuals()
+assign(d::IndividuallyRandomised, rng::AbstractRNG) =
+    _two_arm(rng, d.allocation, d.intervention_time, d.control_intervention_time)
 
-Add the allocation of `design` and its intervention to a transmission model,
-so that simulations of the model include the study.
-
-Methods are defined in package extensions for the simulators that support
-them. With EpiBranch.jl loaded, `model` is an `EpiBranch.ModelSpec`. Each
-person gets the attributes `:arm` (`:intervention` or `:control`) and
-`:intervention_time`, the time at which they receive the intervention under
-the design (`Inf` for never).
-
-`intervention` is any EpiBranch intervention, or a vector of them, added to
-the model as it is; to act on one arm only, it reads `:arm` or
-`:intervention_time`, for instance through its eligibility rule. It can also
-be a function that takes a `(rng, individual)` callable returning each
-person's intervention time and builds the intervention from it:
-
-```julia
-add_design(model, design, when -> MassVaccination(; eligibility_time = when, efficacy = 0.6))
-```
-"""
-function add_design end
 
 """
     ClusterRandomised(; cluster = :community, allocation = 0.5, coverage = 1.0,
@@ -99,29 +72,31 @@ ClusterRandomised(;
     intervention_time::Real = 0.0, control_intervention_time::Real = Inf
 ) = ClusterRandomised(cluster, allocation, coverage, intervention_time, control_intervention_time)
 
+allocation_unit(d::ClusterRandomised) = Clusters(d.cluster)
+assign(d::ClusterRandomised, rng::AbstractRNG) =
+    _two_arm(rng, d.allocation, d.intervention_time, d.control_intervention_time)
+receives_intervention(d::ClusterRandomised, rng::AbstractRNG) = rand(rng) < d.coverage
+
 """
-    RingTrial(; ring = :ring, enrolment = :enrolment_time, allocation = 0.5,
-              intervention_delay = 0.0, control_intervention_delay = 21.0)
+    RingTrial(; allocation = 0.5, intervention_delay = 0.0,
+              control_intervention_delay = 21.0)
 
 A ring trial with immediate against delayed intervention, as in the ring
-vaccination trial Ebola ça Suffit. Each ring, the contacts (and possibly contacts of contacts)
-of a detected case, is enrolled when that case is detected and allocated to
-immediate intervention with probability `allocation`. Rings allocated to
-immediate intervention receive it `intervention_delay` after enrolment, the
-others `control_intervention_delay` after it. `ring` and `enrolment` name the
-attributes that hold each person's ring and its enrolment time.
+vaccination trial Ebola ça Suffit. Each ring, the contacts (and possibly
+contacts of contacts) of a detected case, is enrolled when they are traced and
+allocated to immediate intervention with probability `allocation`. Rings
+allocated to immediate intervention receive it `intervention_delay` after
+enrolment, the others `control_intervention_delay` after it. The arms are
+labelled `"intervention"` (immediate) and `"control"` (delayed).
 
 Rings are enrolled at different times, so follow-up is counted from each ring's
-own enrolment; see [`trial_data`](@ref). The arms are labelled `"intervention"`
-(immediate) and `"control"` (delayed).
+own enrolment; see [`trial_data`](@ref).
 """
 struct RingTrial <: AbstractDesign
-    ring::Symbol
-    enrolment::Symbol
     allocation::Float64
     intervention_delay::Float64
     control_intervention_delay::Float64
-    function RingTrial(ring, enrolment, allocation, intervention_delay, control_intervention_delay)
+    function RingTrial(allocation, intervention_delay, control_intervention_delay)
         0 < allocation < 1 ||
             throw(ArgumentError("allocation must be between 0 and 1"))
         intervention_delay >= 0 ||
@@ -129,14 +104,18 @@ struct RingTrial <: AbstractDesign
         control_intervention_delay > intervention_delay || throw(
             ArgumentError("control_intervention_delay must be longer than intervention_delay")
         )
-        return new(ring, enrolment, allocation, intervention_delay, control_intervention_delay)
+        return new(allocation, intervention_delay, control_intervention_delay)
     end
 end
 
 RingTrial(;
-    ring::Symbol = :ring, enrolment::Symbol = :enrolment_time, allocation::Real = 0.5,
-    intervention_delay::Real = 0.0, control_intervention_delay::Real = 21.0
-) = RingTrial(ring, enrolment, allocation, intervention_delay, control_intervention_delay)
+    allocation::Real = 0.5, intervention_delay::Real = 0.0,
+    control_intervention_delay::Real = 21.0
+) = RingTrial(allocation, intervention_delay, control_intervention_delay)
+
+allocation_unit(::RingTrial) = Rings()
+assign(d::RingTrial, rng::AbstractRNG) =
+    _two_arm(rng, d.allocation, d.intervention_delay, d.control_intervention_delay)
 
 """
     SteppedWedge(; cluster = :community, steps, first_step = 0.0, step_length)
@@ -174,20 +153,8 @@ the intervention.
 """
 crossover_time(d::SteppedWedge, step::Integer) = d.first_step + (step - 1) * d.step_length
 
-"""
-    person_table(simulation; event = :infection, columns = ())
-
-A table with one row per person in a simulated population, the input of
-[`trial_data`](@ref) and [`test_negative_data`](@ref). Methods are defined in
-package extensions for the simulators that support them.
-
-With EpiBranch.jl loaded, `simulation` is the state `simulate` returns, and the
-table has the columns `id`, `arm` (`missing` for people outside a trial),
-`vaccinated`, `index` (`true` for the cases that started the outbreak) and
-`event_time`: the time of infection, or with `event = :onset`, for example,
-the time recorded under `:onset_time`, and `NaN` for people without one.
-`columns` lists further attributes to add, such as `(:community,)`. Times are
-kept as the simulation recorded them, not rounded to dates as in the line
-list.
-"""
-function person_table end
+allocation_unit(d::SteppedWedge) = Clusters(d.cluster)
+function assign(d::SteppedWedge, rng::AbstractRNG)
+    step = rand(rng, 1:d.steps)
+    return (arm = Symbol(:step_, step), intervention_time = crossover_time(d, step))
+end

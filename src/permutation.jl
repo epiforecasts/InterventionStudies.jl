@@ -1,11 +1,11 @@
 """
     permutation_test(rng, table, design, estimator; allocation,
-                     cluster = design.cluster, n_permutations = 999,
+                     cluster = :cluster, n_permutations = 999,
                      trial_kwargs...)
 
 A permutation (randomisation) test of no effect for a cluster-randomised
 design. The allocation of clusters, the column `allocation` of `table` (such
-as `:arm` or `:crossover_time`), is shuffled among the clusters
+as `:arm`, or `:intervention_time` for a stepped-wedge trial), is shuffled among the clusters
 `n_permutations` times. Each time the trial data are rebuilt with
 [`trial_data`](@ref) (with `trial_kwargs`) and analysed with `estimator`. The
 p-value is the share of permutations, counting the observed allocation, whose
@@ -18,7 +18,7 @@ Returns a named tuple `(p_value, z)` with the observed z-statistic.
 """
 function permutation_test(
         rng::AbstractRNG, table, design::AbstractDesign, estimator::AbstractEstimator;
-        allocation::Symbol, cluster::Symbol = design.cluster,
+        allocation::Symbol, cluster::Symbol = :cluster,
         n_permutations::Integer = 999, trial_kwargs...
     )
     n_permutations >= 1 || throw(ArgumentError("n_permutations must be at least 1"))
@@ -33,7 +33,7 @@ function permutation_test(
     end
     keys_ = collect(keys(by_cluster))
     statistic(vs) = abs(
-        z_statistic(estimate_effect(estimator, trial_data(vs, design; cluster, trial_kwargs...)))
+        z_statistic(estimate_effect(estimator, analysis_data(vs, design; cluster, trial_kwargs...)))
     )
     observed = statistic(table)
     permuted = DataFrame(table)

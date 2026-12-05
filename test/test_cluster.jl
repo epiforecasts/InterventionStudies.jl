@@ -11,7 +11,7 @@ using Statistics
 
     table = DataFrame(
         arm = ["intervention", "intervention", "control", "control"],
-        community = [1, 1, 2, 2], eligible = [true, false, true, true],
+        cluster = [1, 1, 2, 2], eligible = [true, false, true, true],
         event_time = [2.0, NaN, 5.0, 20.0],
     )
     data = trial_data(table, d; end_of_follow_up = 10.0)
