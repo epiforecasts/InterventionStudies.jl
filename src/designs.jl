@@ -89,6 +89,45 @@ ClusterRandomised(;
 ) = ClusterRandomised(cluster, allocation, coverage, vaccination_time, control_vaccination_time)
 
 """
+    RingTrial(; ring = :ring, enrolment = :enrolment_time, allocation = 0.5,
+              vaccination_delay = 0.0, control_vaccination_delay = 21.0)
+
+A ring vaccination trial with immediate against delayed vaccination, as in
+Ebola ça Suffit. Each ring, the contacts (and possibly contacts of contacts)
+of a detected case, is enrolled when that case is detected and allocated to
+immediate vaccination with probability `allocation`. Rings allocated to
+immediate vaccination are vaccinated `vaccination_delay` after enrolment, the
+others `control_vaccination_delay` after it. `ring` and `enrolment` name the
+attributes that hold each person's ring and its enrolment time.
+
+Rings are enrolled at different times, so follow-up is counted from each ring's
+own enrolment; see [`trial_data`](@ref). The arms are labelled `"vaccine"`
+(immediate) and `"control"` (delayed).
+"""
+struct RingTrial <: AbstractDesign
+    ring::Symbol
+    enrolment::Symbol
+    allocation::Float64
+    vaccination_delay::Float64
+    control_vaccination_delay::Float64
+    function RingTrial(ring, enrolment, allocation, vaccination_delay, control_vaccination_delay)
+        0 < allocation < 1 ||
+            throw(ArgumentError("allocation must be between 0 and 1"))
+        vaccination_delay >= 0 ||
+            throw(ArgumentError("vaccination_delay must not be negative"))
+        control_vaccination_delay > vaccination_delay || throw(
+            ArgumentError("control_vaccination_delay must be longer than vaccination_delay")
+        )
+        return new(ring, enrolment, allocation, vaccination_delay, control_vaccination_delay)
+    end
+end
+
+RingTrial(;
+    ring::Symbol = :ring, enrolment::Symbol = :enrolment_time, allocation::Real = 0.5,
+    vaccination_delay::Real = 0.0, control_vaccination_delay::Real = 21.0
+) = RingTrial(ring, enrolment, allocation, vaccination_delay, control_vaccination_delay)
+
+"""
     person_table(simulation; event = :infection)
 
 A table with one row per person in a simulated population, the input of

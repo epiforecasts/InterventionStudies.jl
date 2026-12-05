@@ -30,3 +30,20 @@ end
     @test_throws ArgumentError trial_data(table, design; end_of_follow_up = 1.0, count_from = 2.0)
     @test_throws ArgumentError trial_data(table, design; end_of_follow_up = 1.0, count_from = -1.0)
 end
+
+@testset "trial_data for a ring trial" begin
+    table = DataFrame(
+        arm = ["vaccine", "vaccine", "control", "control", "control"],
+        ring = [1, 1, 2, 2, 2], enrolment_time = [5.0, 5.0, 30.0, 30.0, 30.0],
+        event_time = [12.0, 30.0, 45.0, 35.0, NaN],
+    )
+    design = RingTrial()
+    data = trial_data(table, design; count_from = 10.0, count_until = 30.0)
+    # Ring 1 is followed from day 15 to day 35 and ring 2 from day 40 to day
+    # 60, so the cases on days 12 and 35 came before follow-up.
+    @test data.cluster == [1, 2, 2]
+    @test data.event == [true, true, false]
+    @test data.time == [15.0, 5.0, 20.0]
+    @test_throws ArgumentError trial_data(table, design)
+    @test_throws ArgumentError RingTrial(control_vaccination_delay = 0.0)
+end

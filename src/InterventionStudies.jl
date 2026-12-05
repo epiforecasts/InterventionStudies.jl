@@ -13,11 +13,12 @@ using Random: Random, AbstractRNG
 using Statistics: mean, var
 using Tables: Tables
 
-export AbstractDesign, IndividuallyRandomised, ClusterRandomised, add_design, person_table, trial_data
+export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data
 export estimate_effect, operating_characteristics
+export intracluster_correlation, cluster_sample_size
 export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, z_statistic
 
 include("designs.jl")
@@ -29,5 +30,6 @@ include("cluster_estimators.jl")
 include("operating_characteristics.jl")
 include("sequential.jl")
 include("test_negative.jl")
+include("sample_size.jl")
 
 end

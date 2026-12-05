@@ -68,3 +68,51 @@ function _trial_data(
 end
 
 _narrow(v) = isempty(v) ? v : collect(mapreduce(typeof, promote_type, v), v)
+
+"""
+    trial_data(table, design::RingTrial; arm = :arm, event_time = :event_time,
+               ring = design.ring, enrolment = design.enrolment,
+               count_from = 10.0, count_until = Inf, exclude = nothing)
+
+The analysis data of a ring trial: one row per ring member, with the columns
+`arm`, `cluster` (the ring), `time` and `event`. Each ring is followed from
+its own enrolment: a case counts if its event falls between `count_from` and
+`count_until` after enrolment, and `time` is measured from `count_from` after
+enrolment. Members with an event before that are left out. The window can
+extend past the vaccination of the delayed arm, because vaccination protects
+only after a delay; Ebola ça Suffit counted cases from day 10 after
+randomisation in both arms.
+"""
+function trial_data(
+        table, design::RingTrial; arm::Symbol = :arm, event_time::Symbol = :event_time,
+        ring::Symbol = design.ring, enrolment::Symbol = design.enrolment,
+        count_from::Real = 10.0, count_until::Real = Inf,
+        exclude::Union{Nothing, Symbol} = nothing
+    )
+    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    count_until > count_from ||
+        throw(ArgumentError("count_until must be after count_from"))
+    isfinite(count_until) ||
+        throw(ArgumentError("follow-up needs a finite count_until"))
+    arms, clusters, times, events = String[], Any[], Float64[], Bool[]
+    for row in Tables.rows(table)
+        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+            continue
+        end
+        label = Tables.getcolumn(row, arm)
+        ismissing(label) && continue
+        label = string(label)
+        label in ("vaccine", "control") || continue
+        start = Tables.getcolumn(row, enrolment) + count_from
+        stop = Tables.getcolumn(row, enrolment) + count_until
+        t = Tables.getcolumn(row, event_time)
+        has_event = !ismissing(t) && !isnan(t)
+        has_event && t < start && continue
+        event = has_event && t <= stop
+        push!(arms, label)
+        push!(clusters, Tables.getcolumn(row, ring))
+        push!(times, (event ? t : stop) - start)
+        push!(events, event)
+    end
+    return DataFrame(arm = arms, cluster = _narrow(clusters), time = times, event = events)
+end

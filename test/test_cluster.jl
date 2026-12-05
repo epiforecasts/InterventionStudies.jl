@@ -61,3 +61,24 @@ end
     @test 0.92 <= covered / reps <= 0.98
     @test naive / reps < 0.85
 end
+
+@testset "intracluster correlation and sample size" begin
+    # Beta-binomial clusters: the intracluster correlation is 1 / (a + b + 1).
+    rng = StableRNG(17)
+    a, b, k, m = 2.0, 8.0, 10_000, 30
+    risks = rand(rng, Beta(a, b), k)
+    cases = rand.(rng, Binomial.(m, risks))
+    data = DataFrame(
+        cluster = repeat(1:k; inner = m),
+        event = reduce(vcat, [vcat(trues(c), falses(m - c)) for c in cases]),
+    )
+    @test intracluster_correlation(data) ≈ 1 / (a + b + 1) atol = 0.01
+    independent = DataFrame(cluster = repeat(1:k; inner = m), event = rand(rng, k * m) .< 0.2)
+    @test intracluster_correlation(independent) ≈ 0 atol = 0.01
+
+    # By hand, with the two-proportion formula.
+    z = quantile(Normal(), 0.975) + quantile(Normal(), 0.8)
+    people = z^2 * (0.2 * 0.8 + 0.1 * 0.9) / 0.1^2
+    @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.0) == ceil(Int, people / 10)
+    @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.1) == ceil(Int, people / 10 * 1.9)
+end
