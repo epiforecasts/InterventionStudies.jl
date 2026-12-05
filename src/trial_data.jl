@@ -26,7 +26,8 @@ function analysis_data end
 
 """
     analysis_data(table, design; arm = :arm, event_time = :event_time,
-               count_from = 0.0, end_of_follow_up = Inf, exclude = nothing)
+               count_from = 0.0, end_of_follow_up = Inf, analysis_time = Inf,
+               exclude = nothing)
 
 The analysis data of a trial, with one row per participant and the columns
 `arm` (a string), `time` (time at risk from the start of follow-up) and
@@ -46,7 +47,8 @@ intervention, so that cases occurring before the intervention protects are not
 counted. People with an event before then were not at risk at the start of
 follow-up and are left out. Follow-up ends at `end_of_follow_up`, on the same
 clock as the event times, or when the control arm receives the intervention,
-whichever is earlier.
+whichever is earlier. An interim analysis at `analysis_time` sees only the
+events up to then, and follow-up ends there too.
 """
 function analysis_data(table, design::IndividuallyRandomised; kwargs...)
     return _trial_data(table, design, NamedTuple(); kwargs...)
@@ -62,7 +64,8 @@ end
 function _trial_data(
         table, design, extra_columns::NamedTuple; arm::Symbol = :arm,
         event_time::Symbol = :event_time, count_from::Real = 0.0,
-        end_of_follow_up::Real = Inf, exclude::Union{Nothing, Symbol} = nothing
+        end_of_follow_up::Real = Inf, analysis_time::Real = Inf,
+        exclude::Union{Nothing, Symbol} = nothing
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
     start = design.intervention_time + count_from
@@ -71,9 +74,10 @@ function _trial_data(
         throw(ArgumentError("follow-up must end after it starts"))
     isfinite(stop) ||
         throw(ArgumentError("follow-up needs a finite end_of_follow_up"))
+    stop = min(stop, analysis_time)
     arms, times, events = String[], Float64[], Bool[]
     extra = map(_ -> Any[], extra_columns)
-    for row in Tables.rows(table)
+    for row in (stop > start ? Tables.rows(table) : ())
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
@@ -100,7 +104,8 @@ _narrow(v) = isempty(v) ? v : collect(mapreduce(typeof, promote_type, v), v)
 """
     analysis_data(table, design::RingTrial; arm = :arm, event_time = :event_time,
                ring = :cluster, enrolment = :enrolment_time,
-               count_from = 10.0, count_until = Inf, exclude = nothing)
+               count_from = 10.0, count_until = Inf, analysis_time = Inf,
+               exclude = nothing)
 
 The analysis data of a ring trial, with one row per ring member and the
 columns `arm`, `cluster` (the ring), `time` and `event`. Each ring is followed
@@ -108,7 +113,9 @@ from its own enrolment. A case counts if its event falls between `count_from`
 and `count_until` after enrolment, and `time` is measured from `count_from`
 after enrolment. Members with an event before then are left out. The keywords
 `ring` and `enrolment` name the columns with the ring of each member and its
-enrolment time.
+enrolment time. An interim analysis at `analysis_time` sees only the events up
+to then: rings are followed until then at most, and rings whose follow-up has
+not started by then are left out.
 
 The counting window can extend past the time the delayed arm receives the
 intervention, because a vaccine, for example, protects only after a delay.
@@ -117,7 +124,7 @@ Ebola ça Suffit counted cases from day 10 after randomisation in both arms.
 function analysis_data(
         table, design::RingTrial; arm::Symbol = :arm, event_time::Symbol = :event_time,
         ring::Symbol = :cluster, enrolment::Symbol = :enrolment_time,
-        count_from::Real = 10.0, count_until::Real = Inf,
+        count_from::Real = 10.0, count_until::Real = Inf, analysis_time::Real = Inf,
         exclude::Union{Nothing, Symbol} = nothing
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
@@ -135,7 +142,8 @@ function analysis_data(
         label = string(label)
         label in ("intervention", "control") || continue
         start = Tables.getcolumn(row, enrolment) + count_from
-        stop = Tables.getcolumn(row, enrolment) + count_until
+        stop = min(Tables.getcolumn(row, enrolment) + count_until, analysis_time)
+        stop > start || continue
         t = Tables.getcolumn(row, event_time)
         has_event = !ismissing(t) && !isnan(t)
         has_event && t < start && continue
@@ -152,7 +160,7 @@ end
     analysis_data(table, design::SteppedWedge; event_time = :event_time,
                crossover = :intervention_time, cluster = :cluster,
                start = 0.0, count_from = 0.0, end_of_follow_up,
-               exclude = nothing)
+               analysis_time = Inf, exclude = nothing)
 
 The analysis data of a stepped-wedge trial on calendar time, with up to two
 rows per person: one for the time before their cluster crosses over (arm
@@ -162,18 +170,20 @@ enters the risk set), `time` (when it leaves) and `event`. A case between
 crossover and `count_from` after it, while the intervention takes effect,
 counts in neither arm, and the person is not followed further. The keywords
 `crossover` and `cluster` name the columns with the crossover time and the
-cluster of each person. Follow-up runs from `start` to `end_of_follow_up`.
+cluster of each person. Follow-up runs from `start` to `end_of_follow_up`, or
+to `analysis_time` for an interim analysis.
 Analyse the data with `CoxHazardRatio(entry = :entry, strata = :cluster)`.
 """
 function analysis_data(
         table, design::SteppedWedge; event_time::Symbol = :event_time,
         crossover::Symbol = :intervention_time, cluster::Symbol = :cluster,
         start::Real = 0.0, count_from::Real = 0.0, end_of_follow_up::Real,
-        exclude::Union{Nothing, Symbol} = nothing
+        analysis_time::Real = Inf, exclude::Union{Nothing, Symbol} = nothing
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
     end_of_follow_up > start ||
         throw(ArgumentError("end_of_follow_up must be after start"))
+    end_of_follow_up = min(end_of_follow_up, analysis_time)
     arms, clusters, entries, times, events = String[], Any[], Float64[], Float64[], Bool[]
     function add!(label, c, from, to, t)
         to > from || return

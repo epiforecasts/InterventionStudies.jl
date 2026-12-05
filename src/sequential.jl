@@ -52,14 +52,19 @@ function sequential_boundaries(
         information::AbstractVector{<:Real}; alpha::Real = 0.05,
         spending::AbstractSpending = OBrienFlemingSpending(), grid::Integer = 2001
     )
-    0 < alpha < 1 || throw(ArgumentError("alpha must be between 0 and 1"))
     t = _check_information(information)
+    return _spending_boundaries(t, alpha, spending, grid)
+end
+
+# Boundaries at the looks so far, which do not depend on later looks.
+function _spending_boundaries(t, alpha, spending, grid)
+    0 < alpha < 1 || throw(ArgumentError("alpha must be between 0 and 1"))
     spent = 0.0
     bounds, _ = _sequential(t, grid) do k, crossing
         target = 2 * alpha_spent(spending, t[k], alpha / 2) - spent
         # Crossing probability falls as the boundary rises, so bisect on it.
         lower, upper = 0.0, 40.0 * sqrt(t[k])
-        for _ in 1:200
+        for _ in 1:60
             mid = (lower + upper) / 2
             crossing(mid) > target ? (lower = mid) : (upper = mid)
         end
@@ -108,36 +113,53 @@ end
 function _sequential(boundary, t, grid)
     bounds = zeros(length(t))
     crossed = zeros(length(t))
+    weights = _simpson_weights(grid)
     nodes, density = Float64[], Float64[]
     for k in eachindex(t)
         sd = sqrt(t[k] - (k == 1 ? 0.0 : t[k - 1]))
-        crossing = if k == 1
-            c -> 2 * ccdf(Normal(), c / sd)
-        else
-            c -> _integrate(
-                nodes, density .* (cdf.(Normal(), (-c .- nodes) ./ sd) .+ ccdf.(Normal(), (c .- nodes) ./ sd))
-            )
-        end
+        crossing = k == 1 ? (c -> 2 * ccdf(Normal(), c / sd)) :
+            _crossing(nodes, weights .* density, sd)
         c = boundary(k, crossing)
         bounds[k] = c / sqrt(t[k])
         crossed[k] = crossing(c)
         new_nodes = collect(range(-c, c; length = grid))
-        density = if k == 1
-            pdf.(Normal(0, sd), new_nodes)
-        else
-            [_integrate(nodes, density .* pdf.(Normal(s, sd), nodes)) for s in new_nodes]
-        end
+        density = k == 1 ? pdf.(Normal(0, sd), new_nodes) :
+            _propagate(nodes, weights .* density, new_nodes, sd)
         nodes = new_nodes
     end
     return bounds, crossed
 end
 
-# Simpson's rule on an evenly spaced grid with an odd number of nodes.
-function _integrate(x, y)
-    h = (x[end] - x[1]) / (length(x) - 1)
-    w = [i == 1 || i == length(x) ? 1 : iseven(i) ? 4 : 2 for i in eachindex(x)]
-    return h / 3 * sum(w .* y)
+# The probability of crossing ±c at the next look, from the density at the
+# previous look times the Simpson weights.
+function _crossing(nodes, weighted, sd)
+    h = (nodes[end] - nodes[1]) / (length(nodes) - 1)
+    return function (c)
+        total = 0.0
+        for i in eachindex(nodes)
+            total += weighted[i] *
+                (cdf(Normal(), (-c - nodes[i]) / sd) + ccdf(Normal(), (c - nodes[i]) / sd))
+        end
+        return h / 3 * total
+    end
 end
+
+# The density at the next look on `new_nodes`, of the paths that have not stopped.
+function _propagate(nodes, weighted, new_nodes, sd)
+    h = (nodes[end] - nodes[1]) / (length(nodes) - 1)
+    scale = h / 3 / (sd * sqrt(2pi))
+    density = similar(new_nodes)
+    for j in eachindex(new_nodes)
+        total = 0.0
+        for i in eachindex(nodes)
+            total += weighted[i] * exp(-((new_nodes[j] - nodes[i]) / sd)^2 / 2)
+        end
+        density[j] = scale * total
+    end
+    return density
+end
+
+_simpson_weights(n) = [i == 1 || i == n ? 1 : iseven(i) ? 4 : 2 for i in 1:n]
 
 """
     z_statistic(estimate; level = 0.95)

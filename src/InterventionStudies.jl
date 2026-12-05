@@ -22,7 +22,7 @@ export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial
 export intracluster_correlation, cluster_sample_size, permutation_test
-export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, crossing_probability, z_statistic
+export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, crossing_probability, z_statistic, group_sequential
 
 include("interface.jl")
 include("designs.jl")
@@ -34,6 +34,7 @@ include("cox.jl")
 include("cluster_estimators.jl")
 include("operating_characteristics.jl")
 include("sequential.jl")
+include("group_sequential.jl")
 include("test_negative.jl")
 include("sample_size.jl")
 include("permutation.jl")

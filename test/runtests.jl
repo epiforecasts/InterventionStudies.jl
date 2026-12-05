@@ -9,6 +9,7 @@ using Test
     include("test_smith1984.jl")
     include("test_cluster.jl")
     include("test_sequential.jl")
+    include("test_group_sequential.jl")
     include("test_stepped_wedge.jl")
     include("test_adaptive.jl")
     include("test_test_negative.jl")

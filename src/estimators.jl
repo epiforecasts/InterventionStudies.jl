@@ -36,6 +36,19 @@ when every participant in an arm is a case.
 """
 function estimate_effect end
 
+"""
+    estimate_effect(estimator::Union{AttackRateRatio, CumulativeHazardRatio}, data; level = 0.95)
+
+Estimate efficacy from analysis data with the columns `arm` and `event`, as
+[`trial_data`](@ref) returns, by counting the cases and participants of each
+arm.
+"""
+function estimate_effect(
+        est::Union{AttackRateRatio, CumulativeHazardRatio}, data; level::Real = 0.95
+    )
+    return estimate_effect(est, arm_counts(data; outcome = :event); level)
+end
+
 function estimate_effect(::AttackRateRatio, c::ArmCounts; level::Real = 0.95)
     log_ratio = log(c.cases_intervention / c.n_intervention) - log(c.cases_control / c.n_control)
     se = sqrt(1 / c.cases_intervention - 1 / c.n_intervention + 1 / c.cases_control - 1 / c.n_control)
