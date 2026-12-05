@@ -8,7 +8,7 @@ The functions take a table with one row per person in the study population, such
 
 - `IndividuallyRandomised`: a two-arm trial randomised by person, with the control arm receiving the intervention never or after a delay.
 - `ClusterRandomised`: a two-arm trial randomised by community or household, with coverage below one so that direct, indirect, total and overall effects can be estimated.
-- `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed intervention, followed from each ring's own enrolment.
+- `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed intervention, followed from each ring's own enrolment. With EpiBranch.jl the rings are the contacts that contact tracing finds.
 - `SteppedWedge`: clusters cross over from control to the intervention at randomised steps, analysed on calendar time.
 - `AdaptiveTrial`: continuous enrolment with allocation that is fixed or adapts to the results so far (`ThompsonAllocation`), simulated with `simulate_trial` under an external force of infection.
 
@@ -23,6 +23,10 @@ The functions take a table with one row per person in the study population, such
 `operating_characteristics` gives the bias, coverage and power of an estimator over simulated trials. `sequential_boundaries` gives the stopping boundaries of a trial with interim analyses, from an O'Brien-Fleming or Pocock spending function, and `crossing_probability` the type I error of any set of boundaries. `cluster_sample_size` and `intracluster_correlation` give the number of clusters a trial needs, and `permutation_test` tests for an effect by re-randomising clusters.
 
 The folder `reproductions` reruns published simulation studies of outbreak trials.
+
+## Extending
+
+New designs, simulators and estimators can be written outside the package; see [the extending guide](docs/src/extending.md). Another simulator can take part by writing the study table, with one row per person, or by defining `add_design` and `person_table`, as the EpiBranch.jl extension does.
 
 ## Installation
 

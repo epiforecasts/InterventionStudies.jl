@@ -6,7 +6,8 @@ simulator, so that each simulation of the returned model runs the study.
 
 A simulator supports a design by supporting its [`allocation_unit`](@ref):
 for each unit it calls [`assign`](@ref) once with a random number generator,
-and for each person [`receives_intervention`](@ref), and it gives the
+and for each person [`receives_intervention`](@ref) with the unit's allocation,
+and it gives the
 intervention to the people of a unit at the unit's intervention time. A
 simulator that supports [`Individuals`](@ref), [`Clusters`](@ref) and
 [`Rings`](@ref) runs every design built on them, including designs written

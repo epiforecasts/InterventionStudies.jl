@@ -65,13 +65,14 @@ this method.
 function assign end
 
 """
-    receives_intervention(design, rng) -> Bool
+    receives_intervention(design, allocation, rng) -> Bool
 
-Whether one person in a unit receives the intervention when their unit does,
-drawn for each person. The default is `true`; a design with coverage below
-one, such as [`ClusterRandomised`](@ref), draws it.
+Whether one person receives the intervention when their unit does, drawn for
+each person given their unit's `allocation`, as [`assign`](@ref) returned it.
+The default is `true`; a design with coverage below one, such as
+[`ClusterRandomised`](@ref), draws it.
 """
-receives_intervention(::AbstractDesign, ::AbstractRNG) = true
+receives_intervention(::AbstractDesign, allocation, rng) = true
 
 # The arm and intervention time of a unit in a two-arm design.
 function _two_arm(rng, allocation, intervention_time, control_intervention_time)

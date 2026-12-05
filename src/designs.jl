@@ -75,7 +75,7 @@ ClusterRandomised(;
 allocation_unit(d::ClusterRandomised) = Clusters(d.cluster)
 assign(d::ClusterRandomised, rng::AbstractRNG) =
     _two_arm(rng, d.allocation, d.intervention_time, d.control_intervention_time)
-receives_intervention(d::ClusterRandomised, rng::AbstractRNG) = rand(rng) < d.coverage
+receives_intervention(d::ClusterRandomised, allocation, rng::AbstractRNG) = rand(rng) < d.coverage
 
 """
     RingTrial(; allocation = 0.5, intervention_delay = 0.0,

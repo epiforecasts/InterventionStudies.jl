@@ -25,7 +25,7 @@ _interventions(ivs::AbstractVector{<:AbstractIntervention}, when) = ivs
 _interventions(build, when) = _interventions(build(when), when)
 
 function _record!(ind, design, allocation, rng)
-    eligible = receives_intervention(design, rng)
+    eligible = receives_intervention(design, allocation, rng)
     ind.state[:arm] = allocation.arm
     ind.state[:eligible] = eligible
     ind.state[:intervention_time] = eligible ? Float64(allocation.intervention_time) : Inf
@@ -57,14 +57,13 @@ end
 # Rings are formed by tracing, so their allocation is drawn by an intervention
 # that sees each case's contacts as the case settles, before anyone is traced.
 function _allocation(::Rings, design)
-    eligibility = (rng, ind) -> (ind.state[:eligible] = receives_intervention(design, rng))
-    return Any[eligibility], AbstractIntervention[_RingAllocation(design)]
+    return Any[], AbstractIntervention[_RingAllocation(design)]
 end
 
 _intervention_time(::AbstractUnit) = (rng, ind) -> ind.state[:intervention_time]
 _intervention_time(::Rings) = (rng, ind) -> begin
-    allocation = _ring_allocation(ind)
-    allocation === nothing || !ind.state[:eligible] ? Inf : Float64(allocation.intervention_time)
+    ring = _ring_allocation(ind)
+    ring === nothing || !ring.eligible ? Inf : Float64(ring.allocation.intervention_time)
 end
 
 # Draws the allocation of the ring each case would start if detected, and
@@ -72,6 +71,7 @@ end
 # belongs to. Tracing at depth two reaches contacts of contacts, so each person
 # keeps the allocations of their infector's ring and of their infector's
 # infector's ring; the ring that enrols them, `:traced_by`, is one of these.
+# Whether they would receive the intervention in each ring is drawn with it.
 struct _RingAllocation{D} <: AbstractIntervention
     design::D
 end
@@ -79,26 +79,35 @@ end
 const _RING_DEPTH = 2
 
 function EpiBranch.trace_contacts!(r::_RingAllocation, state, infector, contacts)
-    own = get!(() -> Pair{Int, Any}[], infector.state, :ring_allocations)
-    if isempty(own) || first(own[1]) != infector.id
+    # The rings the infector passes on: its own first, then those it belongs to.
+    rings = get!(() -> Pair{Int, Any}[], infector.state, :rings_passed)
+    if isempty(rings) || first(rings[1]) != infector.id
         rng = EpiBranch.stream(state.rng, infector.id, :ring_allocation)
-        pushfirst!(own, infector.id => assign(r.design, rng))
+        pushfirst!(rings, infector.id => assign(r.design, rng))
+        for (ring, member) in get(infector.state, :ring_allocations, ())
+            length(rings) < _RING_DEPTH || break
+            any(q -> first(q) == ring, rings) || push!(rings, ring => member.allocation)
+        end
     end
-    passed = own[1:min(end, _RING_DEPTH)]
     for contact in contacts
-        allocations = get!(() -> Pair{Int, Any}[], contact.state, :ring_allocations)
-        for p in passed
-            any(q -> first(q) == first(p), allocations) || push!(allocations, p)
+        memberships = get!(() -> Pair{Int, Any}[], contact.state, :ring_allocations)
+        for (ring, allocation) in rings
+            any(q -> first(q) == ring, memberships) && continue
+            rng = EpiBranch.stream(state.rng, contact.id, :ring_eligibility)
+            eligible = receives_intervention(r.design, allocation, rng)
+            push!(memberships, ring => (; allocation, eligible))
         end
     end
     return nothing
 end
 
+# The allocation of the ring that enrolled `ind`, and whether they receive the
+# intervention in it, or `nothing` if no ring enrolled them.
 function _ring_allocation(ind)
     is_traced(ind) || return nothing
     ring = ind.state[:traced_by]
-    for (id, allocation) in get(ind.state, :ring_allocations, ())
-        id == ring && return allocation
+    for (id, membership) in get(ind.state, :ring_allocations, ())
+        id == ring && return membership
     end
     return nothing
 end
@@ -130,14 +139,14 @@ function _allocation_columns!(table, people, unit::Union{Individuals, Clusters})
 end
 
 function _allocation_columns!(table, people, ::Rings)
-    allocations = [_ring_allocation(ind) for ind in people]
-    enrolled = allocations .!== nothing
+    rings = [_ring_allocation(ind) for ind in people]
+    enrolled = rings .!== nothing
     enrolment = [e ? Float64(ind.state[:trace_time]) : NaN for (ind, e) in zip(people, enrolled)]
-    table.arm = [a === nothing ? missing : String(a.arm) for a in allocations]
-    table.eligible = [ind.state[:eligible] for ind in people]
+    table.arm = [r === nothing ? missing : String(r.allocation.arm) for r in rings]
+    table.eligible = [r !== nothing && r.eligible for r in rings]
     table.intervention_time = [
-        a === nothing || !e ? Inf : t + a.intervention_time
-            for (a, e, t) in zip(allocations, table.eligible, enrolment)
+        r === nothing || !r.eligible ? Inf : t + r.allocation.intervention_time
+            for (r, t) in zip(rings, enrolment)
     ]
     table.cluster = [e ? ind.state[:traced_by] : missing for (ind, e) in zip(people, enrolled)]
     table.enrolment_time = enrolment
