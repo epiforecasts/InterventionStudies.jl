@@ -11,8 +11,6 @@ using DataFrames: DataFrame
 using Distributions: Normal, quantile
 using Random: Random, AbstractRNG
 using Statistics: mean
-using StatsAPI: fit, coef, stderror
-using Survival: CoxModel, EventTime
 using Tables: Tables
 
 export AbstractDesign, IndividuallyRandomised, add_design, trial_data

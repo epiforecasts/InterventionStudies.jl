@@ -1,4 +1,5 @@
 using DataFrames
+using DelimitedFiles
 using Distributions
 using StableRNGs
 
@@ -27,4 +28,25 @@ end
 
     no_cases = DataFrame(arm = ["vaccine", "control"], time = [1.0, 0.5], event = [false, true])
     @test all(isnan, estimate_effect(CoxHazardRatio(), no_cases))
+end
+
+@testset "Cox against R's survival package" begin
+    reference_dir = joinpath(@__DIR__, "reference")
+    data = DataFrame(readdlm(joinpath(reference_dir, "cox_data.csv"), ',', Any; header = true)[1], [:arm, :time, :event, :stratum, :cluster])
+    data.arm = replace.(string.(data.arm), "\"" => "")
+    data.event = data.event .== 1
+    ref = readdlm(joinpath(reference_dir, "cox_reference.csv"), ',', Any; header = true)[1]
+    reference = Dict(replace(string(r[1]), "\"" => "") => (coef = Float64(r[2]), se = Float64(r[3])) for r in eachrow(ref))
+    z = 1.959963984540054
+    for (name, est) in (
+            "plain" => CoxHazardRatio(),
+            "strata" => CoxHazardRatio(strata = :stratum),
+            "cluster" => CoxHazardRatio(cluster = :cluster),
+            "both" => CoxHazardRatio(strata = :stratum, cluster = :cluster),
+        )
+        r = estimate_effect(est, data)
+        @test r.effect ≈ 1 - exp(reference[name].coef) rtol = 1.0e-6
+        @test r.lower ≈ 1 - exp(reference[name].coef + z * reference[name].se) rtol = 1.0e-6
+        @test r.upper ≈ 1 - exp(reference[name].coef - z * reference[name].se) rtol = 1.0e-6
+    end
 end
