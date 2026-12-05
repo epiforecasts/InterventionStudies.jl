@@ -53,26 +53,10 @@ function sequential_boundaries(
         spending::AbstractSpending = OBrienFlemingSpending(), grid::Integer = 2001
     )
     0 < alpha < 1 || throw(ArgumentError("alpha must be between 0 and 1"))
-    t = collect(Float64, information)
-    (all(>(0), t) && issorted(t) && allunique(t) && last(t) == 1) || throw(
-        ArgumentError("information must increase strictly to 1")
-    )
-    bounds = zeros(length(t))
+    t = _check_information(information)
     spent = 0.0
-    # Density of the score statistic (Brownian motion at information t) on the
-    # region where the trial has not stopped, held on a grid.
-    nodes, density = Float64[], Float64[]
-    for k in eachindex(t)
+    bounds, _ = _sequential(t, grid) do k, crossing
         target = 2 * alpha_spent(spending, t[k], alpha / 2) - spent
-        previous = k == 1 ? 0.0 : t[k - 1]
-        sd = sqrt(t[k] - previous)
-        crossing = if k == 1
-            c -> 2 * ccdf(Normal(), c / sd)
-        else
-            c -> _integrate(
-                nodes, density .* (cdf.(Normal(), (-c .- nodes) ./ sd) .+ ccdf.(Normal(), (c .- nodes) ./ sd))
-            )
-        end
         # Crossing probability falls as the boundary rises, so bisect on it.
         lower, upper = 0.0, 40.0 * sqrt(t[k])
         for _ in 1:200
@@ -80,8 +64,63 @@ function sequential_boundaries(
             crossing(mid) > target ? (lower = mid) : (upper = mid)
         end
         c = (lower + upper) / 2
-        bounds[k] = c / sqrt(t[k])
         spent += crossing(c)
+        return c
+    end
+    return bounds
+end
+
+"""
+    crossing_probability(boundaries, information)
+
+The probability that a trial with no effect stops at some look, when it stops
+at the first look at which the absolute z-statistic reaches that look's
+boundary: the overall type I error of a set of two-sided `boundaries` at the
+information fractions `information`. With a boundary of 1.96 at every look,
+this is the type I error of testing at the 5% level at each look.
+"""
+function crossing_probability(
+        boundaries::AbstractVector{<:Real}, information::AbstractVector{<:Real};
+        grid::Integer = 2001
+    )
+    length(boundaries) == length(information) ||
+        throw(ArgumentError("boundaries and information must have the same length"))
+    all(>(0), boundaries) || throw(ArgumentError("boundaries must be positive"))
+    t = _check_information(information)
+    _, crossed = _sequential((k, crossing) -> boundaries[k] * sqrt(t[k]), t, grid)
+    return sum(crossed)
+end
+
+function _check_information(information)
+    t = collect(Float64, information)
+    (all(>(0), t) && issorted(t) && allunique(t) && last(t) == 1) || throw(
+        ArgumentError("information must increase strictly to 1")
+    )
+    return t
+end
+
+# Walks through the looks, holding the density of the score statistic (a
+# Brownian motion at information t) on the region where the trial has not
+# stopped. At each look `boundary(k, crossing)` gives the boundary on the score
+# scale, where `crossing(c)` is the probability of first crossing ±c at look k.
+# Returns the boundaries on the z scale and the crossing probability at each
+# look.
+function _sequential(boundary, t, grid)
+    bounds = zeros(length(t))
+    crossed = zeros(length(t))
+    nodes, density = Float64[], Float64[]
+    for k in eachindex(t)
+        sd = sqrt(t[k] - (k == 1 ? 0.0 : t[k - 1]))
+        crossing = if k == 1
+            c -> 2 * ccdf(Normal(), c / sd)
+        else
+            c -> _integrate(
+                nodes, density .* (cdf.(Normal(), (-c .- nodes) ./ sd) .+ ccdf.(Normal(), (c .- nodes) ./ sd))
+            )
+        end
+        c = boundary(k, crossing)
+        bounds[k] = c / sqrt(t[k])
+        crossed[k] = crossing(c)
         new_nodes = collect(range(-c, c; length = grid))
         density = if k == 1
             pdf.(Normal(0, sd), new_nodes)
@@ -90,7 +129,7 @@ function sequential_boundaries(
         end
         nodes = new_nodes
     end
-    return bounds
+    return bounds, crossed
 end
 
 # Simpson's rule on an evenly spaced grid with an odd number of nodes.

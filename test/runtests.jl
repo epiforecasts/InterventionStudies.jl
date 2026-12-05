@@ -10,6 +10,7 @@ using Test
     include("test_cluster.jl")
     include("test_sequential.jl")
     include("test_stepped_wedge.jl")
+    include("test_adaptive.jl")
     include("test_test_negative.jl")
     include("test_epibranch_final_size.jl")
     include("test_epibranch_trial.jl")

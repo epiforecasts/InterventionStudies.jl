@@ -42,3 +42,32 @@ end
     )
     @test z_statistic(estimate) ≈ z
 end
+
+@testset "crossing probability" begin
+    t = collect(1:20) ./ 20
+    # Repeated testing at 20 equally spaced looks: two-sided at the 5% level
+    # at each look gives about 0.25 overall, the figure Brittain and Proschan
+    # (2016) quote for one-sided tests at the 5% level, which give about 0.21.
+    rng = StableRNG(14)
+    reps = 200_000
+    two_sided = one_sided = 0
+    for _ in 1:reps
+        s = 0.0
+        crossed_two = crossed_one = false
+        for k in 1:20
+            s += sqrt(1 / 20) * randn(rng)
+            z = s / sqrt(t[k])
+            crossed_two |= abs(z) >= 1.959963984540054
+            crossed_one |= z >= 1.6448536269514722
+        end
+        two_sided += crossed_two
+        one_sided += crossed_one
+    end
+    @test crossing_probability(fill(1.959963984540054, 20), t) ≈ two_sided / reps atol = 3.0e-3
+    @test two_sided / reps ≈ 0.25 atol = 0.01
+    @test one_sided / reps ≈ 0.21 atol = 0.01
+    # The boundaries from a spending function spend exactly alpha.
+    b = sequential_boundaries([0.25, 0.5, 0.75, 1.0])
+    @test crossing_probability(b, [0.25, 0.5, 0.75, 1.0]) ≈ 0.05 atol = 1.0e-6
+    @test_throws ArgumentError crossing_probability([1.96], [0.5, 1.0])
+end

@@ -10,6 +10,7 @@ The functions take a table with one row per person in the study population, such
 - `ClusterRandomised`: a two-arm trial randomised by community or household, with coverage below one so that direct, indirect, total and overall effects can be estimated.
 - `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed vaccination, followed from each ring's own enrolment.
 - `SteppedWedge`: clusters cross over from control to vaccination at randomised steps, analysed on calendar time.
+- `AdaptiveTrial`: continuous enrolment with allocation that is fixed or adapts to the results so far (`ThompsonAllocation`), simulated with `simulate_trial` under an external force of infection.
 
 ## Estimators
 
@@ -19,7 +20,7 @@ The functions take a table with one row per person in the study population, such
 - `ClusterRiskRatio`: one minus the ratio of mean risks per cluster, the cluster-level analysis of a cluster-randomised trial.
 - `TestNegativeOddsRatio`: one minus the odds ratio of vaccination among people testing positive over those testing negative, for test-negative studies built with `test_negative_data`.
 
-`operating_characteristics` gives the bias, coverage and power of an estimator over simulated trials. `sequential_boundaries` gives the stopping boundaries of a trial with interim analyses, from an O'Brien-Fleming or Pocock spending function. `cluster_sample_size` and `intracluster_correlation` give the number of clusters a trial needs, and `permutation_test` tests for an effect by re-randomising clusters.
+`operating_characteristics` gives the bias, coverage and power of an estimator over simulated trials. `sequential_boundaries` gives the stopping boundaries of a trial with interim analyses, from an O'Brien-Fleming or Pocock spending function, and `crossing_probability` the type I error of any set of boundaries. `cluster_sample_size` and `intracluster_correlation` give the number of clusters a trial needs, and `permutation_test` tests for an effect by re-randomising clusters.
 
 The folder `reproductions` reruns published simulation studies of outbreak trials.
 

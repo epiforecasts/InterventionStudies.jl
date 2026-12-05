@@ -8,7 +8,7 @@ from any model that can write one.
 module InterventionStudies
 
 using DataFrames: DataFrame
-using Distributions: Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
+using Distributions: Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, shuffle
 using Statistics: mean, var
 using Tables: Tables
@@ -18,8 +18,9 @@ export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data
 export estimate_effect, operating_characteristics
+export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial
 export intracluster_correlation, cluster_sample_size, permutation_test
-export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, z_statistic
+export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, crossing_probability, z_statistic
 
 include("designs.jl")
 include("trial_data.jl")
@@ -32,5 +33,6 @@ include("sequential.jl")
 include("test_negative.jl")
 include("sample_size.jl")
 include("permutation.jl")
+include("adaptive.jl")
 
 end
