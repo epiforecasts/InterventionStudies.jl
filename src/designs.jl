@@ -37,16 +37,26 @@ IndividuallyRandomised(;
 ) = IndividuallyRandomised(allocation, intervention_time, control_intervention_time)
 
 """
-    add_design(model, design; kwargs...)
+    add_design(model, design, intervention)
 
-Add the allocation and intervention of `design` to a transmission model, so
-that simulations of the model include the study.
+Add the allocation of `design` and its intervention to a transmission model,
+so that simulations of the model include the study.
 
 Methods are defined in package extensions for the simulators that support
-them. With EpiBranch.jl loaded, `model` is an `EpiBranch.ModelSpec`. The arm is
-drawn for each person as the attribute `:arm` (`:intervention` or `:control`), and
-the keywords are passed to the `MassVaccination` that vaccinates each arm,
-for example `efficacy` and `mode`.
+them. With EpiBranch.jl loaded, `model` is an `EpiBranch.ModelSpec`. Each
+person gets the attributes `:arm` (`:intervention` or `:control`) and
+`:intervention_time`, the time at which they receive the intervention under
+the design (`Inf` for never).
+
+`intervention` is any EpiBranch intervention, or a vector of them, added to
+the model as it is; to act on one arm only, it reads `:arm` or
+`:intervention_time`, for instance through its eligibility rule. It can also
+be a function that takes a `(rng, individual)` callable returning each
+person's intervention time and builds the intervention from it:
+
+```julia
+add_design(model, design, when -> MassVaccination(; eligibility_time = when, efficacy = 0.6))
+```
 """
 function add_design end
 

@@ -29,7 +29,7 @@ end
                 ),
             ]
         )
-        model = add_design(base, design; efficacy, mode)
+        model = add_design(base, design, when -> MassVaccination(; eligibility_time = when, efficacy, mode))
         ratio, hazard = Float64[], Float64[]
         for seed in 1:80
             state = simulate(model; n_initial = 10, rng = StableRNG(seed))

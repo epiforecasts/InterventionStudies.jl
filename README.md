@@ -1,8 +1,8 @@
 # InterventionStudies.jl
 
-Estimation of the effects of interventions against infectious diseases from trials and observational studies in simulated outbreaks. With EpiBranch.jl the intervention is vaccination.
+Estimation of the effects of interventions against infectious diseases from trials and observational studies in simulated outbreaks.
 
-The functions take a table with one row per person in the study population, such as the line list of an [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl) simulation.
+The functions take a table with one row per person in the study population, such as the line list of an [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl) simulation. With EpiBranch.jl, `add_design` adds a design to a model: each person is allocated to an arm, and any EpiBranch intervention (vaccination, isolation, contact tracing or one of your own) can be restricted to the arm that receives it.
 
 ## Designs
 
@@ -44,7 +44,8 @@ outbreak = ModelSpec(HomogeneousProcess(; transmission_rate = 2.0, population_si
     progression = [Transition(:recovered; from = :infection,
         delay = Exponential(1.0), terminal = true)])
 design = IndividuallyRandomised()
-model = add_design(outbreak, design; efficacy = 0.6, mode = LeakyMode())
+vaccine = when -> MassVaccination(; eligibility_time = when, efficacy = 0.6, mode = LeakyMode())
+model = add_design(outbreak, design, vaccine)
 
 state = simulate(model; n_initial = 10, rng = StableRNG(1))
 data = trial_data(state, design; end_of_follow_up = 100.0)

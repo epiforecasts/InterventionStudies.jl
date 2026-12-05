@@ -26,7 +26,7 @@ end
         ]
     )
     design = ClusterRandomised(; coverage)
-    model = add_design(outbreak, design; efficacy, mode = AllOrNothingMode())
+    model = add_design(outbreak, design, when -> MassVaccination(; eligibility_time = when, efficacy, mode = AllOrNothingMode()))
 
     effects = Dict(e => Float64[] for e in (:overall, :total, :indirect, :direct))
     for seed in 1:12
@@ -47,4 +47,42 @@ end
     @test median(effects[:total]) ≈ 1 - (1 - efficacy) * a_vaccine / a_control atol = 0.03
     @test median(effects[:indirect]) ≈ 1 - a_vaccine / a_control atol = 0.03
     @test median(effects[:direct]) ≈ efficacy atol = 0.03
+end
+
+# Isolation at onset in the intervention clusters only, through EpiBranch's
+# own eligibility rule reading the arm the design assigns.
+struct InInterventionArm <: EpiBranch.IsolationEligibility end
+EpiBranch.is_eligible_for_isolation(::InInterventionArm, ind, state) =
+    ind.state[:arm] === :intervention
+
+@testset "EpiBranch cluster-randomised trial of isolation" begin
+    # Onset and recovery race from infection at rates `onset` and 1, so with
+    # isolation at onset a case transmits for a mean of 1 / (1 + onset) and the
+    # reproduction number in intervention clusters is r0 / (1 + onset).
+    r0, k, m, onset = 3.0, 20, 1000, 1.0
+    outbreak = ModelSpec(
+        MixingProcess(;
+            population = Population(fill(m, k)), mixing_by = (:community,),
+            rate = (a, b) -> a == b ? r0 / m : 0.0
+        );
+        progression = [
+            Transition(:onset; from = :infection, delay = Exponential(1 / onset)),
+            Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
+        ]
+    )
+    design = ClusterRandomised()
+    isolation = Isolation(; delay = 0.0, duration = Inf, eligibility = InInterventionArm())
+    model = add_design(outbreak, design, isolation)
+
+    effects = Float64[]
+    for seed in 1:12
+        state = simulate(model; n_initial = 200, rng = StableRNG(seed))
+        people = individuals(state)
+        @test !any(is_isolated(ind) for ind in people if ind.state[:arm] === :control)
+        @test any(is_isolated(ind) for ind in people if ind.state[:arm] === :intervention)
+        data = trial_data(state, design; end_of_follow_up = 1000.0)
+        push!(effects, estimate_effect(AttackRateRatio(), arm_counts(data; outcome = :event)).effect)
+    end
+    expected = 1 - cluster_final_size(r0 / (1 + onset), 0.0) / cluster_final_size(r0, 0.0)
+    @test median(effects) ≈ expected atol = 0.03
 end

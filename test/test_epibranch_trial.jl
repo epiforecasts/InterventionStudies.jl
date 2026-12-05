@@ -9,7 +9,7 @@ function homogeneous_trial(design; efficacy, mode, n = 3000, r0 = 2.0)
             Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
         ]
     )
-    return add_design(base, design; efficacy, mode)
+    return add_design(base, design, when -> MassVaccination(; eligibility_time = when, efficacy, mode))
 end
 
 @testset "EpiBranch trial with a Cox analysis" begin

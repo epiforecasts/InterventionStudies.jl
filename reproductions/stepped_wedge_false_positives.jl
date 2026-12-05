@@ -21,7 +21,7 @@ outbreak = ModelSpec(
     ]
 )
 design = SteppedWedge(steps = 4, first_step = 3.0, step_length = 3.0)
-model = add_design(outbreak, design; efficacy = 0.0, mode = LeakyMode())
+model = add_design(outbreak, design, when -> MassVaccination(; eligibility_time = when, efficacy = 0.0, mode = LeakyMode()))
 cox = CoxHazardRatio(entry = :entry, cluster = :cluster)
 
 rng = StableRNG(1)

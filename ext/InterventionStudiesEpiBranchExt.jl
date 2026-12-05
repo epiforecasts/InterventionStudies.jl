@@ -1,26 +1,25 @@
 module InterventionStudiesEpiBranchExt
 
-using EpiBranch: EpiBranch, ModelSpec, MassVaccination, SimulationState, individuals,
-    is_infected, group_attribute
+using EpiBranch: EpiBranch, AbstractIntervention, ModelSpec, SimulationState,
+    individuals, is_infected, group_attribute
 using DataFrames: DataFrame
 using InterventionStudies: InterventionStudies, IndividuallyRandomised, ClusterRandomised,
     SteppedWedge, crossover_time
 
 function InterventionStudies.add_design(
-        model::ModelSpec, design::IndividuallyRandomised; vaccine...
+        model::ModelSpec, design::IndividuallyRandomised, intervention
     )
-    randomise = (rng, ind) ->
-    (ind.state[:arm] = rand(rng) < design.allocation ? :intervention : :control)
-    vaccinate = MassVaccination(;
-        vaccine...,
-        eligibility_time = (rng, ind) -> ind.state[:arm] == :intervention ?
+    randomise = (rng, ind) -> begin
+        arm = rand(rng) < design.allocation ? :intervention : :control
+        ind.state[:arm] = arm
+        ind.state[:intervention_time] = arm === :intervention ?
             design.intervention_time : design.control_intervention_time
-    )
-    return _compose(model, [randomise], vaccinate)
+    end
+    return _compose(model, [randomise], intervention)
 end
 
 function InterventionStudies.add_design(
-        model::ModelSpec, design::ClusterRandomised; vaccine...
+        model::ModelSpec, design::ClusterRandomised, intervention
     )
     # group_attribute holds numbers only, so the cluster's arm is drawn as an
     # indicator and turned into the arm by the next attribute.
@@ -29,37 +28,42 @@ function InterventionStudies.add_design(
         value = (rng, ind) -> float(rand(rng) < design.allocation)
     )
     assign = (rng, ind) -> begin
-        ind.state[:arm] = ind.state[:intervention_cluster] == 1 ? :intervention : :control
-        ind.state[:eligible] = rand(rng) < design.coverage
-    end
-    vaccinate = MassVaccination(;
-        vaccine...,
-        eligibility_time = (rng, ind) -> !ind.state[:eligible] ? Inf :
-            ind.state[:arm] == :intervention ? design.intervention_time :
+        arm = ind.state[:intervention_cluster] == 1 ? :intervention : :control
+        eligible = rand(rng) < design.coverage
+        ind.state[:arm] = arm
+        ind.state[:eligible] = eligible
+        ind.state[:intervention_time] = !eligible ? Inf :
+            arm === :intervention ? design.intervention_time :
             design.control_intervention_time
-    )
-    return _compose(model, [draw, assign], vaccinate)
+    end
+    return _compose(model, [draw, assign], intervention)
 end
 
 function InterventionStudies.add_design(
-        model::ModelSpec, design::SteppedWedge; vaccine...
+        model::ModelSpec, design::SteppedWedge, intervention
     )
     draw = group_attribute(
         :crossover_step; group_key = design.cluster,
         value = (rng, ind) -> float(rand(rng, 1:design.steps))
     )
-    assign = (rng, ind) ->
-    (ind.state[:crossover_time] = crossover_time(design, Int(ind.state[:crossover_step])))
-    vaccinate = MassVaccination(;
-        vaccine..., eligibility_time = (rng, ind) -> ind.state[:crossover_time]
-    )
-    return _compose(model, [draw, assign], vaccinate)
+    assign = (rng, ind) -> begin
+        t = crossover_time(design, Int(ind.state[:crossover_step]))
+        ind.state[:crossover_time] = t
+        ind.state[:intervention_time] = t
+    end
+    return _compose(model, [draw, assign], intervention)
 end
 
-_compose(model, attributes, vaccinate) = ModelSpec(
+_intervention_time(rng, ind) = ind.state[:intervention_time]
+
+_interventions(iv::AbstractIntervention) = [iv]
+_interventions(ivs::AbstractVector{<:AbstractIntervention}) = ivs
+_interventions(build) = _interventions(build(_intervention_time))
+
+_compose(model, attributes, intervention) = ModelSpec(
     model;
     attributes = [EpiBranch.attributes(model); attributes],
-    interventions = [EpiBranch.interventions(model); vaccinate]
+    interventions = [EpiBranch.interventions(model); _interventions(intervention)]
 )
 
 function InterventionStudies.person_table(
