@@ -89,7 +89,10 @@ end
 
 Simulate an [`AdaptiveTrial`](@ref) in daily steps under an external force of
 infection: participants are too few to change the epidemic, and a participant in
-the control arm is infected on day `t` with probability `1 - exp(-hazard(t))`.
+the control arm is infected on day `t` with probability `1 - exp(-h)`, with
+`h` the hazard on that day. `hazard` is a function of the day or a vector of
+daily hazards from day 0, such as [`infection_hazard`](@ref) gives for a
+simulated outbreak, with no infection after its last day.
 The intervention multiplies the daily hazard by `1 - efficacy`, as a leaky
 vaccine does.
 
@@ -132,7 +135,7 @@ function simulate_trial(
                 push!(case_day, typemax(Int))
             end
         end
-        h = hazard(day)
+        h = _hazard_on(hazard, day)
         for i in eachindex(treated)
             (case_day[i] == typemax(Int) && enrolment[i] < day) || continue
             rate = treated[i] ? (1 - efficacy) * h : h
@@ -168,3 +171,49 @@ function _summary(treated, enrolment, case_day, day, count_from)
         person_time = (intervention = time[true], control = time[false]),
     )
 end
+
+"""
+    infection_hazard(table; event_time = :event_time, exclude = nothing)
+
+The daily hazard of infection in a simulated population, from a study table
+with one row per person (see [`person_table`](@ref)). On day `d`, from time
+`d` to `d + 1`, the share `p` of the people still uninfected at its start who
+are infected during it gives the hazard `-log(1 - p)`. `event_time` names the
+column with the infection time of each person, `missing` or `NaN` for people
+never infected, and rows whose `exclude` column is `true` are left out.
+
+Returns a vector whose element `d + 1` is the hazard on day `d`, for the
+`hazard` of [`simulate_trial`](@ref). A trial simulated against it takes its
+participants to be too few to change the course of the outbreak.
+"""
+function infection_hazard(table; event_time::Symbol = :event_time, exclude::Union{Nothing, Symbol} = nothing)
+    times = Float64[]
+    never = 0
+    for row in Tables.rows(table)
+        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+            continue
+        end
+        t = Tables.getcolumn(row, event_time)
+        if ismissing(t) || isnan(t)
+            never += 1
+        else
+            t >= 0 || throw(ArgumentError("infection times must not be negative"))
+            push!(times, t)
+        end
+    end
+    last_day = isempty(times) ? 0 : floor(Int, maximum(times))
+    cases = zeros(Int, last_day + 1)
+    for t in times
+        cases[floor(Int, t) + 1] += 1
+    end
+    at_risk = length(times) + never
+    hazard = zeros(last_day + 1)
+    for d in eachindex(cases)
+        hazard[d] = at_risk == 0 ? 0.0 : -log1p(-cases[d] / at_risk)
+        at_risk -= cases[d]
+    end
+    return hazard
+end
+
+_hazard_on(hazard::AbstractVector, day) = day < length(hazard) ? hazard[day + 1] : 0.0
+_hazard_on(hazard, day) = hazard(day)

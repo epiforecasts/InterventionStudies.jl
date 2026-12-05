@@ -20,7 +20,7 @@ export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data
 export estimate_effect, operating_characteristics
-export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial
+export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
 export intracluster_correlation, cluster_sample_size, permutation_test
 export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, crossing_probability, z_statistic, group_sequential
 
