@@ -8,9 +8,11 @@ The functions take a table with one row per person in the study population, such
 
 - `IndividuallyRandomised`: a two-arm trial randomised by person, with the control arm receiving the intervention never or after a delay.
 - `ClusterRandomised`: a two-arm trial randomised by community or household, with coverage below one so that direct, indirect, total and overall effects can be estimated.
-- `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed intervention, each followed from its own enrolment. With EpiBranch.jl the rings are found by contact tracing.
+- `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed intervention, each followed from its own enrolment. With EpiBranch.jl the rings are found by contact tracing, among the contacts of a branching process or the members of a household.
 - `SteppedWedge`: clusters cross over from control to the intervention at randomised steps, analysed on calendar time.
-- `AdaptiveTrial`: continuous enrolment with allocation that is fixed or adapts to the results so far (`ThompsonAllocation`), simulated with `simulate_trial` under an external force of infection.
+- `AdaptiveTrial`: continuous enrolment with allocation that is fixed or adapts to the results so far (`ThompsonAllocation`), simulated with `simulate_trial` under an external force of infection, such as the daily hazard of a simulated outbreak from `infection_hazard`.
+- Trials at several sites: `site_hazards` gives the daily hazard at each site of a simulated outbreak, `rank_sites` orders sites by their risk over an ensemble of epidemics, and `simulate_site_trial` draws the cases of a trial run across sites.
+- Observational studies: `test_negative_data` builds the data of a test-negative study, and `case_ascertained_data` those of a case-ascertained household study, from the study table.
 
 ## Estimators
 
@@ -20,7 +22,7 @@ The functions take a table with one row per person in the study population, such
 - `ClusterRiskRatio`: one minus the ratio of mean risks per cluster, the cluster-level analysis of a cluster-randomised trial.
 - `TestNegativeOddsRatio`: one minus the odds ratio of vaccination among people testing positive over those testing negative, for test-negative studies built with `test_negative_data`.
 
-`operating_characteristics` gives the bias, coverage and power of an estimator over simulated trials. `sequential_boundaries` gives the stopping boundaries of a trial with interim analyses, from an O'Brien-Fleming or Pocock spending function, and `crossing_probability` the type I error of any set of boundaries. `cluster_sample_size` and `intracluster_correlation` give the number of clusters a trial needs, and `permutation_test` tests for an effect by re-randomising clusters.
+`operating_characteristics` gives the bias, coverage and power of an estimator over simulated trials. `group_sequential` monitors a trial with interim analyses and stops it when a boundary is crossed. `sequential_boundaries` gives the stopping boundaries, from an O'Brien-Fleming or Pocock spending function, and `crossing_probability` the type I error of any set of boundaries. `cluster_sample_size` and `intracluster_correlation` give the number of clusters a trial needs, and `permutation_test` tests for an effect by re-randomising clusters.
 
 The folder `reproductions` reruns published simulation studies of outbreak trials.
 

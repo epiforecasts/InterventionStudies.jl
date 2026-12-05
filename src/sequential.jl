@@ -56,7 +56,7 @@ function sequential_boundaries(
     return _spending_boundaries(t, alpha, spending, grid)
 end
 
-# Boundaries at the looks so far, which do not depend on later looks.
+# Boundaries at the looks so far. Later looks do not change them.
 function _spending_boundaries(t, alpha, spending, grid)
     0 < alpha < 1 || throw(ArgumentError("alpha must be between 0 and 1"))
     spent = 0.0

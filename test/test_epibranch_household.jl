@@ -7,8 +7,8 @@ using Statistics
 # In a household of two, the index case infects the other member if a contact
 # comes before the index recovers: with contact rate beta and recovery rate
 # gamma, with probability beta / (beta + gamma). An all-or-nothing vaccine
-# given at time 0 removes a share `efficacy` of the members at risk, so the
-# risk ratio between vaccinated and unvaccinated households is 1 - efficacy.
+# given at time 0 removes a share `efficacy` of the members at risk. The risk
+# ratio between vaccinated and unvaccinated households is then 1 - efficacy.
 @testset "EpiBranch household-randomised trial against the secondary attack rate" begin
     beta, gamma, efficacy, households = 0.5, 1.0, 0.6, 4000
     outbreak = ModelSpec(
@@ -33,7 +33,8 @@ using Statistics
     @test estimate.lower < efficacy < estimate.upper
 end
 
-# Enrolment in a ring trial, which changes nothing else for the person traced.
+# A trace action that records enrolment in a ring trial and changes nothing
+# else for the person traced.
 struct Enrol <: EpiBranch.TraceAction end
 EpiBranch.apply_trace!(::Enrol, contact, state, trace_time, rng) =
     (contact.state[:traced] = true; nothing)
@@ -74,7 +75,7 @@ EpiBranch.apply_trace!(::Enrol, contact, state, trace_time, rng) =
 end
 
 # In households of two the index case is the only source of infection for the
-# other member, so the secondary attack rate is beta / (beta + gamma), and an
+# other member. The secondary attack rate is then beta / (beta + gamma). An
 # all-or-nothing vaccine given at time 0 lowers it by a factor 1 - efficacy.
 @testset "EpiBranch case-ascertained household study" begin
     beta, gamma, efficacy, households = 0.5, 1.0, 0.6, 6000

@@ -176,9 +176,9 @@ end
     infection_hazard(table; event_time = :event_time, exclude = nothing)
 
 The daily hazard of infection in a simulated population, from a study table
-with one row per person (see [`person_table`](@ref)). On day `d`, from time
-`d` to `d + 1`, the share `p` of the people still uninfected at its start who
-are infected during it gives the hazard `-log(1 - p)`. `event_time` names the
+with one row per person (see [`person_table`](@ref)). The hazard on day `d`,
+from time `d` to `d + 1`, is `-log(1 - p)`, with `p` the share of people
+uninfected at time `d` who are infected by time `d + 1`. `event_time` names the
 column with the infection time of each person, `missing` or `NaN` for people
 never infected, and rows whose `exclude` column is `true` are left out.
 

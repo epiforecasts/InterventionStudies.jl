@@ -37,7 +37,8 @@ const LATENT = Gamma(9.31^2 / 27.92, 27.92 / 9.31)
 const INFECTIOUS = Gamma(7.41^2 / 10.49, 10.49 / 7.41)
 const DESIGN = RingTrial(intervention_delay = 1.0, control_intervention_delay = 22.0)
 
-# Enrolment in the trial, which changes nothing else for the person traced.
+# A trace action that records enrolment in the trial and changes nothing
+# else for the person traced.
 struct Enrol <: EpiBranch.TraceAction end
 EpiBranch.apply_trace!(::Enrol, contact, state, trace_time, rng) =
     (contact.state[:traced] = true; nothing)

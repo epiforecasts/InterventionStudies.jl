@@ -28,4 +28,4 @@ The risks are close to those of the published code. One minus their ratio is 0.6
 |---|---|---|---|---|---|---|---|---|---|---|
 | Probability of at least 60 cases | 0.41 | 0.41 | 0.57 | 0.64 | 0.62 | 0.59 | 0.54 | 0.48 | 0.41 | 0.32 |
 
-The probability peaks at 6 to 8 sites. With fewer sites the trial depends on a few epidemics that may have ended; with more, participants go to sites with little transmission. In 22% of the simulations the epidemic never took off, which caps the probability at 0.78.
+The probability peaks at 6 to 8 sites. With fewer sites the trial depends on a few epidemics that may have ended; with more, participants go to sites with little transmission. In 22% of the simulations the epidemic never took off, and no number of sites does better than 0.78.

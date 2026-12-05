@@ -18,8 +18,8 @@ group each person is compared in: a `Bool`, such as whether they are
 vaccinated (`true` for `"intervention"`), or a label `"intervention"` or
 `"control"`. Contacts in neither group are left out.
 
-The first case in a household, if it falls between `start` and `stop`, is
-its index case, and brings the household into the study with probability
+The first case in a household is its index case. If it falls between
+`start` and `stop`, it brings the household into the study with probability
 `ascertainment`. Contacts ill within `coprimary_window` of the index case
 were probably infected alongside it and are left out. The others are followed
 from `coprimary_window` after the illness of the index case for `follow_up`,

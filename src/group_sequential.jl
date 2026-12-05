@@ -15,8 +15,8 @@ first at which the cases reach `planned_events`, or the last of
 `analysis_times`, and its information fraction is 1. An interim analysis that
 adds no cases is skipped. The boundaries come from `spending` as in
 [`sequential_boundaries`](@ref), computed from the information fractions
-observed, so that the overall type I error stays at `alpha` whatever the
-number of cases at each analysis (Lan and DeMets). `grid` is the number of
+observed. The overall type I error then stays at `alpha` whatever the number
+of cases at each analysis (Lan and DeMets). `grid` is the number of
 points in the numerical integration of the boundaries. `source`, `design` and the
 other keywords are as for [`trial_data`](@ref).
 
@@ -55,6 +55,6 @@ function group_sequential(
         (crossed || final) &&
             return (rejected = crossed, look = size(looks, 1), time = Float64(time), estimate, looks)
     end
-    # The last analysis time is always final, so the loop returns.
+    # The loop returns at the last analysis time, which is always final.
     return error("unreachable")
 end

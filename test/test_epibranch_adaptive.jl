@@ -27,7 +27,7 @@ using Statistics
     @test mean(data.event) ≈ attack atol = 0.015
 
     # Thompson sampling allocates more participants to the arm with fewer
-    # cases so far, and incidence changes during enrolment, so the arms are
+    # cases so far. Incidence changes during enrolment, and the arms are then
     # enrolled at different points of the epidemic. Pooled attack rates then
     # find effects where there are none; a Cox model on calendar time does not.
     false_positives = Dict{String, NTuple{2, Float64}}()
