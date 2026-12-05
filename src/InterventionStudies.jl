@@ -18,7 +18,7 @@ export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
-export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data
+export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
 export intracluster_correlation, cluster_sample_size, permutation_test
@@ -36,6 +36,7 @@ include("operating_characteristics.jl")
 include("sequential.jl")
 include("group_sequential.jl")
 include("test_negative.jl")
+include("case_ascertained.jl")
 include("sample_size.jl")
 include("permutation.jl")
 include("adaptive.jl")

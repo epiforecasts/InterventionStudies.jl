@@ -72,3 +72,30 @@ EpiBranch.apply_trace!(::Enrol, contact, state, trace_time, rng) =
     @test enrolled.intervention_time .- enrolled.enrolment_time ≈
         ifelse.(enrolled.arm .== "intervention", 1.0, 22.0)
 end
+
+# In households of two the index case is the only source of infection for the
+# other member, so the secondary attack rate is beta / (beta + gamma), and an
+# all-or-nothing vaccine given at time 0 lowers it by a factor 1 - efficacy.
+@testset "EpiBranch case-ascertained household study" begin
+    beta, gamma, efficacy, households = 0.5, 1.0, 0.6, 6000
+    outbreak = ModelSpec(
+        HouseholdProcess(fill(2, households), Exponential(1 / beta));
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(1 / gamma), terminal = true),
+        ]
+    )
+    design = IndividuallyRandomised()
+    model = add_design(
+        outbreak, design,
+        when -> MassVaccination(; eligibility_time = when, efficacy, mode = AllOrNothingMode())
+    )
+    state = simulate(model; rng = StableRNG(3))
+    table = person_table(state, design; columns = (:household,))
+    data = case_ascertained_data(StableRNG(4), table; ascertainment = 0.5, follow_up = 100.0)
+    @test nrow(data) ≈ households / 2 rtol = 0.05
+    p = beta / (beta + gamma)
+    risk(arm) = mean(data.event[data.arm .== arm])
+    @test risk("control") ≈ p atol = 4 * sqrt(p * (1 - p) / (households / 4))
+    estimate = estimate_effect(AttackRateRatio(), data)
+    @test estimate.lower < efficacy < estimate.upper
+end

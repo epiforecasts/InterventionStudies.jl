@@ -13,6 +13,7 @@ using Test
     include("test_stepped_wedge.jl")
     include("test_adaptive.jl")
     include("test_test_negative.jl")
+    include("test_case_ascertained.jl")
     include("test_epibranch_final_size.jl")
     include("test_epibranch_trial.jl")
     include("test_epibranch_cluster.jl")
