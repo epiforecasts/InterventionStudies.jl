@@ -1,12 +1,13 @@
 """
     trial_data(source, design::AbstractDesign; event = :infection, kwargs...)
 
-The analysis data of a study of `design`. `source` is a study table, with one
-row per person and the columns [`person_table`](@ref) describes, in any form
-Tables.jl reads, or a simulation of a simulator that defines `person_table`,
-whose cases that started the outbreak are then left out. `event` names the
-event that counts as a case in a simulation. The other keywords, and the
-columns returned, are those of the design's [`analysis_data`](@ref) method.
+The analysis data of a study of `design`. `source` is either a study table in
+any form Tables.jl reads, with one row per person and the columns listed under
+[`person_table`](@ref), or a simulation from a simulator that defines
+`person_table`. From a simulation the cases that started the outbreak are left
+out, and `event` names the event that counts as a case. The other keywords and
+the columns returned are those of the [`analysis_data`](@ref) method of the
+design.
 """
 function trial_data(source, design::AbstractDesign; event::Symbol = :infection, kwargs...)
     Tables.istable(source) && return analysis_data(source, design; kwargs...)
@@ -27,24 +28,25 @@ function analysis_data end
     analysis_data(table, design; arm = :arm, event_time = :event_time,
                count_from = 0.0, end_of_follow_up = Inf, exclude = nothing)
 
-The analysis data of a trial from its study table: one row per participant, with the columns `arm`
-(a string), `time` (time at risk from the start of follow-up) and `event`
-(`true` for a case). For a [`ClusterRandomised`](@ref) design there are also
-the columns `cluster` and `eligible`, read from the columns the keywords
-`cluster` and `eligible` name.
+The analysis data of a trial, with one row per participant and the columns
+`arm` (a string), `time` (time at risk from the start of follow-up) and
+`event` (`true` for a case). For a [`ClusterRandomised`](@ref) design the
+columns `cluster` and `eligible` are added, read from the columns named by the
+keywords `cluster` and `eligible`.
 
-`table` has one row per person, in any form Tables.jl reads, with the columns
-[`person_table`](@ref) describes. `arm` names the
-column holding each person's arm, and `event_time` the column with the time
-of the event that counts as a case, `missing` or `NaN` for people without
-one. Rows in neither arm `"intervention"` nor `"control"`, and rows whose `exclude`
-column is `true`, are left out.
+`table` is a study table in any form Tables.jl reads (see
+[`person_table`](@ref)). The keyword `arm` names the column with the arm of
+each person, and `event_time` the column with the time of the event that
+counts as a case, `missing` or `NaN` for people without one. Rows in neither
+the `"intervention"` nor the `"control"` arm are left out, and so are rows
+whose `exclude` column is `true`.
 
 Follow-up starts `count_from` after the intervention arm receives the
-intervention, so cases in the time it takes to protect are not counted. People with an event
-before then are left out, as they were not at risk at the start of follow-up.
-Follow-up ends at `end_of_follow_up` (on the same clock as the event times),
-or when the control arm receives the intervention if that is earlier.
+intervention, so that cases occurring before the intervention protects are not
+counted. People with an event before then were not at risk at the start of
+follow-up and are left out. Follow-up ends at `end_of_follow_up`, on the same
+clock as the event times, or when the control arm receives the intervention,
+whichever is earlier.
 """
 function analysis_data(table, design::IndividuallyRandomised; kwargs...)
     return _trial_data(table, design, NamedTuple(); kwargs...)
@@ -58,7 +60,7 @@ function analysis_data(
 end
 
 function _trial_data(
-        table, design, carried::NamedTuple; arm::Symbol = :arm,
+        table, design, extra_columns::NamedTuple; arm::Symbol = :arm,
         event_time::Symbol = :event_time, count_from::Real = 0.0,
         end_of_follow_up::Real = Inf, exclude::Union{Nothing, Symbol} = nothing
     )
@@ -70,7 +72,7 @@ function _trial_data(
     isfinite(stop) ||
         throw(ArgumentError("follow-up needs a finite end_of_follow_up"))
     arms, times, events = String[], Float64[], Bool[]
-    extra = map(_ -> Any[], carried)
+    extra = map(_ -> Any[], extra_columns)
     for row in Tables.rows(table)
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
@@ -86,7 +88,7 @@ function _trial_data(
         push!(arms, label)
         push!(times, (event ? t : stop) - start)
         push!(events, event)
-        foreach((v, name) -> push!(v, Tables.getcolumn(row, name)), extra, carried)
+        foreach((v, name) -> push!(v, Tables.getcolumn(row, name)), extra, extra_columns)
     end
     return DataFrame(
         (; arm = arms, time = times, event = events, map(_narrow, extra)...)
@@ -100,16 +102,17 @@ _narrow(v) = isempty(v) ? v : collect(mapreduce(typeof, promote_type, v), v)
                ring = :cluster, enrolment = :enrolment_time,
                count_from = 10.0, count_until = Inf, exclude = nothing)
 
-The analysis data of a ring trial: one row per ring member, with the columns
-`arm`, `cluster` (the ring), `time` and `event`. Each ring is followed from
-its own enrolment: a case counts if its event falls between `count_from` and
-`count_until` after enrolment, and `time` is measured from `count_from` after
-enrolment. Members with an event before that are left out. `ring` and
-`enrolment` name the columns of each member's ring and its enrolment time. The window can
-extend past the intervention in the delayed arm, because an intervention such
-as a vaccine protects
-only after a delay; Ebola ça Suffit counted cases from day 10 after
-randomisation in both arms.
+The analysis data of a ring trial, with one row per ring member and the
+columns `arm`, `cluster` (the ring), `time` and `event`. Each ring is followed
+from its own enrolment. A case counts if its event falls between `count_from`
+and `count_until` after enrolment, and `time` is measured from `count_from`
+after enrolment. Members with an event before then are left out. The keywords
+`ring` and `enrolment` name the columns with the ring of each member and its
+enrolment time.
+
+The counting window can extend past the time the delayed arm receives the
+intervention, because a vaccine, for example, protects only after a delay.
+Ebola ça Suffit counted cases from day 10 after randomisation in both arms.
 """
 function analysis_data(
         table, design::RingTrial; arm::Symbol = :arm, event_time::Symbol = :event_time,
@@ -151,15 +154,16 @@ end
                start = 0.0, count_from = 0.0, end_of_follow_up,
                exclude = nothing)
 
-The analysis data of a stepped-wedge trial, on calendar time: up to two rows
-per person, one for the time before their cluster crosses over (arm
-`"control"`) and one from `count_from` after it (arm `"intervention"`), with the
-columns `arm`, `cluster`, `entry` (when the row enters the risk set), `time`
-(when it leaves) and `event`. Cases between crossover and `count_from` after it,
-while the intervention takes effect, are counted in neither arm, and the person is
-not followed further. `crossover` names the column of each person's crossover
-time and `cluster` that of their cluster. Follow-up runs from `start` to `end_of_follow_up`. Analyse with
-`CoxHazardRatio(entry = :entry, strata = :cluster)`.
+The analysis data of a stepped-wedge trial on calendar time, with up to two
+rows per person: one for the time before their cluster crosses over (arm
+`"control"`) and one from `count_from` after crossover (arm
+`"intervention"`). The columns are `arm`, `cluster`, `entry` (when the row
+enters the risk set), `time` (when it leaves) and `event`. A case between
+crossover and `count_from` after it, while the intervention takes effect,
+counts in neither arm, and the person is not followed further. The keywords
+`crossover` and `cluster` name the columns with the crossover time and the
+cluster of each person. Follow-up runs from `start` to `end_of_follow_up`.
+Analyse the data with `CoxHazardRatio(entry = :entry, strata = :cluster)`.
 """
 function analysis_data(
         table, design::SteppedWedge; event_time::Symbol = :event_time,

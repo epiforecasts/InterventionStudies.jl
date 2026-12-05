@@ -5,10 +5,11 @@ using StableRNGs
 using Statistics
 
 # Contacts traced at depth one are exposed only by the index case, at times
-# that do not depend on the ring's arm, and the index case keeps exposing them
-# after the ring is enrolled because it is not isolated. Among ring members at
-# risk at enrolment, the risk of infection before the delayed arm is vaccinated
-# is then lower by the efficacy in the immediate arm.
+# that do not depend on the arm of the ring. The index case is not isolated
+# and keeps exposing them after the ring is enrolled. Among ring members at
+# risk at enrolment, the risk of infection before the delayed arm is
+# vaccinated is then 1 - efficacy times as high in the immediate arm as in the
+# delayed arm.
 @testset "EpiBranch ring trial with rings formed by tracing" begin
     efficacy = 0.7
     design = RingTrial(; control_intervention_delay = 21.0)

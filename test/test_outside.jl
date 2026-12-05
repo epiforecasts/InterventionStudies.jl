@@ -48,8 +48,8 @@ end
             push!(total, estimate_effect(CoxHazardRatio(), data[data.eligible, :]).effect)
         end
         @test median(overall) ≈ 1 - arm_risk(high) / arm_risk(low) atol = 0.02
-        # Among the people who receive it, the intervention acts from the start
-        # of follow-up in both arms, so this compares like with like.
+        # In both arms, everyone who receives the intervention gets it at the
+        # start of follow-up, so among them the arms do not differ.
         @test median(total) ≈ 0 atol = 0.05
     end
 

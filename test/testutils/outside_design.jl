@@ -1,6 +1,6 @@
 # A design written outside InterventionStudies, through its public interface
-# only: clusters are randomised to high or low coverage of an intervention that
-# both arms are offered at the same time.
+# only: clusters are randomised to high or low coverage of an intervention
+# offered to both arms at the same time.
 struct CoverageTrial <: AbstractDesign
     cluster::Symbol
     high::Float64

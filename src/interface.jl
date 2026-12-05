@@ -1,21 +1,22 @@
 """
     AbstractDesign
 
-Supertype of study designs. A design says which unit it allocates
-([`allocation_unit`](@ref)), how one unit is allocated ([`assign`](@ref)), and
-who in a unit receives the intervention ([`receives_intervention`](@ref)). Its
-analysis data come from [`analysis_data`](@ref), through [`trial_data`](@ref).
+Supertype of study designs. A design defines its unit of allocation
+([`allocation_unit`](@ref)), the allocation of one unit ([`assign`](@ref)),
+the people in a unit who receive the intervention
+([`receives_intervention`](@ref)) and its analysis data
+([`analysis_data`](@ref), called by [`trial_data`](@ref)).
 """
 abstract type AbstractDesign end
 
 """
     AbstractUnit
 
-Supertype of the units a design allocates: the people who share an arm and
+Supertype of units of allocation: groups of people who share an arm and
 receive the intervention at the same time. A simulator supports a design by
-supporting its unit, see [`add_design`](@ref), so a new design whose unit is
-one of [`Individuals`](@ref), [`Clusters`](@ref) or [`Rings`](@ref) runs on
-every simulator that supports that unit.
+supporting its unit (see [`add_design`](@ref)). A new design with one of the
+units [`Individuals`](@ref), [`Clusters`](@ref) or [`Rings`](@ref) therefore
+runs on every simulator that supports that unit.
 """
 abstract type AbstractUnit end
 
@@ -39,17 +40,17 @@ end
 """
     Rings()
 
-Rings are formed during the outbreak: when a case is detected, the contacts
-traced from it form a ring, and everyone in the ring shares one allocation.
-The intervention time of a ring is counted from its enrolment, the time its
-members are traced.
+Rings formed during the outbreak by contact tracing: the contacts traced from
+a detected case form a ring, and everyone in it shares one allocation. A ring
+is enrolled when its members are traced, and its intervention time is counted
+from then.
 """
 struct Rings <: AbstractUnit end
 
 """
     allocation_unit(design) -> AbstractUnit
 
-The unit `design` allocates. Every design defines this method.
+The unit of allocation of `design`. Every design defines this method.
 """
 function allocation_unit end
 
@@ -57,20 +58,21 @@ function allocation_unit end
     assign(design, rng) -> (; arm, intervention_time)
 
 Draw the allocation of one unit of `design`: its `arm`, a `Symbol` such as
-`:intervention` or `:control`, and its `intervention_time`, when its members
-receive the intervention (`Inf` for never). For [`Rings`](@ref) the
-intervention time is counted from the ring's enrolment. Every design defines
-this method.
+`:intervention` or `:control`, and its `intervention_time`, the time at which
+its members receive the intervention (`Inf` for never). For [`Rings`](@ref)
+the intervention time is a delay from enrolment. Every design defines this
+method.
 """
 function assign end
 
 """
     receives_intervention(design, allocation, rng) -> Bool
 
-Whether one person receives the intervention when their unit does, drawn for
-each person given their unit's `allocation`, as [`assign`](@ref) returned it.
-The default is `true`; a design with coverage below one, such as
-[`ClusterRandomised`](@ref), draws it.
+Draw whether one person receives the intervention at the intervention time of
+their unit, given the `allocation` of the unit from [`assign`](@ref). The
+default is `true`. A design with coverage below one, such as
+[`ClusterRandomised`](@ref), draws it, with coverage that may depend on the
+arm.
 """
 receives_intervention(::AbstractDesign, allocation, rng) = true
 

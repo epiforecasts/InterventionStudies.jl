@@ -49,8 +49,8 @@ end
     @test median(effects[:direct]) ≈ efficacy atol = 0.03
 end
 
-# Isolation at onset in the intervention clusters only, through EpiBranch's
-# own eligibility rule reading the arm the design assigns.
+# Isolation at onset in the intervention clusters only, through an EpiBranch
+# eligibility rule that reads the arm assigned by the design.
 struct InInterventionArm <: EpiBranch.IsolationEligibility end
 EpiBranch.is_eligible_for_isolation(::InInterventionArm, ind, state) =
     ind.state[:arm] === :intervention
@@ -75,7 +75,7 @@ EpiBranch.is_eligible_for_isolation(::InInterventionArm, ind, state) =
     model = add_design(outbreak, design, isolation)
 
     # In a cluster with few index cases the outbreak can die out by chance, so
-    # the typical cluster is compared with the final size, not the pooled risk.
+    # the median attack rate per cluster is compared with the final size.
     attack = Dict("intervention" => Float64[], "control" => Float64[])
     for seed in 1:12
         state = simulate(model; n_initial = 200, rng = StableRNG(seed))

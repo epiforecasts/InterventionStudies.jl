@@ -2,13 +2,13 @@
 
 Estimation of the effects of interventions against infectious diseases from trials and observational studies in simulated outbreaks.
 
-The functions take a table with one row per person in the study population, such as the line list of an [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl) simulation. With EpiBranch.jl, `add_design` adds a design to a model: each person is allocated to an arm, and any EpiBranch intervention (vaccination, isolation, contact tracing or one of your own) can be restricted to the arm that receives it.
+The functions take a table with one row per person in the study population, such as the study table of an [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl) simulation. With EpiBranch.jl, `add_design` adds a design to a model: each person is allocated to an arm, and any EpiBranch intervention (vaccination, isolation, contact tracing or one of your own) can be given to one arm only, or to the arms at different times.
 
 ## Designs
 
 - `IndividuallyRandomised`: a two-arm trial randomised by person, with the control arm receiving the intervention never or after a delay.
 - `ClusterRandomised`: a two-arm trial randomised by community or household, with coverage below one so that direct, indirect, total and overall effects can be estimated.
-- `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed intervention, followed from each ring's own enrolment. With EpiBranch.jl the rings are the contacts that contact tracing finds.
+- `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed intervention, each followed from its own enrolment. With EpiBranch.jl the rings are found by contact tracing.
 - `SteppedWedge`: clusters cross over from control to the intervention at randomised steps, analysed on calendar time.
 - `AdaptiveTrial`: continuous enrolment with allocation that is fixed or adapts to the results so far (`ThompsonAllocation`), simulated with `simulate_trial` under an external force of infection.
 

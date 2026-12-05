@@ -38,9 +38,10 @@ function _allocation(::Individuals, design)
     return Any[allocate], AbstractIntervention[]
 end
 
-# group_attribute holds numbers only, so each cluster draws a seed, and its
-# members draw the cluster's allocation from a generator built from that seed:
-# the same allocation for all of them, of whatever form the design returns.
+# group_attribute holds numbers only (EpiBranch #1347). Each cluster therefore
+# draws a seed, and its members draw the allocation of the cluster from a
+# generator built from it. They all get the same allocation, in whatever form
+# the design returns.
 function _allocation(unit::Clusters, design)
     seed = group_attribute(
         :_allocation_seed; group_key = unit.key,
@@ -54,8 +55,8 @@ function _allocation(unit::Clusters, design)
     return Any[seed, allocate], AbstractIntervention[]
 end
 
-# Rings are formed by tracing, so their allocation is drawn by an intervention
-# that sees each case's contacts as the case settles, before anyone is traced.
+# Rings form during tracing. Their allocation is drawn by an intervention that
+# sees the contacts of each case as the case settles, before anyone is traced.
 function _allocation(::Rings, design)
     return Any[], AbstractIntervention[_RingAllocation(design)]
 end
@@ -66,12 +67,12 @@ _intervention_time(::Rings) = (rng, ind) -> begin
     ring === nothing || !ring.eligible ? Inf : Float64(ring.allocation.intervention_time)
 end
 
-# Draws the allocation of the ring each case would start if detected, and
-# passes it to the case's contacts with the allocations of the rings the case
-# belongs to. Tracing at depth two reaches contacts of contacts, so each person
-# keeps the allocations of their infector's ring and of their infector's
-# infector's ring; the ring that enrols them, `:traced_by`, is one of these.
-# Whether they would receive the intervention in each ring is drawn with it.
+# Each case draws the allocation of the ring it would start if detected and
+# passes it to its contacts, with the allocations of the rings it belongs to.
+# Tracing at depth two reaches contacts of contacts, so each person keeps the
+# allocations of the rings of their infector and of the infector of their
+# infector. The ring that enrols them, `:traced_by`, is one of these. Whether
+# they would receive the intervention in each ring is drawn at the same time.
 struct _RingAllocation{D} <: AbstractIntervention
     design::D
 end

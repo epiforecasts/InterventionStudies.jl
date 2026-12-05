@@ -1,8 +1,8 @@
 # A simulator written outside InterventionStudies, through its public
 # interface only. People in clusters of equal size are infected at a constant
-# hazard from outside, with no transmission between them. Its intervention is
-# a leaky efficacy: from their intervention time it multiplies a person's
-# hazard by `1 - efficacy`.
+# hazard from outside, with no transmission between them. The intervention is
+# a leaky efficacy, which multiplies the hazard of a person by `1 - efficacy`
+# from their intervention time.
 struct ConstantHazard
     clusters::Int
     cluster_size::Int

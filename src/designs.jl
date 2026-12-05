@@ -82,15 +82,15 @@ receives_intervention(d::ClusterRandomised, allocation, rng::AbstractRNG) = rand
               control_intervention_delay = 21.0)
 
 A ring trial with immediate against delayed intervention, as in the ring
-vaccination trial Ebola ça Suffit. Each ring, the contacts (and possibly
-contacts of contacts) of a detected case, is enrolled when they are traced and
-allocated to immediate intervention with probability `allocation`. Rings
+vaccination trial Ebola ça Suffit. A ring holds the contacts, and possibly the
+contacts of contacts, of a detected case. It is enrolled when they are traced
+and allocated to immediate intervention with probability `allocation`. Rings
 allocated to immediate intervention receive it `intervention_delay` after
 enrolment, the others `control_intervention_delay` after it. The arms are
 labelled `"intervention"` (immediate) and `"control"` (delayed).
 
-Rings are enrolled at different times, so follow-up is counted from each ring's
-own enrolment; see [`trial_data`](@ref).
+Rings are enrolled at different times, and each is followed from its own
+enrolment; see [`analysis_data`](@ref).
 """
 struct RingTrial <: AbstractDesign
     allocation::Float64

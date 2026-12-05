@@ -4,14 +4,14 @@
                      trial_kwargs...)
 
 A permutation (randomisation) test of no effect for a cluster-randomised
-design. The allocation of clusters, the column `allocation` of `table` (such
-as `:arm`, or `:intervention_time` for a stepped-wedge trial), is shuffled among the clusters
-`n_permutations` times. Each time the trial data are rebuilt with
-[`trial_data`](@ref) (with `trial_kwargs`) and analysed with `estimator`. The
-p-value is the share of permutations, counting the observed allocation, whose
-absolute [`z_statistic`](@ref) is at least the observed one. Unlike a
-model-based test, it keeps its type I error when risk changes over time
-differently in different clusters, as Bellan et al. (2015) found for
+design. The allocation of clusters, in the column `allocation` of `table`
+(`:arm`, or `:intervention_time` for a stepped-wedge trial), is shuffled among
+the clusters `n_permutations` times. Each time the analysis data are rebuilt
+with [`trial_data`](@ref), with `trial_kwargs`, and analysed with
+`estimator`. The p-value is the share of permutations, counting the observed
+allocation, whose absolute [`z_statistic`](@ref) is at least the observed one.
+Unlike a model-based test, it keeps its type I error when risk changes over
+time differently in different clusters, as Bellan et al. (2015) found for
 stepped-wedge trials.
 
 Returns a named tuple `(p_value, z)` with the observed z-statistic.
