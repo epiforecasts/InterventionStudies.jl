@@ -1,0 +1,74 @@
+using EpiBranch
+using DataFrames
+using Distributions
+using StableRNGs
+using Statistics
+
+# In a household of two, the index case infects the other member if a contact
+# comes before the index recovers: with contact rate beta and recovery rate
+# gamma, with probability beta / (beta + gamma). An all-or-nothing vaccine
+# given at time 0 removes a share `efficacy` of the members at risk, so the
+# risk ratio between vaccinated and unvaccinated households is 1 - efficacy.
+@testset "EpiBranch household-randomised trial against the secondary attack rate" begin
+    beta, gamma, efficacy, households = 0.5, 1.0, 0.6, 4000
+    outbreak = ModelSpec(
+        HouseholdProcess(fill(2, households), Exponential(1 / beta));
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(1 / gamma), terminal = true),
+        ]
+    )
+    design = ClusterRandomised(; cluster = :household)
+    model = add_design(
+        outbreak, design,
+        when -> MassVaccination(; eligibility_time = when, efficacy, mode = AllOrNothingMode())
+    )
+    state = simulate(model; rng = StableRNG(1))
+    data = trial_data(state, design; end_of_follow_up = 1000.0)
+    @test all(length(unique(g.arm)) == 1 for g in groupby(data, :cluster))
+    @test nrow(data) == households
+    risk(arm) = mean(data.event[data.arm .== arm])
+    p = beta / (beta + gamma)
+    @test risk("control") ≈ p atol = 4 * sqrt(p * (1 - p) / (households / 2))
+    estimate = estimate_effect(AttackRateRatio(), arm_counts(data; outcome = :event))
+    @test estimate.lower < efficacy < estimate.upper
+end
+
+# Enrolment in a ring trial, which changes nothing else for the person traced.
+struct Enrol <: EpiBranch.TraceAction end
+EpiBranch.apply_trace!(::Enrol, contact, state, trace_time, rng) =
+    (contact.state[:traced] = true; nothing)
+
+@testset "EpiBranch ring trial with households as rings" begin
+    design = RingTrial(; intervention_delay = 1.0, control_intervention_delay = 22.0)
+    outbreak = ModelSpec(
+        HouseholdProcess(fill(6, 300), Exponential(4.0));
+        attributes = [clinical_presentation(incubation_period = Gamma(4.0, 2.0))],
+        progression = [
+            Transition(:infectious; from = :infection, delay = (rng, ind) -> ind.state[:incubation_period]),
+            Transition(:recovered; from = :infectious, delay = Exponential(5.0), terminal = true),
+        ],
+        interventions = [
+            Isolation(; delay = Exponential(2.0), duration = Inf),
+            ContactTracing(;
+                probability = 1.0, delay = 0.0, eligibility = OnIsolation(),
+                action = Enrol(), depth = 1
+            ),
+        ]
+    )
+    model = add_design(
+        outbreak, design, when -> RingVaccination(; efficacy = 0.7, dose_delay = when)
+    )
+    state = simulate(model; rng = StableRNG(2))
+    people = individuals(state)
+    table = person_table(state, design)
+    enrolled = table[.!ismissing.(table.arm), :]
+    @test nrow(enrolled) > 0
+    household(id) = people[id].state[:household]
+    # A ring is the household of the case that enrolled it, found when that
+    # case was isolated.
+    @test all(household.(enrolled.id) .== household.(enrolled.cluster))
+    @test enrolled.enrolment_time ≈ [isolation_time(people[c]) for c in enrolled.cluster]
+    @test all(length(unique(g.arm)) == 1 for g in groupby(enrolled, :cluster))
+    @test enrolled.intervention_time .- enrolled.enrolment_time ≈
+        ifelse.(enrolled.arm .== "intervention", 1.0, 22.0)
+end
