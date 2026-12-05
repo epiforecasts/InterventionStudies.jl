@@ -48,3 +48,42 @@ the keywords are passed to the `MassVaccination` that vaccinates each arm,
 for example `efficacy` and `mode`.
 """
 function add_design end
+
+"""
+    ClusterRandomised(; cluster = :community, allocation = 0.5, coverage = 1.0,
+                      vaccination_time = 0.0, control_vaccination_time = Inf)
+
+A two-arm vaccine trial randomised by cluster, such as a community or a
+household. Each cluster, named by the attribute `cluster`, is allocated to the
+vaccine arm with probability `allocation` and to the control arm otherwise.
+
+In both arms each person is eligible for vaccination with probability
+`coverage`. Eligible people in vaccine clusters are vaccinated at
+`vaccination_time`, and eligible people in control clusters at
+`control_vaccination_time` (`Inf` for never). Comparing the arms among all
+people gives the overall effect, among eligible people the total effect, and
+among people not eligible the indirect effect (Halloran and Struchiner). The
+direct effect compares eligible with ineligible people in vaccine clusters.
+"""
+struct ClusterRandomised <: AbstractDesign
+    cluster::Symbol
+    allocation::Float64
+    coverage::Float64
+    vaccination_time::Float64
+    control_vaccination_time::Float64
+    function ClusterRandomised(cluster, allocation, coverage, vaccination_time, control_vaccination_time)
+        0 < allocation < 1 ||
+            throw(ArgumentError("allocation must be between 0 and 1"))
+        0 < coverage <= 1 ||
+            throw(ArgumentError("coverage must be above 0 and at most 1"))
+        control_vaccination_time > vaccination_time || throw(
+            ArgumentError("control_vaccination_time must be after vaccination_time")
+        )
+        return new(cluster, allocation, coverage, vaccination_time, control_vaccination_time)
+    end
+end
+
+ClusterRandomised(;
+    cluster::Symbol = :community, allocation::Real = 0.5, coverage::Real = 1.0,
+    vaccination_time::Real = 0.0, control_vaccination_time::Real = Inf
+) = ClusterRandomised(cluster, allocation, coverage, vaccination_time, control_vaccination_time)

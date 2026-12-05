@@ -7,7 +7,9 @@ using Test
     include("test_estimators.jl")
     include("test_cox.jl")
     include("test_smith1984.jl")
+    include("test_cluster.jl")
     include("test_epibranch_final_size.jl")
     include("test_epibranch_trial.jl")
+    include("test_epibranch_cluster.jl")
     include("test_quality.jl")
 end

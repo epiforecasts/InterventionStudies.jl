@@ -1,0 +1,63 @@
+using DataFrames
+using Distributions
+using StableRNGs
+using Statistics
+
+@testset "ClusterRandomised" begin
+    d = ClusterRandomised()
+    @test d.cluster == :community && d.coverage == 1
+    @test_throws ArgumentError ClusterRandomised(coverage = 0)
+    @test_throws ArgumentError ClusterRandomised(allocation = 0)
+
+    table = DataFrame(
+        arm = ["vaccine", "vaccine", "control", "control"],
+        community = [1, 1, 2, 2], eligible = [true, false, true, true],
+        event_time = [2.0, NaN, 5.0, 20.0],
+    )
+    data = trial_data(table, d; end_of_follow_up = 10.0)
+    @test data.cluster == [1, 1, 2, 2]
+    @test data.eligible == [true, false, true, true]
+    @test data.event == [true, false, true, false]
+end
+
+@testset "ClusterRiskRatio" begin
+    data = DataFrame(
+        arm = repeat(["vaccine", "vaccine", "control", "control"]; inner = 10),
+        cluster = repeat(1:4; inner = 10),
+        time = ones(40),
+        event = vcat(trues(2), falses(8), trues(4), falses(6), trues(5), falses(5), trues(7), falses(3)),
+    )
+    r = estimate_effect(ClusterRiskRatio(), data)
+    @test r.effect ≈ 1 - 0.3 / 0.6
+    se = sqrt(var([0.2, 0.4]) / (2 * 0.3^2) + var([0.5, 0.7]) / (2 * 0.6^2))
+    t = quantile(TDist(2), 0.975)
+    @test r.lower ≈ 1 - 0.5 * exp(t * se)
+    @test r.upper ≈ 1 - 0.5 * exp(-t * se)
+    mixed = copy(data)
+    mixed.arm[1] = "control"
+    @test_throws ArgumentError estimate_effect(ClusterRiskRatio(), mixed)
+
+    # Clusters whose risks vary (beta-binomial outcomes): the interval should
+    # cover the true ratio of mean risks at close to the nominal rate, where a
+    # Cox model with a model-based error would not.
+    rng = StableRNG(8)
+    efficacy, reps, k, m = 0.5, 1000, 12, 50
+    covered = naive = 0
+    for _ in 1:reps
+        arms = repeat(["vaccine", "control"]; inner = k)
+        risk = [rand(rng, Beta(2, 6)) * (a == "vaccine" ? 1 - efficacy : 1) for a in arms]
+        cases = rand.(rng, Binomial.(m, risk))
+        data = DataFrame(
+            arm = repeat(arms; inner = m), cluster = repeat(1:(2k); inner = m),
+            time = ones(2k * m),
+            event = reduce(vcat, [vcat(trues(c), falses(m - c)) for c in cases]),
+        )
+        r = estimate_effect(ClusterRiskRatio(), data)
+        covered += r.lower <= efficacy <= r.upper
+        c = arm_counts(data; outcome = :event)
+        a = estimate_effect(AttackRateRatio(), c)
+        naive += a.lower <= efficacy <= a.upper
+    end
+    @test 0.92 <= covered / reps <= 0.98
+    @test naive / reps < 0.85
+end

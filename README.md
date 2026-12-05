@@ -7,12 +7,14 @@ The functions take a table with one row per person in the study population, such
 ## Designs
 
 - `IndividuallyRandomised`: a two-arm trial randomised by person, with the control arm vaccinated never or after a delay.
+- `ClusterRandomised`: a two-arm trial randomised by community or household, with coverage below one so that direct, indirect, total and overall effects can be estimated.
 
 ## Estimators
 
 - `AttackRateRatio`: one minus the ratio of attack rates in the two arms. Correct for an all-or-nothing vaccine.
 - `CumulativeHazardRatio`: one minus the ratio of cumulative hazards. Correct for a leaky vaccine.
 - `CoxHazardRatio`: one minus the hazard ratio from a Cox model, optionally stratified (by community, for instance) and with standard errors robust to clustering. Correct for a leaky vaccine when both arms face the same force of infection.
+- `ClusterRiskRatio`: one minus the ratio of mean risks per cluster, the cluster-level analysis of a cluster-randomised trial.
 
 `operating_characteristics` gives the bias, coverage and power of an estimator over simulated trials.
 
