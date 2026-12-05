@@ -35,8 +35,8 @@ end
             state = simulate(model; n_initial = 10, rng = StableRNG(seed))
             c = arm_counts(linelist(state; infected_only = false); exclude = :index)
             c.cases_control / c.n_control < 0.1 && continue
-            push!(ratio, estimate_efficacy(AttackRateRatio(), c).efficacy)
-            push!(hazard, estimate_efficacy(CumulativeHazardRatio(), c).efficacy)
+            push!(ratio, estimate_effect(AttackRateRatio(), c).effect)
+            push!(hazard, estimate_effect(CumulativeHazardRatio(), c).effect)
         end
         zc, zv = two_arm_final_size(all_or_nothing; efficacy, r0)
         @test length(ratio) >= 60

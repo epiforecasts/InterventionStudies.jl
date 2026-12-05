@@ -1,6 +1,6 @@
 """
-Estimation of vaccine efficacy from trials and other intervention studies
-in simulated outbreaks.
+Estimation of the effects of interventions against infectious diseases from
+trials and observational studies in simulated outbreaks.
 
 Analyses work on a study table with one row per person in the population,
 from any model that can write one.
@@ -18,7 +18,7 @@ using Tables: Tables
 export AbstractDesign, IndividuallyRandomised, add_design, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
-export estimate_efficacy, operating_characteristics
+export estimate_effect, operating_characteristics
 
 include("designs.jl")
 include("trial_data.jl")

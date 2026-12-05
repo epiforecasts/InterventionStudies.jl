@@ -27,7 +27,7 @@ end
         s = simulate(model; n_initial = 10, rng)
         d = trial_data(s, design; end_of_follow_up = 100.0)
         count(d.event) < 300 && return nothing
-        estimate_efficacy(CoxHazardRatio(), d)
+        estimate_effect(CoxHazardRatio(), d)
     end
     oc = operating_characteristics(run_trial, 60; truth = 0.6, rng = StableRNG(4))
     @test oc.n_analysed >= 45

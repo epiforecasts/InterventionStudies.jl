@@ -31,12 +31,12 @@ end
         for model in (1, 2)
             data = smith_trial(rng, model; n, R, hazard, T)
             counts = arm_counts(data; outcome = :event)
-            @test estimate_efficacy(AttackRateRatio(), counts).efficacy ≈
+            @test estimate_effect(AttackRateRatio(), counts).effect ≈
                 expected_risk_measure(model) atol = 0.02
         end
         # Under Model 1 the measure from rates is 1 - R at every T.
         data = smith_trial(rng, 1; n, R, hazard, T)
-        @test estimate_efficacy(CoxHazardRatio(), data).efficacy ≈ 1 - R atol = 0.02
+        @test estimate_effect(CoxHazardRatio(), data).effect ≈ 1 - R atol = 0.02
     end
     # Under Model 1 the measure from risks falls with follow-up; under Model 2
     # the measure from rates rises.
@@ -45,7 +45,7 @@ end
     ]
     @test risk_1[2] < risk_1[1]
     rate_2 = [
-        estimate_efficacy(CoxHazardRatio(), smith_trial(rng, 2; n, R, hazard, T)).efficacy
+        estimate_effect(CoxHazardRatio(), smith_trial(rng, 2; n, R, hazard, T)).effect
             for T in (1.0, 6.0)
     ]
     @test rate_2[2] > rate_2[1] + 0.05

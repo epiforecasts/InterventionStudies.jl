@@ -1,6 +1,6 @@
 # InterventionStudies.jl
 
-Estimation of vaccine efficacy from trials and other intervention studies in simulated outbreaks.
+Estimation of the effects of interventions against infectious diseases from trials and observational studies in simulated outbreaks. The designs so far are vaccine trials.
 
 The functions take a table with one row per person in the study population, such as the line list of an [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl) simulation.
 
@@ -40,7 +40,7 @@ model = add_design(outbreak, design; efficacy = 0.6, mode = LeakyMode())
 
 state = simulate(model; n_initial = 10, rng = StableRNG(1))
 data = trial_data(state, design; end_of_follow_up = 100.0)
-estimate_efficacy(CoxHazardRatio(), data)
+estimate_effect(CoxHazardRatio(), data)
 ```
 
 ## Licence

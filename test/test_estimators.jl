@@ -3,23 +3,23 @@ using StableRNGs
 
 @testset "estimate by hand" begin
     c = ArmCounts(20, 200, 50, 200)
-    r = estimate_efficacy(AttackRateRatio(), c)
-    @test r.efficacy ≈ 1 - 0.1 / 0.25
+    r = estimate_effect(AttackRateRatio(), c)
+    @test r.effect ≈ 1 - 0.1 / 0.25
     se = sqrt(1 / 20 - 1 / 200 + 1 / 50 - 1 / 200)
     @test r.lower ≈ 1 - 0.4 * exp(1.959963984540054 * se)
     @test r.upper ≈ 1 - 0.4 * exp(-1.959963984540054 * se)
 
-    h = estimate_efficacy(CumulativeHazardRatio(), c)
-    @test h.efficacy ≈ 1 - log(0.9) / log(0.75)
-    @test h.lower < h.efficacy < h.upper
+    h = estimate_effect(CumulativeHazardRatio(), c)
+    @test h.effect ≈ 1 - log(0.9) / log(0.75)
+    @test h.lower < h.effect < h.upper
 
-    @test estimate_efficacy(AttackRateRatio(), c; level = 0.5).upper < r.upper
-    @test_throws ArgumentError estimate_efficacy(AttackRateRatio(), c; level = 1.0)
+    @test estimate_effect(AttackRateRatio(), c; level = 0.5).upper < r.upper
+    @test_throws ArgumentError estimate_effect(AttackRateRatio(), c; level = 1.0)
 
-    none = estimate_efficacy(AttackRateRatio(), ArmCounts(0, 100, 10, 100))
-    @test none.efficacy == 1
+    none = estimate_effect(AttackRateRatio(), ArmCounts(0, 100, 10, 100))
+    @test none.effect == 1
     @test isnan(none.lower) && isnan(none.upper)
-    all_cases = estimate_efficacy(CumulativeHazardRatio(), ArmCounts(5, 100, 100, 100))
+    all_cases = estimate_effect(CumulativeHazardRatio(), ArmCounts(5, 100, 100, 100))
     @test isnan(all_cases.lower) && isnan(all_cases.upper)
 end
 
@@ -38,7 +38,7 @@ end
                 rand(rng, Binomial(n, p_treated)), n,
                 rand(rng, Binomial(n, p_control)), n
             )
-            r = estimate_efficacy(estimator, c)
+            r = estimate_effect(estimator, c)
             r.lower <= efficacy <= r.upper
         end
         @test 0.93 <= covered / reps <= 0.97
