@@ -44,3 +44,25 @@ end
     data = trial_data(state, deferred; end_of_follow_up = 100.0)
     @test maximum(data.time) <= 3.0
 end
+
+# Lewnard et al. (2018) note that their closed form for the test-negative
+# estimate holds with the cumulative hazard in place of λt when the force of
+# infection varies over time, as it does over an outbreak.
+@testset "EpiBranch outbreak with a test-negative study" begin
+    theta = 0.5
+    design = IndividuallyRandomised()
+    model = homogeneous_trial(design; efficacy = 1 - theta, mode = LeakyMode(), n = 20_000, r0 = 1.5)
+    rng = StableRNG(9)
+    state = simulate(model; n_initial = 20, rng)
+    table = person_table(state)
+    @test nrow(table) == 20_000
+    @test count(table.vaccinated) == count(coalesce.(table.arm .== "vaccine", false))
+    unvaccinated = table[.!table.vaccinated .& .!table.index, :]
+    attack = count(!isnan, unvaccinated.event_time) / nrow(unvaccinated)
+    cumulative_hazard = -log(1 - attack)
+    data = test_negative_data(
+        rng, table; stop = 1000.0, other_illness_rate = 0.01, exclude = :index
+    )
+    expected = 1 - (1 - exp(-theta * cumulative_hazard)) / (1 - exp(-cumulative_hazard))
+    @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.03
+end

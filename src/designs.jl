@@ -87,3 +87,20 @@ ClusterRandomised(;
     cluster::Symbol = :community, allocation::Real = 0.5, coverage::Real = 1.0,
     vaccination_time::Real = 0.0, control_vaccination_time::Real = Inf
 ) = ClusterRandomised(cluster, allocation, coverage, vaccination_time, control_vaccination_time)
+
+"""
+    person_table(simulation; event = :infection)
+
+A table with one row per person in a simulated population, the input of
+[`trial_data`](@ref) and [`test_negative_data`](@ref). Methods are defined in
+package extensions for the simulators that support them.
+
+With EpiBranch.jl loaded, `simulation` is the state `simulate` returns, and the
+table has the columns `id`, `arm` (`missing` for people outside a trial),
+`vaccinated`, `index` (`true` for the cases that started the outbreak) and
+`event_time`: the time of infection, or with `event = :onset`, for example,
+the time recorded under `:onset_time`, and `NaN` for people without one. Times
+are kept as the simulation recorded them, not rounded to dates as in the line
+list.
+"""
+function person_table end

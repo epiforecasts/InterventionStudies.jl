@@ -15,8 +15,9 @@ The functions take a table with one row per person in the study population, such
 - `CumulativeHazardRatio`: one minus the ratio of cumulative hazards. Correct for a leaky vaccine.
 - `CoxHazardRatio`: one minus the hazard ratio from a Cox model, optionally stratified (by community, for instance) and with standard errors robust to clustering. Correct for a leaky vaccine when both arms face the same force of infection.
 - `ClusterRiskRatio`: one minus the ratio of mean risks per cluster, the cluster-level analysis of a cluster-randomised trial.
+- `TestNegativeOddsRatio`: one minus the odds ratio of vaccination among people testing positive over those testing negative, for test-negative studies built with `test_negative_data`.
 
-`operating_characteristics` gives the bias, coverage and power of an estimator over simulated trials.
+`operating_characteristics` gives the bias, coverage and power of an estimator over simulated trials. `sequential_boundaries` gives the stopping boundaries of a trial with interim analyses, from an O'Brien-Fleming or Pocock spending function.
 
 ## Installation
 

@@ -8,16 +8,17 @@ from any model that can write one.
 module InterventionStudies
 
 using DataFrames: DataFrame
-using Distributions: Normal, TDist, quantile
+using Distributions: Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG
 using Statistics: mean, var
 using Tables: Tables
 
-export AbstractDesign, IndividuallyRandomised, ClusterRandomised, add_design, trial_data
+export AbstractDesign, IndividuallyRandomised, ClusterRandomised, add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
-export ClusterRiskRatio
+export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data
 export estimate_effect, operating_characteristics
+export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, z_statistic
 
 include("designs.jl")
 include("trial_data.jl")
@@ -26,5 +27,7 @@ include("estimators.jl")
 include("cox.jl")
 include("cluster_estimators.jl")
 include("operating_characteristics.jl")
+include("sequential.jl")
+include("test_negative.jl")
 
 end
