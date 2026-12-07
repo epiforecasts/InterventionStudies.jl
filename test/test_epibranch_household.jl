@@ -33,12 +33,6 @@ using Statistics
     @test estimate.lower < efficacy < estimate.upper
 end
 
-# A trace action that records enrolment in a ring trial and changes nothing
-# else for the person traced.
-struct Enrol <: EpiBranch.TraceAction end
-EpiBranch.apply_trace!(::Enrol, contact, state, trace_time, rng) =
-    (contact.state[:traced] = true; nothing)
-
 @testset "EpiBranch ring trial with households as rings" begin
     design = RingTrial(; intervention_delay = 1.0, control_intervention_delay = 22.0)
     outbreak = ModelSpec(
@@ -52,7 +46,7 @@ EpiBranch.apply_trace!(::Enrol, contact, state, trace_time, rng) =
             Isolation(; delay = Exponential(2.0), duration = Inf),
             ContactTracing(;
                 probability = 1.0, delay = 0.0, eligibility = OnIsolation(),
-                action = Enrol(), depth = 1
+                action = RecordOnly(), depth = 1
             ),
         ]
     )

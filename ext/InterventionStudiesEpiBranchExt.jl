@@ -3,7 +3,6 @@ module InterventionStudiesEpiBranchExt
 using EpiBranch: EpiBranch, AbstractIntervention, ModelSpec, SimulationState,
     individuals, is_infected, is_traced, is_vaccinated, group_attribute
 using DataFrames: DataFrame
-using Random: Xoshiro
 using InterventionStudies: InterventionStudies, AbstractDesign, AbstractUnit,
     Individuals, Clusters, Rings, allocation_unit, assign, receives_intervention
 
@@ -38,21 +37,17 @@ function _allocation(::Individuals, design)
     return Any[allocate], AbstractIntervention[]
 end
 
-# group_attribute holds numbers only (EpiBranch #1347). Each cluster therefore
-# draws a seed, and its members draw the allocation of the cluster from a
-# generator built from it. They all get the same allocation, in whatever form
-# the design returns.
+# Every member of a cluster shares the allocation drawn for the cluster.
 function _allocation(unit::Clusters, design)
-    seed = group_attribute(
-        :_allocation_seed; group_key = unit.key,
-        value = (rng, ind) -> Float64(rand(rng, UInt32))
+    shared = group_attribute(
+        :_cluster_allocation; group_key = unit.key,
+        value = (rng, ind) -> assign(design, rng)
     )
     allocate = (rng, ind) -> begin
-        cluster_rng = Xoshiro(UInt32(ind.state[:_allocation_seed]))
-        _record!(ind, design, assign(design, cluster_rng), rng)
+        _record!(ind, design, ind.state[:_cluster_allocation], rng)
         ind.state[:cluster] = ind.state[unit.key]
     end
-    return Any[seed, allocate], AbstractIntervention[]
+    return Any[shared, allocate], AbstractIntervention[]
 end
 
 # Rings form during tracing. Their allocation is drawn by an intervention that
