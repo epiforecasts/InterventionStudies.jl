@@ -46,6 +46,8 @@ At the second, the simulator runs the study itself. It defines two methods:
 
 With both, `trial_data(simulation, design)` works on a simulation directly and leaves out the cases that started the outbreak. `test/testutils/outside_simulator.jl` is a complete simulator of this kind in under 70 lines. It infects people from outside at a constant hazard, with no transmission between them. It supports individuals and clusters.
 
+A simulator that can stop a run and continue it with new interventions can also define `simulate_trial(rng, model, design::AdaptiveTrial, intervention; end_of_follow_up)` to run an adaptive trial inside its outbreaks, as the EpiBranch.jl extension does.
+
 The EpiBranch.jl extension supports all three units. Its `intervention` is any EpiBranch intervention that reads the attributes `:arm` and `:intervention_time`, which `add_design` gives every person. It can also be a function that builds an intervention from a `(rng, individual)` callable returning the intervention time of each person. Rings are the contacts traced by a `ContactTracing` among the interventions. For rings the callable returns the delay from enrolment, which `RingVaccination` takes as its `dose_delay`.
 
 ## Estimators

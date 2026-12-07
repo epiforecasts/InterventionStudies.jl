@@ -10,7 +10,7 @@ The functions take a table with one row per person in the study population, such
 - `ClusterRandomised`: a two-arm trial randomised by community or household, with coverage below one so that direct, indirect, total and overall effects can be estimated.
 - `RingTrial`: rings of contacts enrolled when a case is detected and randomised to immediate or delayed intervention, each followed from its own enrolment. With EpiBranch.jl the rings are found by contact tracing, among the contacts of a branching process or the members of a household.
 - `SteppedWedge`: clusters cross over from control to the intervention at randomised steps, analysed on calendar time.
-- `AdaptiveTrial`: continuous enrolment with allocation that is fixed or adapts to the results so far (`ThompsonAllocation`), simulated with `simulate_trial` under an external force of infection, such as the daily hazard of a simulated outbreak from `infection_hazard`.
+- `AdaptiveTrial`: continuous enrolment with allocation that is fixed or adapts to the results so far (`ThompsonAllocation`), simulated with `simulate_trial` inside an EpiBranch outbreak, where vaccinating participants can change the outbreak, or under an external force of infection, such as the daily hazard of a simulated outbreak from `infection_hazard`.
 - Trials at several sites: `site_hazards` gives the daily hazard at each site of a simulated outbreak, `rank_sites` orders sites by their risk over an ensemble of epidemics, and `simulate_site_trial` draws the cases of a trial run across sites.
 - Observational studies: `test_negative_data` builds the data of a test-negative study, and `case_ascertained_data` those of a case-ascertained household study, from the study table.
 

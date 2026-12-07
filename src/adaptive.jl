@@ -86,6 +86,8 @@ end
 """
     simulate_trial(rng, hazard, design::AdaptiveTrial; efficacy,
                    end_of_follow_up)
+    simulate_trial(rng, model, design::AdaptiveTrial, intervention;
+                   end_of_follow_up, kwargs...)
 
 Simulate an [`AdaptiveTrial`](@ref) in daily steps under an external force of
 infection: participants are too few to change the epidemic, and a participant in
@@ -108,6 +110,17 @@ ratio of attack rates, compare arms enrolled under different hazards when the
 allocation changes as incidence changes, and can find an effect where there
 is none. An analysis on calendar time, such as the Cox model, compares the
 arms at the same hazard.
+
+The second method runs the trial inside a simulated outbreak, for a simulator
+that defines it, as the EpiBranch.jl extension does for a `ModelSpec`. The
+outbreak stops at each update of the allocation. The participants of the days
+until the next update are enrolled from people not yet infected. Those
+allocated to the intervention arm receive `intervention` on the day of their
+enrolment. The trial can therefore change the outbreak it runs in.
+`intervention` builds the intervention from a `(rng, individual)` callable that
+gives the time at which each person receives it, as for
+[`add_design`](@ref). The other keywords go to the simulator, such as
+`n_initial`. The result also holds the `state` of the simulation.
 """
 function simulate_trial(
         rng::AbstractRNG, hazard, design::AdaptiveTrial; efficacy::Real,

@@ -49,6 +49,55 @@ using Statistics
     @test false_positives["thompson"][2] < 0.1
 end
 
+# Final size of an SIR epidemic in which a share `immune` cannot be infected:
+# the attack rate among the rest solves 1 - a = exp(-R0 (1 - immune) a).
+function final_size_with_immune(r0, immune)
+    a = 0.5
+    for _ in 1:10_000
+        a = 1 - exp(-r0 * (1 - immune) * a)
+    end
+    return a
+end
+
+@testset "adaptive trials that change the outbreak they run in" begin
+    n = 20_000
+    sir(r0) = ModelSpec(
+        MixingProcess(; population = Population(n), rate = (a, b) -> r0 / 5.0 / n);
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    vaccine(efficacy) = when -> MassVaccination(; eligibility_time = when, efficacy, mode = AllOrNothingMode())
+
+    # Everyone not yet infected is enrolled on day 0 and half are vaccinated,
+    # which halves the reproduction number among the rest.
+    design = AdaptiveTrial(; enrolment_rate = 10n, enrolment_end = 1)
+    control = Float64[]
+    for seed in 1:4
+        result = simulate_trial(StableRNG(seed), sir(4.0), design, vaccine(1.0); end_of_follow_up = 400, n_initial = 20)
+        data = result.data
+        @test size(data, 1) == n - 20
+        @test !any(data.event[data.arm .== "intervention"])
+        push!(control, mean(data.event[data.arm .== "control"]))
+    end
+    @test mean(control) ≈ final_size_with_immune(4.0, 0.5) atol = 0.02
+
+    # With no effect, Thompson sampling enrols the arms at different points of
+    # the epidemic, as against an external hazard.
+    design = AdaptiveTrial(; rule = ThompsonAllocation(), enrolment_rate = 20, enrolment_end = 60)
+    rng = StableRNG(41)
+    pooled = cox = 0
+    for _ in 1:150
+        data = simulate_trial(rng, sir(2.0), design, vaccine(0.0); end_of_follow_up = 200, n_initial = 20).data
+        a = estimate_effect(AttackRateRatio(), data)
+        c = estimate_effect(CoxHazardRatio(entry = :entry), data)
+        pooled += !(a.lower <= 0 <= a.upper)
+        cox += !(c.lower <= 0 <= c.upper)
+    end
+    @test pooled / 150 > 0.4
+    @test cox / 150 < 0.1
+end
+
 @testset "infection hazard from a table" begin
     table = DataFrame(event_time = [0.5, 0.2, 1.5, NaN], index = [false, true, false, false])
     @test infection_hazard(table) ≈ [-log(1 - 2 / 4), -log(1 - 1 / 2)]

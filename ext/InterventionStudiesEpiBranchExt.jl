@@ -1,10 +1,13 @@
 module InterventionStudiesEpiBranchExt
 
 using EpiBranch: EpiBranch, AbstractIntervention, ModelSpec, SimulationState,
-    individuals, is_infected, is_traced, is_vaccinated, group_attribute
+    individuals, is_infected, is_traced, is_vaccinated, group_attribute, simulate
 using DataFrames: DataFrame
+using Distributions: Poisson
+using Random: AbstractRNG
 using InterventionStudies: InterventionStudies, AbstractDesign, AbstractUnit,
-    Individuals, Clusters, Rings, allocation_unit, assign, receives_intervention
+    Individuals, Clusters, Rings, AdaptiveTrial, allocation_unit, assign,
+    receives_intervention, allocation_probability
 
 function InterventionStudies.add_design(model::ModelSpec, design::AbstractDesign, intervention)
     unit = allocation_unit(design)
@@ -147,6 +150,93 @@ function _allocation_columns!(table, people, ::Rings)
     table.cluster = [e ? ind.state[:traced_by] : missing for (ind, e) in zip(people, enrolled)]
     table.enrolment_time = enrolment
     return table
+end
+
+function InterventionStudies.simulate_trial(
+        rng::AbstractRNG, model::ModelSpec, design::AdaptiveTrial, intervention;
+        end_of_follow_up::Real, kwargs...
+    )
+    end_of_follow_up > design.enrolment_end || throw(
+        ArgumentError("end_of_follow_up must be after enrolment ends")
+    )
+    state = simulate(model; max_time = 0.0, rng, kwargs...)
+    current = model
+    participants = Dict{Int, Tuple{Bool, Float64}}()
+    allocation = Float64[]
+    p = allocation_probability(design.rule, rng, InterventionStudies._empty_summary())
+    for look in 0:design.interval:(design.enrolment_end - 1)
+        if look > 0
+            p = allocation_probability(
+                design.rule, rng, _summary(state, participants, look, design.count_from)
+            )
+        end
+        append!(allocation, fill(p, min(design.interval, design.enrolment_end - look)))
+        doses = _enrol!(participants, state, rng, design, p, look)
+        current = ModelSpec(
+            current; interventions = [
+                EpiBranch.interventions(current);
+                _interventions(intervention, (rng, ind) -> get(doses, ind.id, Inf))
+            ]
+        )
+        next = min(look + design.interval, design.enrolment_end)
+        simulate(current, state; max_time = float(next))
+    end
+    simulate(current, state; max_time = float(end_of_follow_up))
+    append!(allocation, fill(p, floor(Int, end_of_follow_up) + 1 - length(allocation)))
+    return (
+        data = _adaptive_data(state, participants, design.count_from, end_of_follow_up),
+        allocation = allocation, state = state,
+    )
+end
+
+# Enrols the participants of the days from `look` until the next look among
+# people not yet infected or enrolled. The result gives the time at which each
+# new participant in the intervention arm receives the intervention.
+function _enrol!(participants, state, rng, design, p, look)
+    available = [
+        ind.id for ind in individuals(state)
+            if !is_infected(ind) && !haskey(participants, ind.id)
+    ]
+    doses = Dict{Int, Float64}()
+    for day in look:(min(look + design.interval, design.enrolment_end) - 1)
+        for _ in 1:rand(rng, Poisson(design.enrolment_rate))
+            isempty(available) && return doses
+            id = popat!(available, rand(rng, eachindex(available)))
+            treated = rand(rng) < p
+            participants[id] = (treated, float(day))
+            treated && (doses[id] = float(day))
+        end
+    end
+    return doses
+end
+
+_infection_time(ind) = is_infected(ind) ? float(ind.infection_time) : Inf
+
+function _summary(state, participants, day, count_from)
+    people = individuals(state)
+    ids = collect(keys(participants))
+    infection = Dict(ind.id => _infection_time(ind) for ind in people if haskey(participants, ind.id))
+    return InterventionStudies._summary(
+        [participants[id][1] for id in ids], [participants[id][2] for id in ids],
+        [infection[id] for id in ids], day, count_from
+    )
+end
+
+function _adaptive_data(state, participants, count_from, end_of_follow_up)
+    arm, entry, time, event, enrolment = String[], Float64[], Float64[], Bool[], Float64[]
+    for ind in individuals(state)
+        haskey(participants, ind.id) || continue
+        treated, enrolled = participants[ind.id]
+        infection = _infection_time(ind)
+        # People infected before their cases count were not at risk then.
+        infection > enrolled + count_from || continue
+        push!(arm, treated ? "intervention" : "control")
+        push!(entry, enrolled + count_from)
+        push!(time, min(infection, float(end_of_follow_up)))
+        push!(event, infection <= end_of_follow_up)
+        push!(enrolment, enrolled)
+    end
+    return DataFrame(; arm, entry, time, event, enrolment)
 end
 
 function _event_time(ind, event::Symbol)
