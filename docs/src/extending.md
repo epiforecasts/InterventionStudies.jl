@@ -53,3 +53,5 @@ The EpiBranch.jl extension supports all three units. Its `intervention` is any E
 ## Estimators
 
 An estimator is a subtype of `AbstractEstimator` with a method of `estimate_effect(estimator, data; level = 0.95)`. It returns a named tuple `(effect, lower, upper)`: the effect as one minus a ratio, intervention over control, and its interval. With that method it works with `operating_characteristics`, `z_statistic` and `permutation_test`.
+
+A new kind of frailty for `CoxHazardRatio` is a subtype of `AbstractFrailty` with a field `cluster` and a method of `fit_frailty`. The method fits the model and returns the log hazard ratio and its standard error, as the one for `LogNormalFrailty` does.

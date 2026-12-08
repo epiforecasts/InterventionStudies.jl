@@ -16,18 +16,27 @@ standard error with the robust one of Lin and Wei, summed over clusters, which
 allows for correlated outcomes within a cluster. `entry` names a column of the
 time each row enters the risk set, for data in which a person contributes
 several rows, such as a stepped-wedge trial in which their arm changes; a row
-is at risk at times after `entry` up to its `time`.
+is at risk at times after `entry` up to its `time`. `frailty`, such as a
+[`LogNormalFrailty`](@ref), adds a random effect shared within each cluster,
+in place of the robust standard error.
 """
 struct CoxHazardRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
     cluster::Union{Nothing, Symbol}
     entry::Union{Nothing, Symbol}
+    frailty::Union{Nothing, AbstractFrailty}
+    function CoxHazardRatio(strata, cluster, entry, frailty)
+        cluster === nothing || frailty === nothing || throw(
+            ArgumentError("a model with a frailty takes no cluster for a robust standard error")
+        )
+        return new(strata, cluster, entry, frailty)
+    end
 end
 
 CoxHazardRatio(;
     strata::Union{Nothing, Symbol} = nothing, cluster::Union{Nothing, Symbol} = nothing,
-    entry::Union{Nothing, Symbol} = nothing
-) = CoxHazardRatio(strata, cluster, entry)
+    entry::Union{Nothing, Symbol} = nothing, frailty::Union{Nothing, AbstractFrailty} = nothing
+) = CoxHazardRatio(strata, cluster, entry, frailty)
 
 """
     estimate_effect(estimator::CoxHazardRatio, data; level = 0.95)
@@ -51,6 +60,11 @@ function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
         return (effect = NaN, lower = NaN, upper = NaN)
     end
     strata = _strata_rows(_groups(columns, est.strata, length(x)))
+    if est.frailty !== nothing
+        clusters = _groups(columns, est.frailty.cluster, length(x))
+        fit = fit_frailty(est.frailty, strata, x, entry, time, event, clusters)
+        return _effect_interval(fit.beta, fit.se, level)
+    end
     sets = [_risk_sets(rows, x, entry, time, event) for rows in strata]
     beta, information = _cox_fit(reduce(vcat, sets))
     se = if est.cluster === nothing

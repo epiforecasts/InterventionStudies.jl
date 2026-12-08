@@ -8,6 +8,7 @@ from any model that can write one.
 module InterventionStudies
 
 using DataFrames: DataFrame
+using LinearAlgebra: Diagonal, Symmetric, logdet
 using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, shuffle
 using Statistics: mean, var
@@ -18,6 +19,7 @@ export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
+export AbstractFrailty, LogNormalFrailty
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
@@ -31,6 +33,7 @@ include("simulators.jl")
 include("trial_data.jl")
 include("arm_counts.jl")
 include("estimators.jl")
+include("frailty.jl")
 include("cox.jl")
 include("cluster_estimators.jl")
 include("operating_characteristics.jl")
