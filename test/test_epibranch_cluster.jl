@@ -26,11 +26,13 @@ end
         ]
     )
     design = ClusterRandomised(; coverage)
+    # People are numbered by community, so ten cases start each outbreak.
+    seeds = [c * m + i for c in 0:(k - 1) for i in 1:10]
     model = add_design(outbreak, design, when -> MassVaccination(; eligibility_time = when, efficacy, mode = AllOrNothingMode()))
 
     effects = Dict(e => Float64[] for e in (:overall, :total, :indirect, :direct))
     for seed in 1:12
-        state = simulate(model; n_initial = 200, rng = StableRNG(seed))
+        state = simulate(model; initial_cases = seeds, rng = StableRNG(seed))
         data = trial_data(state, design; end_of_follow_up = 1000.0)
         @test all(length(unique(g.arm)) == 1 for g in groupby(data, :cluster))
         risk_ratio(d) = estimate_effect(AttackRateRatio(), arm_counts(d; outcome = :event)).effect
@@ -73,12 +75,13 @@ EpiBranch.is_eligible_for_isolation(::InInterventionArm, ind, state) =
     design = ClusterRandomised()
     isolation = Isolation(; delay = 0.0, duration = Inf, eligibility = InInterventionArm())
     model = add_design(outbreak, design, isolation)
+    seeds = [c * m + i for c in 0:(k - 1) for i in 1:10]
 
-    # In a cluster with few index cases the outbreak can die out by chance, so
-    # the median attack rate per cluster is compared with the final size.
+    # Ten index cases can still die out by chance in an intervention cluster,
+    # so the median attack rate per cluster is compared with the final size.
     attack = Dict("intervention" => Float64[], "control" => Float64[])
     for seed in 1:12
-        state = simulate(model; n_initial = 200, rng = StableRNG(seed))
+        state = simulate(model; initial_cases = seeds, rng = StableRNG(seed))
         people = individuals(state)
         @test !any(is_isolated(ind) for ind in people if ind.state[:arm] === :control)
         @test any(is_isolated(ind) for ind in people if ind.state[:arm] === :intervention)

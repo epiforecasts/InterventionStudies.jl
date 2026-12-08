@@ -84,7 +84,7 @@ end
     )
     attack = Dict("intervention" => Float64[], "control" => Float64[])
     for seed in 1:8
-        state = simulate(model; n_initial = 200, rng = StableRNG(seed))
+        state = simulate(model; initial_cases = [c * m + i for c in 0:(k - 1) for i in 1:10], rng = StableRNG(seed))
         data = trial_data(state, design; end_of_follow_up = 1000.0)
         for cluster in groupby(data, :cluster)
             push!(attack[first(cluster.arm)], mean(cluster.event))

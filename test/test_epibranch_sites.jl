@@ -26,11 +26,14 @@ end
         ]
     )
     scenarios = map(1:4) do seed
-        state = simulate(outbreak; n_initial = 80, rng = StableRNG(seed))
+        state = simulate(outbreak; initial_cases = [c * m + i for c in 0:3 for i in 1:20], rng = StableRNG(seed))
         site_hazards(person_table(state; columns = (:community,)); site = :community, exclude = :index)
     end
-    for (site, r) in enumerate(r0), hazards in scenarios
-        @test site_risk(hazards[site], 0, length(hazards[site])) ≈ sir_final_size(r) atol = 0.04
+    # Near R0 = 1 the final size in 4000 people varies by about 0.03 between
+    # runs, so the mean over the runs is compared.
+    for (site, r) in enumerate(r0)
+        risks = [site_risk(hazards[site], 0, length(hazards[site])) for hazards in scenarios]
+        @test mean(risks) ≈ sir_final_size(r) atol = 0.03
     end
     @test rank_sites(scenarios, 0, 365) == [4, 3, 2, 1]
 end
