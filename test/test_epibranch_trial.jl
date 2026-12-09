@@ -52,17 +52,25 @@ end
     theta = 0.5
     design = IndividuallyRandomised()
     model = homogeneous_trial(design; efficacy = 1 - theta, mode = LeakyMode(), n = 20_000, r0 = 1.5)
-    rng = StableRNG(9)
-    state = simulate(model; n_initial = 20, rng)
-    table = person_table(state, design)
-    @test nrow(table) == 20_000
-    @test count(table.vaccinated) == count(coalesce.(table.arm .== "intervention", false))
-    unvaccinated = table[.!table.vaccinated .& .!table.index, :]
-    attack = count(!isnan, unvaccinated.event_time) / nrow(unvaccinated)
-    cumulative_hazard = -log(1 - attack)
-    data = test_negative_data(
-        rng, table; stop = 1000.0, other_illness_rate = 0.01, exclude = :index
-    )
-    expected = 1 - (1 - exp(-theta * cumulative_hazard)) / (1 - exp(-cumulative_hazard))
-    @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.03
+    # One study misses the closed form by 0.017 (standard deviation); the mean
+    # of eight has a standard error near 0.006. The closed form describes an
+    # outbreak, so runs that die out early are left out.
+    differences = map(1:8) do seed
+        rng = StableRNG(seed)
+        state = simulate(model; n_initial = 20, rng)
+        table = person_table(state, design)
+        @test nrow(table) == 20_000
+        @test count(table.vaccinated) == count(coalesce.(table.arm .== "intervention", false))
+        unvaccinated = table[.!table.vaccinated .& .!table.index, :]
+        attack = count(!isnan, unvaccinated.event_time) / nrow(unvaccinated)
+        attack < 0.05 && return missing
+        cumulative_hazard = -log(1 - attack)
+        data = test_negative_data(
+            rng, table; stop = 1000.0, other_illness_rate = 0.01, exclude = :index
+        )
+        expected = 1 - (1 - exp(-theta * cumulative_hazard)) / (1 - exp(-cumulative_hazard))
+        estimate_effect(TestNegativeOddsRatio(), data).effect - expected
+    end
+    @test count(!ismissing, differences) >= 6
+    @test mean(skipmissing(differences)) ≈ 0 atol = 0.02
 end
