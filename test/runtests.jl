@@ -25,5 +25,6 @@ using Test
     include("test_epibranch_adaptive.jl")
     include("test_epibranch_sites.jl")
     include("test_outside.jl")
+    include("test_readme.jl")
     include("test_quality.jl")
 end
