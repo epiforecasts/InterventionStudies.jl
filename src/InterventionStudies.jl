@@ -8,7 +8,8 @@ from any model that can write one.
 module InterventionStudies
 
 using DataFrames: DataFrame
-using LinearAlgebra: Diagonal, Symmetric, logdet
+using LinearAlgebra: Symmetric, logdet
+using SpecialFunctions: loggamma
 using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, shuffle
 using Statistics: mean, var
@@ -19,7 +20,7 @@ export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
-export AbstractFrailty, LogNormalFrailty
+export AbstractFrailty, LogNormalFrailty, GammaFrailty
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard

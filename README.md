@@ -18,7 +18,7 @@ The functions take a table with one row per person in the study population, such
 
 - `AttackRateRatio`: one minus the ratio of attack rates in the two arms. Correct for an all-or-nothing vaccine.
 - `CumulativeHazardRatio`: one minus the ratio of cumulative hazards. Correct for a leaky vaccine.
-- `CoxHazardRatio`: one minus the hazard ratio from a Cox model, optionally stratified (by community, for instance), with standard errors robust to clustering or with a log-normal frailty shared within each cluster. Correct for a leaky vaccine when both arms face the same force of infection.
+- `CoxHazardRatio`: one minus the hazard ratio from a Cox model, optionally stratified (by community, for instance), with standard errors robust to clustering or with a log-normal or gamma frailty shared within each cluster. Correct for a leaky vaccine when both arms face the same force of infection.
 - `ClusterRiskRatio`: one minus the ratio of mean risks per cluster, the cluster-level analysis of a cluster-randomised trial.
 - `TestNegativeOddsRatio`: one minus the odds ratio of vaccination among people testing positive over those testing negative, for test-negative studies built with `test_negative_data`.
 
