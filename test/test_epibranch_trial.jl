@@ -69,9 +69,7 @@ end
         expected = 1 - (1 - exp(-theta * cumulative_hazard)) / (1 - exp(-cumulative_hazard))
         estimate_effect(TestNegativeOddsRatio(), data).effect - expected
     end
-    # A single study can miss the closed form by 0.03 by chance, so the mean
-    # over studies is compared. Outbreaks that die out early have too few cases
-    # to estimate from and are left out.
+    # Outbreaks that die out early (NaN) are left out.
     @test count(!isnan, differences) >= 8
     @test mean(filter(!isnan, differences)) ≈ 0 atol = 0.02
 end
