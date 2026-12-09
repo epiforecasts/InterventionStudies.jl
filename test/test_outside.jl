@@ -95,15 +95,9 @@ end
     @test median(attack["control"]) ≈ overall(low) atol = 0.02
 end
 
-# Without the `public` keyword (before Julia 1.11) only exported names count
-# as public, and the interface is public but not exported.
 @testset "outside code reaches InterventionStudies only through public names" begin
-    if VERSION >= v"1.11"
-        for file in OUTSIDE_FILES
-            @test check_all_explicit_imports_are_public(OutsideScope, file) === nothing
-            @test check_all_qualified_accesses_are_public(OutsideScope, file) === nothing
-        end
-    else
-        @test_skip true
+    for file in OUTSIDE_FILES
+        @test check_all_explicit_imports_are_public(OutsideScope, file) === nothing
+        @test check_all_qualified_accesses_are_public(OutsideScope, file) === nothing
     end
 end
