@@ -1,0 +1,11 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+EpiBranch = "d1aa5d78-c683-4158-9743-7109392647a5"
+InterventionStudies = "7c043265-a1a2-4692-990b-84263287a0e7"
+
+[sources]
+EpiBranch = {url = "https://github.com/epiforecasts/EpiBranch.jl", rev = "main"}
+InterventionStudies = {path = ".."}
+
+[compat]
+Documenter = "1"
