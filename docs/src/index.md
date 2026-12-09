@@ -53,7 +53,7 @@ design = IndividuallyRandomised()
 vaccine = when -> MassVaccination(; eligibility_time = when, efficacy = 0.6, mode = LeakyMode())
 model = add_design(outbreak, design, vaccine)
 
-state = simulate(model; n_initial = 10, rng = StableRNG(1))
+state = simulate(model; n_initial = 10, rng = StableRNG(2))
 data = trial_data(state, design; end_of_follow_up = 100.0)
 estimate_effect(CoxHazardRatio(), data)
 ```
