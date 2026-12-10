@@ -20,6 +20,7 @@ export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
+export InverseVarianceMeta
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
 export estimate_effect, operating_characteristics
@@ -37,6 +38,7 @@ include("estimators.jl")
 include("frailty.jl")
 include("cox.jl")
 include("cluster_estimators.jl")
+include("meta_analysis.jl")
 include("operating_characteristics.jl")
 include("sequential.jl")
 include("group_sequential.jl")
