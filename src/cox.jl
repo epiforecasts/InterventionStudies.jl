@@ -80,7 +80,9 @@ function log_ratio_se(est::CoxHazardRatio, data)
         for (c, r) in zip(clusters, residuals)
             totals[c] = get(totals, c, 0.0) + r
         end
-        sqrt(sum(abs2, values(totals))) / information
+        # With one cluster the residuals sum to the score, which is zero at the
+        # estimate, so there is no estimate of the variance between clusters.
+        length(totals) < 2 ? NaN : sqrt(sum(abs2, values(totals))) / information
     end
     return (beta, se)
 end

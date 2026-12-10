@@ -64,6 +64,13 @@ InterventionStudies.estimate_effect(::IntervalOnly, data; level = 0.95) = (effec
     # An estimator without a log ratio and standard error cannot be pooled.
     @test_throws ArgumentError estimate_effect(InverseVarianceMeta(IntervalOnly(); strata = :stratum), data)
 
+    # A Cox stratum with one cluster has no robust standard error and is left out.
+    rings = vcat(counts_data(1, 10, 100, 25, 100), counts_data(2, 30, 200, 50, 150), counts_data(3, 5, 40, 12, 40))
+    rings.ring = [s == 3 ? "single" : string(s, isodd(i) ? "a" : "b") for (i, s) in enumerate(rings.stratum)]
+    robust = InverseVarianceMeta(CoxHazardRatio(cluster = :ring); strata = :stratum)
+    @test isnan(InterventionStudies.log_ratio_se(CoxHazardRatio(cluster = :ring), rings[rings.stratum .== 3, :])[2])
+    @test collect(estimate_effect(robust, rings)) ≈ collect(estimate_effect(robust, rings[rings.stratum .!= 3, :]))
+
     # A meta-analysis can itself be pooled, over regions of strata.
     regions = copy(data)
     regions.region = fill("north", nrow(regions))
