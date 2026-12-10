@@ -50,7 +50,7 @@ The table has the columns
 
 and with a `design`
 
-- `arm`: the arm as a string, `missing` for people outside the study;
+- `arm`: the arm as a string, `missing` or `"not_enrolled"` for people outside the study;
 - `intervention_time`: when the person receives the intervention, `Inf` for never;
 - `eligible`: whether they receive it at the intervention time of their unit;
 - `cluster`: for designs allocated by [`Clusters`](@ref) or [`Rings`](@ref),

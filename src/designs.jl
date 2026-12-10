@@ -1,37 +1,45 @@
 """
     IndividuallyRandomised(; allocation = 0.5, intervention_time = 0.0,
-                           control_intervention_time = Inf)
+                           control_intervention_time = Inf, participation = 1.0)
 
-A two-arm trial randomised by person. Each participant is allocated to the
-intervention arm with probability `allocation` and to the control arm
-otherwise. The intervention arm receives the intervention at
-`intervention_time`, and the control arm at `control_intervention_time`:
-`Inf` for never, a finite time for deferred intervention, which ends the
-comparison between the arms.
+A two-arm trial randomised by person. A share `participation` of the
+population is enrolled. Each participant is allocated to the intervention arm
+with probability `allocation` and to the control arm otherwise. The
+intervention arm receives the intervention at `intervention_time`, and the
+control arm at `control_intervention_time`: `Inf` for never, a finite time for
+deferred intervention, which ends the comparison between the arms. People not
+enrolled are in the arm `:not_enrolled` and never receive the intervention.
 """
 struct IndividuallyRandomised <: AbstractDesign
     allocation::Float64
     intervention_time::Float64
     control_intervention_time::Float64
-    function IndividuallyRandomised(allocation, intervention_time, control_intervention_time)
+    participation::Float64
+    function IndividuallyRandomised(allocation, intervention_time, control_intervention_time, participation)
         0 < allocation < 1 ||
             throw(ArgumentError("allocation must be between 0 and 1"))
         control_intervention_time > intervention_time || throw(
             ArgumentError("control_intervention_time must be after intervention_time")
         )
-        return new(allocation, intervention_time, control_intervention_time)
+        0 < participation <= 1 ||
+            throw(ArgumentError("participation must be above 0 and at most 1"))
+        return new(allocation, intervention_time, control_intervention_time, participation)
     end
 end
 
 IndividuallyRandomised(;
     allocation::Real = 0.5, intervention_time::Real = 0.0,
-    control_intervention_time::Real = Inf
-) = IndividuallyRandomised(allocation, intervention_time, control_intervention_time)
+    control_intervention_time::Real = Inf, participation::Real = 1.0
+) = IndividuallyRandomised(allocation, intervention_time, control_intervention_time, participation)
 
 allocation_unit(::IndividuallyRandomised) = Individuals()
-assign(d::IndividuallyRandomised, rng::AbstractRNG) =
-    _two_arm(rng, d.allocation, d.intervention_time, d.control_intervention_time)
-
+function assign(d::IndividuallyRandomised, rng::AbstractRNG)
+    d.participation < 1 && rand(rng) >= d.participation &&
+        return (arm = :not_enrolled, intervention_time = Inf)
+    return _two_arm(rng, d.allocation, d.intervention_time, d.control_intervention_time)
+end
+receives_intervention(::IndividuallyRandomised, allocation, rng::AbstractRNG) =
+    allocation.arm !== :not_enrolled
 
 """
     ClusterRandomised(; cluster = :community, allocation = 0.5, coverage = 1.0,
