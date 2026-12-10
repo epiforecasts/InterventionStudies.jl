@@ -6,6 +6,7 @@ using Test
     include("test_arm_counts.jl")
     include("test_estimators.jl")
     include("test_cox.jl")
+    include("test_interval_censored.jl")
     include("test_frailty.jl")
     include("test_smith1984.jl")
     include("test_cluster.jl")

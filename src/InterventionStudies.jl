@@ -7,8 +7,8 @@ from any model that can write one.
 """
 module InterventionStudies
 
-using DataFrames: DataFrame
-using LinearAlgebra: Symmetric, logdet
+using DataFrames: DataFrame, nrow
+using LinearAlgebra: I, Symmetric, cholesky, issuccess, logdet
 using SpecialFunctions: loggamma
 using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, shuffle
@@ -20,6 +20,7 @@ export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
+export IntervalCoxHazardRatio, serology_data
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
 export estimate_effect, operating_characteristics
@@ -36,6 +37,7 @@ include("arm_counts.jl")
 include("estimators.jl")
 include("frailty.jl")
 include("cox.jl")
+include("interval_censored.jl")
 include("cluster_estimators.jl")
 include("operating_characteristics.jl")
 include("sequential.jl")
