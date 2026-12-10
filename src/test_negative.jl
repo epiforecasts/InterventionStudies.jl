@@ -13,10 +13,9 @@ and `stop`, with the columns `vaccinated` and `test_positive`.
 `NaN` for none). Illness from other causes, which tests negative, is drawn for
 each person at the constant rate `other_illness_rate` per unit time, whatever
 their infection status, as in Lewnard et al. (2018). Each illness leads to a
-test with probability `care_seeking`: a number, a function of whether the
-person is vaccinated, or a function of whether the person is vaccinated and
-whether the illness is the infection under study (`true`) or from another
-cause (`false`).
+test with probability `care_seeking`: a number, a function of vaccination
+status, or a function of vaccination status and cause of illness (`true` for
+the infection under study, `false` for another cause).
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
