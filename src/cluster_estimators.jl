@@ -65,8 +65,10 @@ function estimate_effect(::DesignEffectAttackRateRatio, data; level::Real = 0.95
             throw(ArgumentError("cluster $c has people in both arms"))
     end
     mean_size = length(columns.cluster) / length(arm_of)
-    ρ = max(intracluster_correlation(data; by = :arm), 0.0)
-    design_effect = 1 + (mean_size - 1) * ρ
+    # Clusters of one person leave the correlation undefined but cannot
+    # inflate the variance.
+    design_effect = mean_size == 1 ? 1.0 :
+        1 + (mean_size - 1) * max(intracluster_correlation(data; by = :arm), 0.0)
     log_ratio, se = _log_attack_rate_ratio(arm_counts(data; outcome = :event))
     return _effect_interval(log_ratio, se * sqrt(design_effect), level)
 end

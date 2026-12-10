@@ -95,6 +95,17 @@ end
     @test r.lower ≈ a.lower
     @test r.upper ≈ a.upper
 
+    # Clusters of one person: the design effect is 1.
+    singletons = DataFrame(
+        arm = repeat(["intervention", "control"]; inner = 200), cluster = 1:400,
+        time = ones(400),
+        event = vcat(trues(20), falses(180), trues(60), falses(140)),
+    )
+    r = estimate_effect(DesignEffectAttackRateRatio(), singletons)
+    a = estimate_effect(AttackRateRatio(), singletons)
+    @test r.lower ≈ a.lower
+    @test r.upper ≈ a.upper
+
     # A cluster label used in both arms is refused rather than counted once.
     shared = DataFrame(
         arm = repeat(["intervention", "intervention", "control", "control"]; inner = 10),
