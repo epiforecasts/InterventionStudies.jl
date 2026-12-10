@@ -16,8 +16,7 @@ their infection status, as in Lewnard et al. (2018). Each illness leads to a
 test with probability `care_seeking`: a number, a function of whether the
 person is vaccinated, or a function of whether the person is vaccinated and
 whether the illness is the infection under study (`true`) or from another
-cause (`false`). The last allows care-seeking that differs between cases and
-controls.
+cause (`false`).
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,

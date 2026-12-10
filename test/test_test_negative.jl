@@ -54,8 +54,6 @@ end
     vaccinated = rand(rng, n) .< 0.5
     infection = rand.(rng, Exponential.(1 ./ (lambda .* ifelse.(vaccinated, theta, 1.0))))
     table = DataFrame(vaccinated = vaccinated, event_time = ifelse.(infection .<= t, infection, NaN))
-    # Vaccinated cases seek care more often than unvaccinated ones, controls
-    # equally, so the odds ratio is inflated by the ratio of the case rates.
     seeks(v, positive) = positive ? (v ? 0.9 : 0.45) : 0.3
     data = test_negative_data(
         rng, table; stop = t, other_illness_rate = 0.005, care_seeking = seeks
