@@ -4,7 +4,7 @@ using Distributions
 using StableRNGs
 using Statistics
 
-@testset "adaptive trials in a simulated EpiBranch outbreak" begin
+@testset "adaptive trials under an external hazard" begin
     n = 20_000
     outbreak = ModelSpec(
         MixingProcess(; population = Population(n), rate = (a, b) -> 2.0 / 5.0 / n);
@@ -24,11 +24,31 @@ using Statistics
     @test mean(attacks) ≈ 0.797 atol = 0.01
     @test 1 - exp(-sum(hazard)) ≈ attack
 
+    # The hazard of the outbreak infects the people of a second model from
+    # outside, with no transmission between them.
+    steps = Steps(float.(1:length(hazard)), [hazard; 0.0])
+    external(people) = ModelSpec(
+        HouseholdProcess(
+            ones(Int, people), Exponential(1.0);
+            external_hazard = steps, community_end = float(length(hazard))
+        );
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    vaccine(efficacy) = when -> MassVaccination(; eligibility_time = when, efficacy, mode = LeakyMode())
+
     # Participants enrolled on day 0 and followed to the end share the risk of
     # the population.
     design = AdaptiveTrial(; enrolment_rate = 20_000, enrolment_end = 1)
-    data = simulate_trial(StableRNG(32), hazard, design; efficacy = 0.0, end_of_follow_up = 365).data
+    data = simulate_trial(StableRNG(32), external(n), design, vaccine(0.0); end_of_follow_up = 365).data
     @test mean(data.event) ≈ attack atol = 0.015
+
+    # A leaky vaccine multiplies the hazard of the people dosed on each day by
+    # one minus its efficacy, however many updates of the allocation follow.
+    design = AdaptiveTrial(; enrolment_rate = 100, enrolment_end = 60)
+    data = simulate_trial(StableRNG(34), external(n), design, vaccine(0.6); end_of_follow_up = 200).data
+    @test estimate_effect(CoxHazardRatio(entry = :entry), data).effect ≈ 0.6 atol = 0.08
 
     # Thompson sampling allocates more participants to the arm with fewer
     # cases so far. Incidence changes during enrolment, and the arms are then
@@ -37,10 +57,10 @@ using Statistics
     false_positives = Dict{String, NTuple{2, Float64}}()
     rng = StableRNG(33)
     for (name, rule) in (("fixed", FixedAllocation()), ("thompson", ThompsonAllocation()))
-        design = AdaptiveTrial(; rule, enrolment_rate = 20, enrolment_end = 60)
+        design = AdaptiveTrial(; rule, enrolment_rate = 15, enrolment_end = 60)
         pooled = cox = 0
         for _ in 1:150
-            data = simulate_trial(rng, hazard, design; efficacy = 0.0, end_of_follow_up = 200).data
+            data = simulate_trial(rng, external(6000), design, vaccine(0.0); end_of_follow_up = 200).data
             a = estimate_effect(AttackRateRatio(), data)
             c = estimate_effect(CoxHazardRatio(entry = :entry), data)
             pooled += !(a.lower <= 0 <= a.upper)

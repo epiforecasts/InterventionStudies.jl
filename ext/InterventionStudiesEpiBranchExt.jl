@@ -118,7 +118,7 @@ function InterventionStudies.person_table(
     people = individuals(state)
     table = DataFrame(
         id = [ind.id for ind in people],
-        index = [get(ind.state, :index, false) === true for ind in people],
+        index = [_is_index(ind) for ind in people],
         event_time = [_event_time(ind, event) for ind in people],
         vaccinated = [is_vaccinated(ind) for ind in people],
     )
@@ -128,6 +128,11 @@ function InterventionStudies.person_table(
     end
     return table
 end
+
+# People infected from outside the population by an external hazard are cases,
+# not the index cases that started the outbreak.
+_is_index(ind) = get(ind.state, :index, false) === true &&
+    get(ind.state, :infection_route, nothing) !== :external
 
 function _allocation_columns!(table, people, unit::Union{Individuals, Clusters})
     table.arm = [String(ind.state[:arm]) for ind in people]
@@ -160,10 +165,10 @@ function InterventionStudies.simulate_trial(
         ArgumentError("end_of_follow_up must be after enrolment ends")
     )
     state = simulate(model; max_time = 0.0, rng, kwargs...)
-    current = model
     participants = Dict{Int, Tuple{Bool, Float64}}()
     allocation = Float64[]
     p = allocation_probability(design.rule, rng, InterventionStudies._empty_summary())
+    current = model
     for look in 0:design.interval:(design.enrolment_end - 1)
         if look > 0
             p = allocation_probability(
@@ -172,9 +177,13 @@ function InterventionStudies.simulate_trial(
         end
         append!(allocation, fill(p, min(design.interval, design.enrolment_end - look)))
         doses = _enrol!(participants, state, rng, design, p, look)
+        # Each look gives its own doses with an intervention of its own, and
+        # only that one is added: every intervention a continuation is given
+        # acts on everyone, so repeating the earlier ones would apply the
+        # efficacy of the intervention again to people dosed at an earlier look.
         current = ModelSpec(
-            current; interventions = [
-                EpiBranch.interventions(current);
+            model; interventions = [
+                EpiBranch.interventions(model);
                 _interventions(intervention, (rng, ind) -> get(doses, ind.id, Inf))
             ]
         )
