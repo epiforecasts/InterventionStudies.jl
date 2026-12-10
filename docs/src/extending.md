@@ -1,6 +1,6 @@
 # Extending InterventionStudies
 
-Designs, simulators and estimators can each be added to InterventionStudies from outside the package. The interventions themselves belong to the simulator. A design says only who receives an intervention and when.
+Designs, simulators and estimators can each be added to InterventionStudies from outside the package. The package does not simulate outbreaks: transmission, infection from outside a population and the protection an intervention gives belong to the simulator. A design says only who receives an intervention and when. An analysis works on the study table from a simulation. A study that needs something the simulator cannot do needs it added to the simulator, which for the extension in this package is EpiBranch.jl.
 
 The functions a new component defines are public but not exported: call them qualified, as in `InterventionStudies.assign`. The test `test/test_outside.jl` checks that a design and a simulator written outside the package, in `test/testutils/`, reach it only through public names. Both are also worked examples for this guide.
 
