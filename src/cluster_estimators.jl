@@ -82,7 +82,10 @@ The trial data need a `cluster` column, as [`trial_data`](@ref) gives for a
 """
 struct DesignEffectAttackRateRatio <: AbstractEstimator end
 
-function estimate_effect(::DesignEffectAttackRateRatio, data; level::Real = 0.95)
+estimate_effect(est::DesignEffectAttackRateRatio, data; level::Real = 0.95) =
+    _effect_interval(log_ratio_se(est, data)..., level)
+
+function log_ratio_se(::DesignEffectAttackRateRatio, data)
     columns = Tables.columntable(data)
     arm_of, sizes = Dict{Any, Any}(), Dict{Any, Int}()
     for (a, c) in zip(columns.arm, columns.cluster)
@@ -98,5 +101,5 @@ function estimate_effect(::DesignEffectAttackRateRatio, data; level::Real = 0.95
     design_effect = m == 1 ? 1.0 :
         1 + (m - 1) * max(intracluster_correlation(data; by = :arm), 0.0)
     log_ratio, se = log_ratio_se(AttackRateRatio(), arm_counts(data; outcome = :event))
-    return _effect_interval(log_ratio, se * sqrt(design_effect), level)
+    return (log_ratio, se * sqrt(design_effect))
 end

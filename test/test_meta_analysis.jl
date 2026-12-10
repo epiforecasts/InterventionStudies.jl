@@ -78,6 +78,12 @@ InterventionStudies.estimate_effect(::IntervalOnly, data; level = 0.95) = (effec
     @test isnan(InterventionStudies.log_ratio_se(CoxHazardRatio(cluster = :ring), rings[rings.stratum .== 3, :])[2])
     @test collect(estimate_effect(robust, rings)) ≈ collect(estimate_effect(robust, rings[rings.stratum .!= 3, :]))
 
+    # The design-effect estimator pools with its inflated standard error.
+    design = InverseVarianceMeta(DesignEffectAttackRateRatio(); strata = :stratum)
+    by_stratum = [InterventionStudies.log_ratio_se(DesignEffectAttackRateRatio(), d) for d in (small, large)]
+    w = [1 / se^2 for (_, se) in by_stratum]
+    @test estimate_effect(design, vcat(small, large)).effect ≈ 1 - exp(sum(w .* first.(by_stratum)) / sum(w))
+
     # A meta-analysis can itself be pooled, over regions of strata.
     regions = copy(data)
     regions.region = fill("north", nrow(regions))
