@@ -39,6 +39,11 @@ end
     enrolled = .!table.index
     @test isequal(kept.symptomatic, table.symptomatic[enrolled])
     @test any(!ismissing, kept.symptomatic) && any(ismissing, kept.symptomatic)
+    # A column person_table builds is kept as built, as from the table.
+    from_simulation = trial_data(s, design; end_of_follow_up = 100.0, columns = (:id, :event_time))
+    from_table = trial_data(table, design; end_of_follow_up = 100.0, exclude = :index, columns = (:id, :event_time))
+    @test isequal(from_simulation, from_table)
+    @test count(from_simulation.event) > 0
 
     # Both arms share one force of infection, so the Cox estimate recovers the
     # efficacy of a leaky vaccine whatever the shape of the epidemic.

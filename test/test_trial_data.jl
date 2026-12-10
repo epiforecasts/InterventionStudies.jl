@@ -69,4 +69,9 @@ end
     @test data.time == [15.0, 5.0, 20.0]
     @test_throws ArgumentError trial_data(table, design)
     @test_throws ArgumentError RingTrial(control_intervention_delay = 0.0)
+
+    table.site = ["a", "a", "b", "b", "b"]
+    kept = trial_data(table, design; count_from = 10.0, count_until = 30.0, columns = (:site,))
+    @test kept.site == ["a", "b", "b"]
+    @test_throws ArgumentError trial_data(table, design; count_from = 10.0, count_until = 30.0, columns = (:cluster,))
 end
