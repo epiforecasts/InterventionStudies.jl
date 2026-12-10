@@ -175,7 +175,7 @@ function InterventionStudies.simulate_trial(
         end
         append!(allocation, fill(p, min(design.interval, design.enrolment_end - look)))
         doses = _enrol!(participants, state, rng, design, p, look)
-        # Interventions act on everyone, so add only this look's doses.
+        # Interventions already act on everyone, so add only the doses of this look.
         current = ModelSpec(
             model; interventions = [
                 EpiBranch.interventions(model);
