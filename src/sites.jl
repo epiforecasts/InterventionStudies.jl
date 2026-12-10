@@ -52,38 +52,3 @@ function rank_sites(scenarios, start::Integer, follow_up::Integer)
     )
     return sort(sites; by = mean_risk, rev = true)
 end
-
-"""
-    simulate_site_trial(rng, hazards, participants; start, follow_up,
-                        efficacy, allocation = 0.5)
-
-The cases of an individually randomised trial run at several sites at once,
-with participants too few to change the epidemic at any site. `hazards` maps
-each site to its daily hazards, and `participants` each site in the trial to
-the number of people enrolled there. Each participant is allocated to the
-intervention arm with probability `allocation`, and is at risk from day
-`start` for `follow_up` days. A control participant is infected with the
-[`site_risk`](@ref) of the site, and an intervention participant at the hazard
-multiplied by `1 - efficacy`, as for a leaky vaccine. This is how Madewell et
-al. (2021) simulate trials from the attack rates of simulated epidemics at
-each site.
-
-Returns the [`ArmCounts`](@ref) of the trial.
-"""
-function simulate_site_trial(
-        rng::AbstractRNG, hazards::AbstractDict, participants::AbstractDict;
-        start::Integer, follow_up::Integer, efficacy::Real, allocation::Real = 0.5
-    )
-    0 < allocation < 1 || throw(ArgumentError("allocation must be between 0 and 1"))
-    counts = zeros(Int, 4)
-    for (site, n) in participants
-        cumulative = -log1p(-site_risk(get(hazards, site, Float64[]), start, follow_up))
-        n_intervention = rand(rng, Binomial(n, allocation))
-        n_control = n - n_intervention
-        counts[1] += rand(rng, Binomial(n_intervention, -expm1(-(1 - efficacy) * cumulative)))
-        counts[2] += n_intervention
-        counts[3] += rand(rng, Binomial(n_control, -expm1(-cumulative)))
-        counts[4] += n_control
-    end
-    return ArmCounts(counts...)
-end
