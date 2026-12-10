@@ -118,7 +118,7 @@ function InterventionStudies.person_table(
     people = individuals(state)
     table = DataFrame(
         id = [ind.id for ind in people],
-        index = [get(ind.state, :index, false) === true for ind in people],
+        index = [_is_index(ind) for ind in people],
         event_time = [_event_time(ind, event) for ind in people],
         vaccinated = [is_vaccinated(ind) for ind in people],
     )
@@ -130,6 +130,9 @@ function InterventionStudies.person_table(
     end
     return table
 end
+
+_is_index(ind) = get(ind.state, :index, false) === true &&
+    get(ind.state, :infection_route, nothing) !== :external
 
 function _allocation_columns!(table, people, unit::Union{Individuals, Clusters})
     table.arm = [String(ind.state[:arm]) for ind in people]
@@ -174,9 +177,10 @@ function InterventionStudies.simulate_trial(
         end
         append!(allocation, fill(p, min(design.interval, design.enrolment_end - look)))
         doses = _enrol!(participants, state, rng, design, p, look)
+        # Interventions already act on everyone, so add only the doses of this look.
         current = ModelSpec(
-            current; interventions = [
-                EpiBranch.interventions(current);
+            model; interventions = [
+                EpiBranch.interventions(model);
                 _interventions(intervention, (rng, ind) -> get(doses, ind.id, Inf))
             ]
         )

@@ -84,88 +84,31 @@ function AdaptiveTrial(;
 end
 
 """
-    simulate_trial(rng, hazard, design::AdaptiveTrial; efficacy,
-                   end_of_follow_up)
     simulate_trial(rng, model, design::AdaptiveTrial, intervention;
                    end_of_follow_up, kwargs...)
 
-Simulate an [`AdaptiveTrial`](@ref) in daily steps under an external force of
-infection: participants are too few to change the epidemic, and a participant in
-the control arm is infected on day `t` with probability `1 - exp(-h)`, with
-`h` the hazard on that day. `hazard` is a function of the day or a vector of
-daily hazards from day 0, such as [`infection_hazard`](@ref) gives for a
-simulated outbreak, with no infection after its last day.
-The intervention multiplies the daily hazard by `1 - efficacy`, as a leaky
-vaccine does.
+Simulate an [`AdaptiveTrial`](@ref) inside an outbreak of `model`, for a
+simulator that defines this method, as the EpiBranch.jl extension does for a
+`ModelSpec`.
+
+The outbreak stops at each update of the allocation. The participants of the
+days until the next update are enrolled from people not yet infected. Those
+allocated to the intervention arm receive `intervention` on the day of their
+enrolment. The trial can therefore change the outbreak it runs in.
+`intervention` builds the intervention from a `(rng, individual)` callable that
+gives the time at which each person receives it, as for
+[`add_design`](@ref). The other keywords go to the simulator, such as
+`n_initial`.
 
 Returns a named tuple. Its `data` are the trial data on calendar time, one row
 per participant, with the columns `arm`, `entry` (the day from which the
 participant's cases count), `time` (the day of their case or the end of
 follow-up), `event` and `enrolment`, for `CoxHazardRatio(entry = :entry)` or
 [`arm_counts`](@ref) with `outcome = :event`. Its `allocation` holds the
-probability of allocation to the intervention arm in force on each day from day 0.
-
-Analyses that pool participants enrolled at different times, such as the
-ratio of attack rates, compare arms enrolled under different hazards when the
-allocation changes as incidence changes, and can find an effect where there
-is none. An analysis on calendar time, such as the Cox model, compares the
-arms at the same hazard.
-
-The second method runs the trial inside a simulated outbreak, for a simulator
-that defines it, as the EpiBranch.jl extension does for a `ModelSpec`. The
-outbreak stops at each update of the allocation. The participants of the days
-until the next update are enrolled from people not yet infected. Those
-allocated to the intervention arm receive `intervention` on the day of their
-enrolment. The trial can therefore change the outbreak it runs in.
-`intervention` builds the intervention from a `(rng, individual)` callable that
-gives the time at which each person receives it, as for
-[`add_design`](@ref). The other keywords go to the simulator, such as
-`n_initial`. The result also holds the `state` of the simulation.
+probability of allocation to the intervention arm in force on each day from day
+0, and its `state` the simulation.
 """
-function simulate_trial(
-        rng::AbstractRNG, hazard, design::AdaptiveTrial; efficacy::Real,
-        end_of_follow_up::Integer
-    )
-    end_of_follow_up > design.enrolment_end || throw(
-        ArgumentError("end_of_follow_up must be after enrolment ends")
-    )
-    treated = Bool[]
-    enrolment = Int[]
-    case_day = Int[]
-    p = allocation_probability(design.rule, rng, _empty_summary())
-    allocation = Float64[]
-    for day in 0:end_of_follow_up
-        if day > 0 && day % design.interval == 0 && day < design.enrolment_end
-            p = allocation_probability(
-                design.rule, rng, _summary(treated, enrolment, case_day, day, design.count_from)
-            )
-        end
-        push!(allocation, p)
-        if day < design.enrolment_end
-            for _ in 1:rand(rng, Poisson(design.enrolment_rate))
-                push!(treated, rand(rng) < p)
-                push!(enrolment, day)
-                push!(case_day, typemax(Int))
-            end
-        end
-        h = _hazard_on(hazard, day)
-        for i in eachindex(treated)
-            (case_day[i] == typemax(Int) && enrolment[i] < day) || continue
-            rate = treated[i] ? (1 - efficacy) * h : h
-            rand(rng) < -expm1(-rate) && (case_day[i] = day)
-        end
-    end
-    keep = [case_day[i] > enrolment[i] + design.count_from for i in eachindex(treated)]
-    entry = enrolment .+ design.count_from
-    data = DataFrame(
-        arm = ifelse.(treated, "intervention", "control"),
-        entry = float.(entry),
-        time = float.(min.(case_day, end_of_follow_up)),
-        event = case_day .<= end_of_follow_up,
-        enrolment = enrolment,
-    )[keep, :]
-    return (data = data, allocation = allocation)
-end
+function simulate_trial end
 
 _empty_summary() = (cases = (intervention = 0, control = 0), person_time = (intervention = 0.0, control = 0.0))
 
@@ -195,9 +138,8 @@ uninfected at time `d` who are infected by time `d + 1`. `event_time` names the
 column with the infection time of each person, `missing` or `NaN` for people
 never infected, and rows whose `exclude` column is `true` are left out.
 
-Returns a vector whose element `d + 1` is the hazard on day `d`, for the
-`hazard` of [`simulate_trial`](@ref). A trial simulated against it takes its
-participants to be too few to change the course of the outbreak.
+Returns a vector whose element `d + 1` is the hazard on day `d`, which can
+serve as the daily rates of a `Steps` schedule for an external hazard.
 """
 function infection_hazard(table; event_time::Symbol = :event_time, exclude::Union{Nothing, Symbol} = nothing)
     times = Float64[]
@@ -229,4 +171,3 @@ function infection_hazard(table; event_time::Symbol = :event_time, exclude::Unio
 end
 
 _hazard_on(hazard::AbstractVector, day) = day < length(hazard) ? hazard[day + 1] : 0.0
-_hazard_on(hazard, day) = hazard(day)

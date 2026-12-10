@@ -47,3 +47,19 @@ end
     expected = 1 - (1 - exp(-theta * 0.005 * t)) / (1 - exp(-0.005 * t))
     @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.03
 end
+
+@testset "care-seeking that depends on the cause of illness" begin
+    rng = StableRNG(22)
+    theta, lambda, t, n = 0.5, 0.005, 90.0, 400_000
+    vaccinated = rand(rng, n) .< 0.5
+    infection = rand.(rng, Exponential.(1 ./ (lambda .* ifelse.(vaccinated, theta, 1.0))))
+    table = DataFrame(vaccinated = vaccinated, event_time = ifelse.(infection .<= t, infection, NaN))
+    seeks(v, positive) = positive ? (v ? 0.9 : 0.45) : 0.3
+    data = test_negative_data(
+        rng, table; stop = t, other_illness_rate = 0.005, care_seeking = seeks
+    )
+    odds_ratio = (1 - exp(-theta * lambda * t)) / (1 - exp(-lambda * t))
+    expected = 1 - 2 * odds_ratio
+    @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.03
+    @test count(data.test_positive) < nrow(data)
+end

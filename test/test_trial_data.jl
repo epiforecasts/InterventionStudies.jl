@@ -48,6 +48,7 @@ end
 
     # A further column cannot replace one the analysis data compute.
     table.time = fill(100.0, 4)
+    table.event = fill(false, 4)
     for name in (:arm, :time, :event)
         @test_throws ArgumentError trial_data(table, IndividuallyRandomised(); end_of_follow_up = 10.0, columns = (name,))
     end

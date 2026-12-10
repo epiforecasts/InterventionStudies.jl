@@ -1,6 +1,6 @@
 # Extending InterventionStudies
 
-Designs, simulators and estimators can each be added to InterventionStudies from outside the package. The interventions themselves belong to the simulator. A design says only who receives an intervention and when.
+Designs, simulators and estimators can each be added to InterventionStudies from outside the package. The package does not simulate outbreaks: transmission, infection from outside a population and the protection an intervention gives belong to the simulator. A design says only who receives an intervention and when. An analysis works on the study table from a simulation. A study that needs something the simulator cannot do needs it added to the simulator, which for the extension in this package is EpiBranch.jl. Two functions are exceptions for now: the method of `simulate_trial` for an `AdaptiveTrial` that takes a hazard, and `simulate_site_trial`. They simulate participants too few to change the epidemic, under a given hazard and a leaky vaccine. They take no new protection models and are to move onto the simulator. The method of `simulate_trial` that takes an EpiBranch model already runs the adaptive trial in the outbreak.
 
 The functions a new component defines are public but not exported: call them qualified, as in `InterventionStudies.assign`. The test `test/test_outside.jl` checks that a design and a simulator written outside the package, in `test/testutils/`, reach it only through public names. Both are also worked examples for this guide.
 
@@ -42,11 +42,11 @@ At the first, it writes the study table itself, with one row per person and the 
 At the second, the simulator runs the study itself. It defines two methods:
 
 - `add_design(model, design, intervention)` returns a model that runs the study. For each unit it calls `assign` once, and for each person `receives_intervention` with the allocation of their unit, then gives `intervention` to that person at their intervention time. It reads only `allocation_unit(design)` to decide how to allocate. Designs written later then run on it too. A unit it cannot simulate raises an `ArgumentError`.
-- `person_table(simulation, design)` returns the study table of one simulation. To let `trial_data` keep further attributes of each person, it also takes a keyword `columns` naming them.
+- `person_table(simulation, design)` returns the study table of one simulation. To let `trial_data` keep further attributes of each person, it also takes a keyword `columns` naming them, and keeps a column the table already has as built.
 
 With both, `trial_data(simulation, design)` works on a simulation directly and leaves out the cases that started the outbreak. `test/testutils/outside_simulator.jl` is a complete simulator of this kind in under 70 lines. It infects people from outside at a constant hazard, with no transmission between them. It supports individuals and clusters.
 
-A simulator that can stop a run and continue it with new interventions can also define `simulate_trial(rng, model, design::AdaptiveTrial, intervention; end_of_follow_up)` to run an adaptive trial inside its outbreaks, as the EpiBranch.jl extension does.
+A simulator that can stop a run and continue it with new interventions can also define `simulate_trial(rng, model, design::AdaptiveTrial, intervention; end_of_follow_up)` to run an adaptive trial inside its outbreaks, as the EpiBranch.jl extension does. The simulator handles infection from outside the trial; in EpiBranch.jl this is the `external_hazard` of a `HouseholdProcess`.
 
 The EpiBranch.jl extension supports all three units. Its `intervention` is any EpiBranch intervention that reads the attributes `:arm` and `:intervention_time`, which `add_design` gives every person. It can also be a function that builds an intervention from a `(rng, individual)` callable returning the intervention time of each person. Rings are the contacts traced by a `ContactTracing` among the interventions. For rings the callable returns the delay from enrolment, which `RingVaccination` takes as its `dose_delay`.
 
