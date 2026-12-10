@@ -61,11 +61,14 @@ data of this kind.
 
 The baseline survival is left unspecified, as in a Cox model: the survival
 of the intervention arm is that of the control arm raised to the power of the
-hazard ratio. The baseline drops only in the innermost intervals of Turnbull. The model is fitted by maximum likelihood over the log hazard ratio
-and these drops, as `ic_sp` of the R package icenReg fits it. The standard
-error is from the curvature of the profile likelihood of the log hazard ratio. With every event time known exactly,
-the estimate is close to that of [`CoxHazardRatio`](@ref). `strata` names a
-column within which the baseline may differ, as for [`CoxHazardRatio`](@ref).
+hazard ratio. The baseline drops only in the innermost intervals of Turnbull.
+The model is fitted by maximum likelihood over the log hazard ratio and these
+drops, as `ic_sp` of the R package icenReg fits it. The standard error is from
+the curvature of the profile likelihood of the log hazard ratio. With every
+event time known exactly, the estimate is close to that of
+[`CoxHazardRatio`](@ref). `strata` names a column within which the baseline
+may differ, as for [`CoxHazardRatio`](@ref). The estimate can be pooled across
+strata with [`InverseVarianceMeta`](@ref).
 """
 struct IntervalCoxHazardRatio <: AbstractEstimator
     lower::Symbol
@@ -86,6 +89,10 @@ either arm has no events.
 """
 function estimate_effect(est::IntervalCoxHazardRatio, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
+    return _effect_interval(log_ratio_se(est, data)..., level)
+end
+
+function log_ratio_se(est::IntervalCoxHazardRatio, data)
     columns = Tables.columntable(data)
     x = [string(a) == "intervention" for a in columns.arm]
     lo = Float64.(Tables.getcolumn(columns, est.lower))
@@ -94,11 +101,10 @@ function estimate_effect(est::IntervalCoxHazardRatio, data; level::Real = 0.95)
     all(isfinite, lo) || throw(ArgumentError("lower must be finite"))
     event = isfinite.(hi)
     if !any(event .& x) || !any(event .& .!x)
-        return (effect = NaN, lower = NaN, upper = NaN)
+        return (NaN, NaN)
     end
     groups = [_interval_groups(rows, x, lo, hi) for rows in _strata_rows(_groups(columns, est.strata, length(x)))]
-    beta, se = _interval_cox_fit(groups)
-    return _effect_interval(beta, se, level)
+    return _interval_cox_fit(groups)
 end
 
 # The observations of one stratum, grouped by arm and by the masses of the

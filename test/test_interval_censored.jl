@@ -79,6 +79,15 @@ end
     @test interval.effect ≈ cox.effect atol = 0.005
     @test interval.upper - interval.lower ≈ cox.upper - cox.lower rtol = 0.02
     @test abs(estimate_effect(IntervalCoxHazardRatio(), data).effect - cox.effect) > 0.05
+
+    # Pooled across the strata, each stratum weighs by its inverse variance.
+    fits = [InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(), data[data.stratum .== s, :]) for s in ("low", "high")]
+    weights = [1 / se^2 for (_, se) in fits]
+    log_ratio = sum(w * b for (w, (b, _)) in zip(weights, fits)) / sum(weights)
+    pooled = estimate_effect(InverseVarianceMeta(IntervalCoxHazardRatio(); strata = :stratum), data)
+    @test pooled.effect ≈ 1 - exp(log_ratio)
+    @test pooled.upper - pooled.lower > 0
+    @test pooled.effect ≈ cox.effect atol = 0.05
 end
 
 # A leaky vaccine in an EpiBranch outbreak: the interval-censored model
