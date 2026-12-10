@@ -11,7 +11,7 @@ A design is a subtype of `AbstractDesign` with four methods:
 - `allocation_unit(design)` gives the unit of allocation: `Individuals()` for each person on their own, `Clusters(key)` for everyone sharing a value of the attribute `key` (a community or a household), or `Rings()` for the contacts traced from a detected case.
 - `assign(design, rng)` draws the allocation of one unit, a named tuple `(arm, intervention_time)`. `arm` is a `Symbol`, and `intervention_time` is the time at which the members of the unit receive the intervention (`Inf` for never). For rings it is the delay from enrolment.
 - `receives_intervention(design, allocation, rng)` draws whether one person receives the intervention at the intervention time of their unit. The default is `true`. A design with coverage below one defines it, with coverage that may depend on the arm.
-- `analysis_data(table, design; kwargs...)` turns the study table into the analysis data, with one row per participant and the columns `arm`, `time` and `event`, plus any column an estimator needs, such as `cluster`.
+- `analysis_data(table, design; kwargs...)` turns the study table into the analysis data, with one row per participant and the columns `arm`, `time` and `event`, plus any column an estimator needs, such as `cluster`. To support further columns in `trial_data`, it takes a keyword `columns` naming columns of the table to keep.
 
 A design whose unit is one of the three above runs on every simulator that supports that unit, with no simulator code of its own. In `test/testutils/outside_design.jl`, clusters are randomised to high or low coverage of the intervention:
 
@@ -42,7 +42,7 @@ At the first, it writes the study table itself, with one row per person and the 
 At the second, the simulator runs the study itself. It defines two methods:
 
 - `add_design(model, design, intervention)` returns a model that runs the study. For each unit it calls `assign` once, and for each person `receives_intervention` with the allocation of their unit, then gives `intervention` to that person at their intervention time. It reads only `allocation_unit(design)` to decide how to allocate. Designs written later then run on it too. A unit it cannot simulate raises an `ArgumentError`.
-- `person_table(simulation, design)` returns the study table of one simulation.
+- `person_table(simulation, design)` returns the study table of one simulation. To let `trial_data` keep further attributes of each person, it also takes a keyword `columns` naming them, and keeps a column the table already has as built.
 
 With both, `trial_data(simulation, design)` works on a simulation directly and leaves out the cases that started the outbreak. `test/testutils/outside_simulator.jl` is a complete simulator of this kind in under 70 lines. It infects people from outside at a constant hazard, with no transmission between them. It supports individuals and clusters.
 

@@ -31,6 +31,30 @@ end
     @test_throws ArgumentError trial_data(table, design; end_of_follow_up = 1.0, count_from = -1.0)
 end
 
+@testset "trial_data keeps further columns" begin
+    table = DataFrame(
+        arm = ["intervention", "control", "control", "intervention"],
+        event_time = [3.0, NaN, 1.0, 6.0], community = [1, 2, 2, 1],
+        symptomatic = [true, missing, false, true],
+    )
+    data = trial_data(table, IndividuallyRandomised(); end_of_follow_up = 10.0, columns = (:community, :symptomatic))
+    @test data.community == [1, 2, 2, 1]
+    @test isequal(data.symptomatic, [true, missing, false, true])
+    @test estimate_effect(CoxHazardRatio(strata = :community), data).effect isa Float64
+    table.cluster = table.community
+    table.eligible = fill(true, 4)
+    clustered = trial_data(table, ClusterRandomised(); end_of_follow_up = 10.0, columns = (:symptomatic,))
+    @test names(clustered) == ["arm", "time", "event", "cluster", "eligible", "symptomatic"]
+
+    # A further column cannot replace one the analysis data compute.
+    table.time = fill(100.0, 4)
+    table.event = fill(false, 4)
+    for name in (:arm, :time, :event)
+        @test_throws ArgumentError trial_data(table, IndividuallyRandomised(); end_of_follow_up = 10.0, columns = (name,))
+    end
+    @test_throws ArgumentError trial_data(table, ClusterRandomised(); end_of_follow_up = 10.0, columns = (:cluster,))
+end
+
 @testset "trial_data for a ring trial" begin
     table = DataFrame(
         arm = ["intervention", "intervention", "control", "control", "control"],
@@ -46,4 +70,9 @@ end
     @test data.time == [15.0, 5.0, 20.0]
     @test_throws ArgumentError trial_data(table, design)
     @test_throws ArgumentError RingTrial(control_intervention_delay = 0.0)
+
+    table.site = ["a", "a", "b", "b", "b"]
+    kept = trial_data(table, design; count_from = 10.0, count_until = 30.0, columns = (:site,))
+    @test kept.site == ["a", "b", "b"]
+    @test_throws ArgumentError trial_data(table, design; count_from = 10.0, count_until = 30.0, columns = (:cluster,))
 end

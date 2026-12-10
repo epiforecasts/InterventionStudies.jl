@@ -19,6 +19,13 @@ using DataFrames
     @test data.event == [true, false, true, true, false, false]
     @test data.cluster == [1, 1, 1, 2, 2, 2]
 
+    # A further column is repeated on both rows of a person.
+    table.age = [30, 40, 50, 60]
+    kept = trial_data(table, design; count_from = 5.0, end_of_follow_up = 40.0, columns = (:age,))
+    @test kept.age == [30, 40, 40, 50, 60, 60]
+    table.entry = fill(100.0, 4)
+    @test_throws ArgumentError trial_data(table, design; end_of_follow_up = 40.0, columns = (:entry,))
+
     # A case while the vaccine takes effect counts in neither arm.
     early = DataFrame(cluster = [1], intervention_time = [10.0], event_time = [12.0])
     data = trial_data(early, design; count_from = 5.0, end_of_follow_up = 40.0)

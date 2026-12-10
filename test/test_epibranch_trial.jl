@@ -22,6 +22,29 @@ end
     @test Set(data.arm) == Set(["intervention", "control"])
     @test all(data.time .>= 0)
 
+    # Further columns are read from the simulation through person_table.
+    symptomatic = add_design(
+        ModelSpec(
+            HomogeneousProcess(; transmission_rate = 2.0, population_size = 500);
+            progression = [
+                Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
+                Transition(:symptomatic; from = :infection, delay = 0.0, probability = 0.5),
+            ]
+        ),
+        design, when -> MassVaccination(; eligibility_time = when, efficacy = 0.6, mode = LeakyMode())
+    )
+    s = simulate(symptomatic; n_initial = 5, rng = StableRNG(3))
+    kept = trial_data(s, design; end_of_follow_up = 100.0, columns = (:symptomatic,))
+    table = person_table(s, design; columns = (:symptomatic,))
+    enrolled = .!table.index
+    @test isequal(kept.symptomatic, table.symptomatic[enrolled])
+    @test any(!ismissing, kept.symptomatic) && any(ismissing, kept.symptomatic)
+    # A column person_table builds is kept as built, as from the table.
+    from_simulation = trial_data(s, design; end_of_follow_up = 100.0, columns = (:id, :event_time))
+    from_table = trial_data(table, design; end_of_follow_up = 100.0, exclude = :index, columns = (:id, :event_time))
+    @test isequal(from_simulation, from_table)
+    @test count(from_simulation.event) > 0
+
     # Both arms share one force of infection, so the Cox estimate recovers the
     # efficacy of a leaky vaccine whatever the shape of the epidemic.
     run_trial = rng -> begin
