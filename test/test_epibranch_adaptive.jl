@@ -16,8 +16,12 @@ using Statistics
     table = person_table(state)
     hazard = infection_hazard(table; exclude = :index)
     attack = mean(.!isnan.(table.event_time[.!table.index]))
-    # Final size of an SIR epidemic with R0 = 2.
-    @test attack ≈ 0.797 atol = 0.02
+    # Final size of an SIR epidemic with R0 = 2, averaged over outbreaks.
+    attacks = map(31:38) do seed
+        t = person_table(simulate(outbreak; n_initial = 20, rng = StableRNG(seed)))
+        mean(.!isnan.(t.event_time[.!t.index]))
+    end
+    @test mean(attacks) ≈ 0.797 atol = 0.01
     @test 1 - exp(-sum(hazard)) ≈ attack
 
     # Participants enrolled on day 0 and followed to the end share the risk of
