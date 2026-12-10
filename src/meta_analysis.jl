@@ -4,10 +4,10 @@
 Efficacy estimated by `estimator` within each stratum, the rows sharing a value
 of the column named by `strata` such as the community, and pooled over strata
 as a fixed-effect meta-analysis: the log ratios, one minus the efficacy, are
-averaged with weights one over their variance. The variance in each stratum is
-read from its interval. That interval must be a Wald interval on the log scale,
-as it is for every estimator in this package. Strata without a finite estimate
-and interval, such as those without cases in an arm, are left out.
+averaged with weights one over their variance. The log ratio and its standard
+error in each stratum come from [`log_ratio_se`](@ref), which every estimator in
+this package defines. Strata without a finite estimate and standard error, such
+as those without cases in an arm, are left out.
 """
 struct InverseVarianceMeta{E <: AbstractEstimator} <: AbstractEstimator
     estimator::E
@@ -22,17 +22,14 @@ InverseVarianceMeta(estimator::AbstractEstimator; strata::Symbol) =
 
 Estimate efficacy in each stratum of `data` and pool the estimates. Returns a
 named tuple `(effect, lower, upper)`, all `NaN` when no stratum has a finite
-estimate and interval.
+estimate and standard error.
 """
 function estimate_effect(est::InverseVarianceMeta, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
     table = DataFrame(data; copycols = false)
-    z = quantile(Normal(), (1 + level) / 2)
     weighted, weights = 0.0, 0.0
     for rows in _strata_rows(table[!, est.strata])
-        e = estimate_effect(est.estimator, table[rows, :]; level)
-        log_ratio = log(1 - e.effect)
-        se = (log(1 - e.lower) - log(1 - e.upper)) / (2 * z)
+        log_ratio, se = log_ratio_se(est.estimator, table[rows, :])
         isfinite(log_ratio) && isfinite(se) && se > 0 || continue
         weighted += log_ratio / se^2
         weights += 1 / se^2
