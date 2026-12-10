@@ -48,8 +48,10 @@ Effect as one minus the ratio of attack rates, intervention over control, as
 design effect `1 + (m - 1) ρ` to allow for clustering. `m` is the mean cluster
 size and `ρ` the [`intracluster_correlation`](@ref) of the same data, adjusted
 for arm and truncated at zero, so the interval is never narrower than that of
-`AttackRateRatio`. The published code of Hitchings, Grais and Lipsitch (2017)
-uses this interval for ring trials. Unlike [`ClusterRiskRatio`](@ref) it weights every person
+`AttackRateRatio`. The interval has the form of that in the published code of
+Hitchings, Grais and Lipsitch (2017) for ring trials, but their code estimates
+`ρ` around the risk pooled over both arms, which gives a wider interval when the
+intervention works. Unlike [`ClusterRiskRatio`](@ref) it weights every person
 equally.
 
 The trial data need a `cluster` column, as [`trial_data`](@ref) gives for a
