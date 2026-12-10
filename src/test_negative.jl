@@ -8,13 +8,15 @@ a method of [`other_illness_count`](@ref).
 abstract type AbstractOtherIllness end
 
 """
-    other_illness_count(illness, rng, person, start, stop) -> Integer
+    other_illness_count(illness, rng, person, vaccinated, start, stop) -> Integer
 
 Draw the number of illnesses of one person from the other causes of `illness`
-between `start` and `stop`. `person` is the row of the person in the table
-given to [`test_negative_data`](@ref), with all its columns, for illness that
-depends on vaccination or on anything else about the person. Every
-[`AbstractOtherIllness`](@ref) defines this method.
+between `start` and `stop`. `vaccinated` is `true` for a vaccinated person, as
+[`test_negative_data`](@ref) reads it, for illness that depends on
+vaccination. `person` is the row of the person in the table given to
+`test_negative_data`, with all its columns, for illness that depends on
+anything else about them. Every [`AbstractOtherIllness`](@ref) defines this
+method.
 """
 function other_illness_count end
 
@@ -56,7 +58,7 @@ function RecurrentIllness(hazard::Union{Real, AbstractVector{<:Real}})
     return RecurrentIllness{typeof(h)}(h)
 end
 
-function other_illness_count(illness::RecurrentIllness, rng::AbstractRNG, person, start::Real, stop::Real)
+function other_illness_count(illness::RecurrentIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
     expected = _cumulative_hazard(illness.hazard, stop) - _cumulative_hazard(illness.hazard, start)
     return expected > 0 ? rand(rng, Poisson(expected)) : 0
 end
@@ -79,7 +81,7 @@ function ImmunisingIllness(hazard::Union{Real, AbstractVector{<:Real}})
     return ImmunisingIllness{typeof(h)}(h)
 end
 
-function other_illness_count(illness::ImmunisingIllness, rng::AbstractRNG, person, start::Real, stop::Real)
+function other_illness_count(illness::ImmunisingIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
     t = _first_illness(illness.hazard, rng)
     return !isnan(t) && start <= t <= stop ? 1 : 0
 end
@@ -128,7 +130,7 @@ function test_negative_data(
             push!(vaccinated_out, v)
             push!(positive, true)
         end
-        ill = other_illness_count(illness, rng, row, start, stop)
+        ill = other_illness_count(illness, rng, row, v, start, stop)
         tested_other = ill > 0 ? rand(rng, Binomial(ill, p)) : 0
         append!(vaccinated_out, fill(v, tested_other))
         append!(positive, falses(tested_other))
