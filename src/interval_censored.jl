@@ -180,67 +180,109 @@ end
 # steps run on the masses that are positive or would grow. A step is projected
 # back onto non-negative masses and halved until the likelihood rises.
 function _maximise_masses!(h, groups, risk)
-    ll, grad, hess = _mass_derivatives(h, groups, risk)
+    ll, grad, curvature = _mass_derivatives(h, groups, risk)
     for _ in 1:200
         free = findall(j -> h[j] > 0 || grad[j] > 0, eachindex(h))
         isempty(free) && break
-        information = Symmetric(-hess[free, free])
-        ridge = 1.0e-12 * maximum(abs, information)
-        factor = cholesky(information + ridge * I; check = false)
-        while !issuccess(factor)
-            ridge = 10 * max(ridge, 1.0e-12)
-            factor = cholesky(information + ridge * I; check = false)
-        end
         step = zeros(length(h))
-        step[free] = factor \ grad[free]
+        step[free] = _newton_step(groups, curvature, grad, free)
         scale = 1.0
         trial = max.(h .+ step, 0.0)
-        new_ll = _mass_derivatives(trial, groups, risk)[1]
+        new_ll = _mass_loglik(trial, groups, risk)
         while !(new_ll >= ll) && scale > 1.0e-10
             scale /= 2
             trial = max.(h .+ scale .* step, 0.0)
-            new_ll = _mass_derivatives(trial, groups, risk)[1]
+            new_ll = _mass_loglik(trial, groups, risk)
         end
         new_ll >= ll || break
         change = maximum(abs, trial .- h; init = 0.0)
         h .= trial
         ll_old = ll
-        ll, grad, hess = _mass_derivatives(h, groups, risk)
+        ll, grad, curvature = _mass_derivatives(h, groups, risk)
         ll - ll_old < 1.0e-13 * max(1.0, abs(ll)) && change < 1.0e-10 * max(1.0, maximum(h)) && break
     end
     return h
 end
 
-# The log likelihood of one stratum with its gradient and Hessian in the
-# baseline masses. A group with `a` masses before its interval and `b` up to
-# its end has survival exp(-r A) at the start and exp(-r B) at the end, with r
-# the hazard ratio of its arm and A and B the sums of those masses.
+# The Newton step in the free masses. A group adds its curvature times a block
+# of ones over the masses its interval covers, so the information is dense in
+# the masses. In the cumulative sums of the free masses each group touches only
+# the two sums at the ends of its interval, and the information is a sparse
+# weighted graph Laplacian, solved by sparse Cholesky. A small ridge on the
+# masses, which is tridiagonal in the cumulative sums, keeps it positive
+# definite.
+function _newton_step(groups, curvature, grad, free)
+    m, nfree = length(grad), length(free)
+    # node[j + 1] counts the free masses among the first j.
+    node = zeros(Int, m + 1)
+    for j in free
+        node[j + 1] = 1
+    end
+    cumsum!(node, node)
+    rows, cols, values = Int[], Int[], Float64[]
+    covered = zeros(m + 1)
+    for (g, c) in zip(groups, curvature)
+        g.b > 0 || continue
+        covered[g.a + 1] += c
+        covered[g.b + 1] -= c
+        p, q = node[g.a + 1], node[g.b + 1]
+        p == q && continue
+        push!(rows, q), push!(cols, q), push!(values, c)
+        p > 0 || continue
+        append!(rows, (p, p, q)), append!(cols, (p, q, p)), append!(values, (c, -c, -c))
+    end
+    information = sparse(rows, cols, values, nfree, nfree)
+    differences = spdiagm(0 => [fill(2.0, nfree - 1); 1.0], 1 => fill(-1.0, nfree - 1), -1 => fill(-1.0, nfree - 1))
+    # The largest entry of the information in the masses is on its diagonal.
+    ridge = 1.0e-12 * maximum(view(cumsum(covered), free))
+    factor = cholesky(Symmetric(information + ridge * differences); check = false)
+    while !issuccess(factor)
+        ridge = 10 * max(ridge, 1.0e-12)
+        factor = cholesky(Symmetric(information + ridge * differences); check = false)
+    end
+    g = grad[free]
+    cumulative_step = factor \ (g .- [g[2:end]; 0.0])
+    return diff([0.0; cumulative_step])
+end
+
+# The log likelihood of one stratum in the baseline masses. A group with `a`
+# masses before its interval and `b` up to its end has survival exp(-r A) at
+# the start and exp(-r B) at the end, with r the hazard ratio of its arm and A
+# and B the sums of those masses.
+function _mass_loglik(h, groups, risk)
+    cumulative = [0.0; cumsum(h)]
+    ll = 0.0
+    for g in groups
+        r = g.x ? risk : 1.0
+        ll -= g.n * r * cumulative[g.a + 1]
+        g.b > 0 || continue
+        ll += g.n * log(-expm1(-r * (cumulative[g.b + 1] - cumulative[g.a + 1])))
+    end
+    return ll
+end
+
+# The log likelihood of one stratum with its gradient in the baseline masses
+# and, for each group, the curvature of its term in the sum of the masses its
+# interval covers. The gradient adds a constant over a range of masses for each
+# group, accumulated as differences.
 function _mass_derivatives(h, groups, risk)
     m = length(h)
     cumulative = [0.0; cumsum(h)]
     ll = 0.0
-    grad = zeros(m)
-    hess = zeros(m, m)
-    for g in groups
+    change = zeros(m + 1)
+    curvature = zeros(length(groups))
+    for (i, g) in enumerate(groups)
         r = g.x ? risk : 1.0
         ll -= g.n * r * cumulative[g.a + 1]
-        for j in 1:g.a
-            grad[j] -= g.n * r
-        end
+        change[1] -= g.n * r
+        change[g.a + 1] += g.n * r
         g.b > 0 || continue
         delta = r * (cumulative[g.b + 1] - cumulative[g.a + 1])
         ll += g.n * log(-expm1(-delta))
         slope = g.n * r / expm1(delta)
-        curvature = g.n * r^2 * exp(-delta) / expm1(-delta)^2
-        for j in (g.a + 1):g.b
-            grad[j] += slope
-            for k in (g.a + 1):j
-                hess[k, j] -= curvature
-            end
-        end
+        change[g.a + 1] += slope
+        change[g.b + 1] -= slope
+        curvature[i] = g.n * r^2 * exp(-delta) / expm1(-delta)^2
     end
-    for j in 1:m, k in 1:(j - 1)
-        hess[j, k] = hess[k, j]
-    end
-    return ll, grad, hess
+    return ll, cumsum(change)[1:m], curvature
 end
