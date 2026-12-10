@@ -89,8 +89,7 @@ end
 
 Simulate an [`AdaptiveTrial`](@ref) inside an outbreak of `model`, for a
 simulator that defines this method, as the EpiBranch.jl extension does for a
-`ModelSpec`. Infection from outside the trial, such as an external hazard of
-the model, is left to the simulator.
+`ModelSpec`.
 
 The outbreak stops at each update of the allocation. The participants of the
 days until the next update are enrolled from people not yet infected. Those
@@ -108,12 +107,6 @@ follow-up), `event` and `enrolment`, for `CoxHazardRatio(entry = :entry)` or
 [`arm_counts`](@ref) with `outcome = :event`. Its `allocation` holds the
 probability of allocation to the intervention arm in force on each day from day
 0, and its `state` the simulation.
-
-Analyses that pool participants enrolled at different times, such as the
-ratio of attack rates, compare arms enrolled under different hazards when the
-allocation changes as incidence changes, and can find an effect where there
-is none. An analysis on calendar time, such as the Cox model, compares the
-arms at the same hazard.
 """
 function simulate_trial end
 
