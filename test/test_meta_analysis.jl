@@ -84,6 +84,11 @@ InterventionStudies.estimate_effect(::IntervalOnly, data; level = 0.95) = (effec
     w = [1 / se^2 for (_, se) in by_stratum]
     @test estimate_effect(design, vcat(small, large)).effect ≈ 1 - exp(sum(w .* first.(by_stratum)) / sum(w))
 
+    # A stratum with one cluster per arm has no design effect and is left out.
+    @test isnan(InterventionStudies.log_ratio_se(DesignEffectAttackRateRatio(), single)[2])
+    @test collect(estimate_effect(design, vcat(small, large, single))) ≈
+        collect(estimate_effect(design, vcat(small, large)))
+
     # A meta-analysis can itself be pooled, over regions of strata.
     regions = copy(data)
     regions.region = fill("north", nrow(regions))

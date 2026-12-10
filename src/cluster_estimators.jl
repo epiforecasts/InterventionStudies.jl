@@ -78,7 +78,8 @@ intervention works. Unlike [`ClusterRiskRatio`](@ref) it weights every person
 equally.
 
 The trial data need a `cluster` column, as [`trial_data`](@ref) gives for a
-[`ClusterRandomised`](@ref) or [`RingTrial`](@ref) design.
+[`ClusterRandomised`](@ref) or [`RingTrial`](@ref) design. With one cluster in
+each arm the correlation cannot be estimated, and the interval is `NaN`.
 """
 struct DesignEffectAttackRateRatio <: AbstractEstimator end
 
@@ -96,10 +97,12 @@ function log_ratio_se(::DesignEffectAttackRateRatio, data)
     # The size of the cluster of a person picked at random, which sets the
     # inflation of the variance of an attack rate when cluster sizes vary.
     m = sum(abs2, values(sizes)) / length(columns.cluster)
+    log_ratio, se = log_ratio_se(AttackRateRatio(), arm_counts(data; outcome = :event))
+    # With one cluster per arm there is no estimate of the correlation.
+    m == 1 || length(sizes) > length(unique(values(arm_of))) || return (log_ratio, NaN)
     # Clusters of one person leave the correlation undefined but cannot
     # inflate the variance.
     design_effect = m == 1 ? 1.0 :
         1 + (m - 1) * max(intracluster_correlation(data; by = :arm), 0.0)
-    log_ratio, se = log_ratio_se(AttackRateRatio(), arm_counts(data; outcome = :event))
     return (log_ratio, se * sqrt(design_effect))
 end
