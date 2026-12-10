@@ -8,17 +8,18 @@ using Statistics
 
 @testset "serology_data" begin
     data = DataFrame(
-        arm = ["intervention", "control", "control", "intervention", "control", "control"],
-        time = [3.0, 3.0, 7.0, 12.0, 12.0, 4.0],
-        event = [true, true, true, true, false, true],
-        symptomatic = [true, false, false, false, false, missing],
+        arm = ["intervention", "control", "control", "intervention", "control", "control", "intervention", "control", "control"],
+        time = [3.0, 3.0, 7.0, 12.0, 12.0, 4.0, 11.0, 8.0, 10.0],
+        event = [true, true, true, true, false, true, true, false, true],
+        symptomatic = [true, false, false, false, false, missing, true, false, true],
     )
     s = serology_data(data, [10.0, 5.0])
-    # A symptomatic case is seen when it happens; the others are found at the
-    # next test, and a case after the last test is not found.
-    @test s.lower == [3.0, 0.0, 5.0, 10.0, 12.0, 0.0]
-    @test s.upper == [3.0, 5.0, 10.0, Inf, Inf, 5.0]
-    @test s.event == [true, true, true, false, false, true]
+    # A symptomatic case is seen when it happens and the others are found at
+    # the next test. After the last test a case cannot be told from a person
+    # never infected, so everyone still at risk then is censored there.
+    @test s.lower == [3.0, 0.0, 5.0, 10.0, 10.0, 0.0, 10.0, 8.0, 10.0]
+    @test s.upper == [3.0, 5.0, 10.0, Inf, Inf, 5.0, Inf, Inf, 10.0]
+    @test s.event == [true, true, true, false, false, true, false, false, true]
     @test s.arm == data.arm
     @test_throws ArgumentError serology_data(data, Float64[])
     @test_throws ArgumentError serology_data(data, [0.0, 5.0])

@@ -11,11 +11,16 @@ serological tests. The result has the columns of `data` and two more,
 for the cases seen at their event time. Their interval holds only that time
 (`lower == upper == time`). Any other case is found at the first of
 `test_times` at or after its event time. Its interval runs from the test
-before (or the start of follow-up) to that test. A case after the last test is
-not found: the person counts as uninfected up to the last test. People without
-a case are known to be uninfected up to their `time`, and their interval runs
-from then to `Inf`. `test_times` are on the clock of `time`, from the start
-of follow-up.
+before (or the start of follow-up) to that test. People without a case are
+known to be uninfected up to their `time`, and their interval runs from then
+to `Inf`. `test_times` are on the clock of `time`, from the start of
+follow-up.
+
+Follow-up ends at the last test. After it, a trial cannot tell a person
+infected without symptoms from one never infected: both test negative at the
+last test and have no symptoms. Every person still uninfected at the last test
+is therefore censored there, with the interval from the last test to `Inf`,
+whether or not they become a case later, with or without symptoms.
 """
 function serology_data(data, test_times::AbstractVector{<:Real}; observed::Symbol = :symptomatic)
     tests = sort(Float64.(test_times))
@@ -24,20 +29,17 @@ function serology_data(data, test_times::AbstractVector{<:Real}; observed::Symbo
     table = DataFrame(data; copycols = true)
     n = nrow(table)
     lower, upper, event = Vector{Float64}(undef, n), Vector{Float64}(undef, n), Vector{Bool}(undef, n)
+    end_of_tests = last(tests)
     for i in 1:n
         t = Float64(table.time[i])
-        if !table.event[i]
-            lower[i], upper[i], event[i] = t, Inf, false
+        if !table.event[i] || t > end_of_tests
+            lower[i], upper[i], event[i] = min(t, end_of_tests), Inf, false
         elseif coalesce(table[i, observed], false) === true
             lower[i], upper[i], event[i] = t, t, true
         else
             k = searchsortedfirst(tests, t)
-            if k > length(tests)
-                lower[i], upper[i], event[i] = last(tests), Inf, false
-            else
-                lower[i] = k == 1 ? 0.0 : tests[k - 1]
-                upper[i], event[i] = tests[k], true
-            end
+            lower[i] = k == 1 ? 0.0 : tests[k - 1]
+            upper[i], event[i] = tests[k], true
         end
     end
     table.lower = lower
