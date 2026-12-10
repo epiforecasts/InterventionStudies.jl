@@ -1,4 +1,4 @@
 # The interface for writing a design or a simulator adapter outside the
 # package: public, but called qualified (`InterventionStudies.assign`) so that
 # `using InterventionStudies` does not bring these generic names into scope.
-public allocation_unit, assign, receives_intervention, analysis_data, fit_frailty, relative_hazard
+public allocation_unit, assign, receives_intervention, analysis_data, fit_frailty, relative_hazard, other_illness_count

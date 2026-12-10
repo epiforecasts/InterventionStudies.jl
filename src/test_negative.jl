@@ -1,30 +1,118 @@
 """
+    AbstractOtherIllness
+
+Supertype of the illness from causes other than the infection under study. In
+a test-negative study it tests negative. A new kind subtypes it and adds
+a method of [`other_illness_count`](@ref).
+"""
+abstract type AbstractOtherIllness end
+
+"""
+    other_illness_count(illness, rng, start, stop) -> Integer
+
+Draw the number of illnesses of one person from the other causes of `illness`
+between `start` and `stop`. Every [`AbstractOtherIllness`](@ref) defines this
+method. It does not depend on the vaccination or infection of the person.
+"""
+function other_illness_count end
+
+# A hazard over time given as a constant rate or as the hazard of each day.
+struct _DailyHazard
+    # Element `d + 1` is the cumulative hazard at time `d`.
+    cumulative::Vector{Float64}
+end
+
+_other_hazard(rate::Real) = (isfinite(rate) && rate >= 0) ? Float64(rate) :
+    throw(ArgumentError("the hazard of other illness must be finite and not negative"))
+function _other_hazard(hazard::AbstractVector{<:Real})
+    all(h -> isfinite(h) && h >= 0, hazard) ||
+        throw(ArgumentError("the hazard of other illness must be finite and not negative"))
+    return _DailyHazard(cumsum([0.0; hazard]))
+end
+
+_cumulative_hazard(rate::Float64, t) = rate * max(t, 0.0)
+_cumulative_hazard(h::_DailyHazard, t) = _cumulative_at(h.cumulative, t)
+
+_first_illness(rate::Float64, rng) = rate > 0 ? randexp(rng) / rate : NaN
+_first_illness(h::_DailyHazard, rng) = _time_at(h.cumulative, randexp(rng))
+
+"""
+    RecurrentIllness(hazard)
+
+Illness from other causes that can occur any number of times in the same
+person, at `hazard` per unit time. `hazard` is a constant rate, or the hazard
+of each day from day 0 as for [`ExternalHazard`](@ref), with no illness after
+the last day. Lewnard et al. (2018) assume illness of this kind at a constant
+rate.
+"""
+struct RecurrentIllness{H} <: AbstractOtherIllness
+    hazard::H
+end
+
+function RecurrentIllness(hazard::Union{Real, AbstractVector{<:Real}})
+    h = _other_hazard(hazard)
+    return RecurrentIllness{typeof(h)}(h)
+end
+
+function other_illness_count(illness::RecurrentIllness, rng::AbstractRNG, start::Real, stop::Real)
+    expected = _cumulative_hazard(illness.hazard, stop) - _cumulative_hazard(illness.hazard, start)
+    return expected > 0 ? rand(rng, Poisson(expected)) : 0
+end
+
+"""
+    ImmunisingIllness(hazard)
+
+Illness from other causes that occurs at most once in each person, at
+`hazard` per unit time from time 0 until the first illness. The person is then
+immune. `hazard` is given as for [`RecurrentIllness`](@ref). Lewnard
+et al. (2018, Web Appendix 1) show that the test-negative estimate is the same
+as under recurrent illness.
+"""
+struct ImmunisingIllness{H} <: AbstractOtherIllness
+    hazard::H
+end
+
+function ImmunisingIllness(hazard::Union{Real, AbstractVector{<:Real}})
+    h = _other_hazard(hazard)
+    return ImmunisingIllness{typeof(h)}(h)
+end
+
+function other_illness_count(illness::ImmunisingIllness, rng::AbstractRNG, start::Real, stop::Real)
+    t = _first_illness(illness.hazard, rng)
+    return !isnan(t) && start <= t <= stop ? 1 : 0
+end
+
+_other_illness(rate::Real) = RecurrentIllness(rate)
+_other_illness(illness::AbstractOtherIllness) = illness
+
+"""
     test_negative_data(rng, table; vaccinated = :vaccinated,
                        event_time = :event_time, start = 0.0, stop,
-                       other_illness_rate, care_seeking = 1.0,
+                       other_illness, care_seeking = 1.0,
                        exclude = nothing)
 
 The data of a test-negative study: one row per illness tested between `start`
 and `stop`, with the columns `vaccinated` and `test_positive`.
 
 `table` has one row per person in the population, in any form Tables.jl reads.
-`vaccinated` names the column that is `true` for vaccinated people, and
-`event_time` the time of illness with the infection under study (`missing` or
-`NaN` for none). Illness from other causes, which tests negative, is drawn for
-each person at the constant rate `other_illness_rate` per unit time, whatever
-their infection status, as in Lewnard et al. (2018). Each illness leads to a
-test with probability `care_seeking`, a number or a function of whether the
-person is vaccinated, for care-seeking that differs with vaccination.
+`vaccinated` names the column that is `true` for vaccinated people. `event_time`
+names the time of illness with the infection under study (`missing` or `NaN`
+for none). Illness from other causes tests negative. It is drawn for each
+person from `other_illness`, whatever their vaccination and infection status:
+an [`AbstractOtherIllness`](@ref), or a number for a [`RecurrentIllness`](@ref)
+at that constant rate, as in Lewnard et al. (2018).
+Each illness leads to a test with probability `care_seeking`, a number or a
+function of whether the person is vaccinated, for care-seeking that differs
+with vaccination.
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
         event_time::Symbol = :event_time, start::Real = 0.0, stop::Real,
-        other_illness_rate::Real, care_seeking = 1.0,
+        other_illness, care_seeking = 1.0,
         exclude::Union{Nothing, Symbol} = nothing
     )
     stop > start || throw(ArgumentError("stop must be after start"))
-    other_illness_rate >= 0 ||
-        throw(ArgumentError("other_illness_rate must not be negative"))
+    illness = _other_illness(other_illness)
     seeks_care = _care_seeking(care_seeking)
     vaccinated_out, positive = Bool[], Bool[]
     for row in Tables.rows(table)
@@ -38,7 +126,8 @@ function test_negative_data(
             push!(vaccinated_out, v)
             push!(positive, true)
         end
-        tested_other = rand(rng, Poisson(other_illness_rate * p * (stop - start)))
+        ill = other_illness_count(illness, rng, start, stop)
+        tested_other = ill > 0 ? rand(rng, Binomial(ill, p)) : 0
         append!(vaccinated_out, fill(v, tested_other))
         append!(positive, falses(tested_other))
     end

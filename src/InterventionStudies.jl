@@ -22,6 +22,7 @@ export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
+export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
 export ExternalHazard, AbstractHazardEffect, LeakyEffect, AllOrNothingEffect, LeakyOrNothingEffect

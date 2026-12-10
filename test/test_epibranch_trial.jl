@@ -78,7 +78,7 @@ end
         attack < 0.05 && return NaN
         cumulative_hazard = -log(1 - attack)
         data = test_negative_data(
-            rng, table; stop = 1000.0, other_illness_rate = 0.01, exclude = :index
+            rng, table; stop = 1000.0, other_illness = 0.01, exclude = :index
         )
         expected = 1 - (1 - exp(-theta * cumulative_hazard)) / (1 - exp(-cumulative_hazard))
         estimate_effect(TestNegativeOddsRatio(), data).effect - expected
