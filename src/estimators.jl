@@ -49,19 +49,36 @@ function estimate_effect(
     return estimate_effect(est, arm_counts(data; outcome = :event); level)
 end
 
-function estimate_effect(::AttackRateRatio, c::ArmCounts; level::Real = 0.95)
-    return _effect_interval(_log_attack_rate_ratio(c)..., level)
+function estimate_effect(
+        est::Union{AttackRateRatio, CumulativeHazardRatio}, c::ArmCounts; level::Real = 0.95
+    )
+    return _effect_interval(log_ratio_se(est, c)..., level)
 end
 
-# The log ratio of attack rates, intervention over control, and its standard
-# error from the binomial variance of each attack rate.
-function _log_attack_rate_ratio(c::ArmCounts)
+"""
+    log_ratio_se(estimator, data) -> (log_ratio, se)
+
+The estimate of `estimator` on `data` as the log of the ratio of intervention
+over control, with its standard error, for pooling estimates as
+[`InverseVarianceMeta`](@ref) does. Either is `NaN` where the data give no
+estimate, such as an arm without cases. An estimator written outside the
+package defines a method to be pooled; without one,
+[`InverseVarianceMeta`](@ref) throws an `ArgumentError`.
+"""
+function log_ratio_se(estimator::AbstractEstimator, data)
+    throw(ArgumentError("$(typeof(estimator)) does not give a log ratio and standard error"))
+end
+
+log_ratio_se(est::Union{AttackRateRatio, CumulativeHazardRatio}, data) =
+    log_ratio_se(est, arm_counts(data; outcome = :event))
+
+function log_ratio_se(::AttackRateRatio, c::ArmCounts)
     log_ratio = log(c.cases_intervention / c.n_intervention) - log(c.cases_control / c.n_control)
     se = sqrt(1 / c.cases_intervention - 1 / c.n_intervention + 1 / c.cases_control - 1 / c.n_control)
-    return log_ratio, se
+    return (log_ratio, se)
 end
 
-function estimate_effect(::CumulativeHazardRatio, c::ArmCounts; level::Real = 0.95)
+function log_ratio_se(::CumulativeHazardRatio, c::ArmCounts)
     log_hazard(cases, n) = log(-log1p(-cases / n))
     # Delta method for log(-log(1 - p)) with p estimated from n trials.
     function var_log_hazard(cases, n)
@@ -74,7 +91,7 @@ function estimate_effect(::CumulativeHazardRatio, c::ArmCounts; level::Real = 0.
         var_log_hazard(c.cases_intervention, c.n_intervention) +
             var_log_hazard(c.cases_control, c.n_control)
     )
-    return _effect_interval(log_ratio, se, level)
+    return (log_ratio, se)
 end
 
 function _effect_interval(log_ratio, se, level)

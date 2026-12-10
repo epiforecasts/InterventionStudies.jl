@@ -172,12 +172,15 @@ illness, vaccinated over unvaccinated.
 """
 struct TestNegativeOddsRatio <: AbstractEstimator end
 
-function estimate_effect(::TestNegativeOddsRatio, data; level::Real = 0.95)
+estimate_effect(est::TestNegativeOddsRatio, data; level::Real = 0.95) =
+    _effect_interval(log_ratio_se(est, data)..., level)
+
+function log_ratio_se(::TestNegativeOddsRatio, data)
     columns = Tables.columntable(data)
     v, pos = collect(Bool, columns.vaccinated), collect(Bool, columns.test_positive)
     a, b = count(v .& pos), count(v .& .!pos)
     c, d = count(.!v .& pos), count(.!v .& .!pos)
     log_ratio = log(a) + log(d) - log(b) - log(c)
     se = sqrt(1 / a + 1 / b + 1 / c + 1 / d)
-    return _effect_interval(log_ratio, se, level)
+    return (log_ratio, se)
 end
