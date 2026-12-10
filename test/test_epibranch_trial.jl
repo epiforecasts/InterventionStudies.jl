@@ -39,6 +39,8 @@ end
     enrolled = .!table.index
     @test isequal(kept.symptomatic, table.symptomatic[enrolled])
     @test any(!ismissing, kept.symptomatic) && any(ismissing, kept.symptomatic)
+    # A column person_table builds cannot be read again as an attribute.
+    @test_throws ArgumentError trial_data(s, design; end_of_follow_up = 100.0, columns = (:event_time,))
 
     # Both arms share one force of infection, so the Cox estimate recovers the
     # efficacy of a leaky vaccine whatever the shape of the epidemic.
