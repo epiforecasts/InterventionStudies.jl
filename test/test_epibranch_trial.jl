@@ -1,6 +1,7 @@
 using EpiBranch
 using Distributions
 using StableRNGs
+using Statistics
 
 function homogeneous_trial(design; efficacy, mode, n = 3000, r0 = 2.0)
     base = ModelSpec(
@@ -52,17 +53,23 @@ end
     theta = 0.5
     design = IndividuallyRandomised()
     model = homogeneous_trial(design; efficacy = 1 - theta, mode = LeakyMode(), n = 20_000, r0 = 1.5)
-    rng = StableRNG(9)
-    state = simulate(model; n_initial = 20, rng)
-    table = person_table(state, design)
-    @test nrow(table) == 20_000
-    @test count(table.vaccinated) == count(coalesce.(table.arm .== "intervention", false))
-    unvaccinated = table[.!table.vaccinated .& .!table.index, :]
-    attack = count(!isnan, unvaccinated.event_time) / nrow(unvaccinated)
-    cumulative_hazard = -log(1 - attack)
-    data = test_negative_data(
-        rng, table; stop = 1000.0, other_illness_rate = 0.01, exclude = :index
-    )
-    expected = 1 - (1 - exp(-theta * cumulative_hazard)) / (1 - exp(-cumulative_hazard))
-    @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.03
+    differences = map(1:12) do seed
+        rng = StableRNG(seed)
+        state = simulate(model; n_initial = 20, rng)
+        table = person_table(state, design)
+        @test nrow(table) == 20_000
+        @test count(table.vaccinated) == count(coalesce.(table.arm .== "intervention", false))
+        unvaccinated = table[.!table.vaccinated .& .!table.index, :]
+        attack = count(!isnan, unvaccinated.event_time) / nrow(unvaccinated)
+        attack < 0.05 && return NaN
+        cumulative_hazard = -log(1 - attack)
+        data = test_negative_data(
+            rng, table; stop = 1000.0, other_illness_rate = 0.01, exclude = :index
+        )
+        expected = 1 - (1 - exp(-theta * cumulative_hazard)) / (1 - exp(-cumulative_hazard))
+        estimate_effect(TestNegativeOddsRatio(), data).effect - expected
+    end
+    # Outbreaks that die out early (NaN) are left out.
+    @test count(!isnan, differences) >= 8
+    @test mean(filter(!isnan, differences)) ≈ 0 atol = 0.02
 end
