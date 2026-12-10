@@ -46,6 +46,7 @@ end
     @test maximum(data.time) <= 3.0
 
     # Only the enrolled share of the population is allocated and analysed.
+    @test_throws ArgumentError IndividuallyRandomised(participation = 0)
     partial = IndividuallyRandomised(participation = 0.2)
     state = simulate(
         homogeneous_trial(partial; efficacy = 0.6, mode = LeakyMode());
