@@ -74,6 +74,10 @@ function _trial_data(
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    for name in columns
+        name in (:arm, :time, :event) || haskey(extra_columns, name) || continue
+        throw(ArgumentError("columns must not name the column $name of the analysis data"))
+    end
     extra_columns = merge(extra_columns, NamedTuple{Tuple(columns)}(Tuple(columns)))
     start = design.intervention_time + count_from
     stop = min(end_of_follow_up, design.control_intervention_time)

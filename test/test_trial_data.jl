@@ -45,6 +45,13 @@ end
     table.eligible = fill(true, 4)
     clustered = trial_data(table, ClusterRandomised(); end_of_follow_up = 10.0, columns = (:symptomatic,))
     @test names(clustered) == ["arm", "time", "event", "cluster", "eligible", "symptomatic"]
+
+    # A further column cannot replace one the analysis data compute.
+    table.time = fill(100.0, 4)
+    for name in (:arm, :time, :event)
+        @test_throws ArgumentError trial_data(table, IndividuallyRandomised(); end_of_follow_up = 10.0, columns = (name,))
+    end
+    @test_throws ArgumentError trial_data(table, ClusterRandomised(); end_of_follow_up = 10.0, columns = (:cluster,))
 end
 
 @testset "trial_data for a ring trial" begin
