@@ -10,8 +10,8 @@ module InterventionStudies
 using DataFrames: DataFrame
 using LinearAlgebra: Symmetric, logdet
 using SpecialFunctions: loggamma
-using Distributions: Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
-using Random: Random, AbstractRNG, shuffle
+using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
+using Random: Random, AbstractRNG, randexp, shuffle
 using Statistics: mean, var
 using Tables: Tables
 
@@ -22,6 +22,7 @@ export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
 export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
+export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
 export site_hazards, site_risk, rank_sites
