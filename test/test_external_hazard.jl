@@ -15,6 +15,17 @@ using Statistics
             infected = table.event_time[(table.arm .== "control") .| (effect isa LeakyEffect)]
             @test all(t -> 0 <= t <= 2, infected)
         end
+        # The intervention starts on the day of infinite hazard, so people
+        # protected completely from then are the only ones to escape.
+        model = ExternalHazard([0.3, Inf, 0.2]; population_size = 200)
+        design = IndividuallyRandomised(intervention_time = 1.0)
+        leaky = simulate_trial(StableRNG(4), model, design, LeakyEffect(0.9))
+        @test all(t -> 0 < t <= 1, leaky.event_time)
+        all_or_nothing = simulate_trial(StableRNG(4), model, design, AllOrNothingEffect(0.5))
+        infected = .!isnan.(all_or_nothing.event_time)
+        @test all(t -> 0 < t <= 1, all_or_nothing.event_time[infected])
+        @test all(infected[all_or_nothing.arm .== "control"])
+        @test 0 < count(.!infected) < count(all_or_nothing.arm .== "intervention")
     end
 
     @testset "infection times follow the daily hazard" begin
