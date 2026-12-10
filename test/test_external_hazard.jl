@@ -7,6 +7,8 @@ using Statistics
     @test_throws ArgumentError ExternalHazard([0.1, NaN]; population_size = 10)
     @test_throws ArgumentError LeakyEffect(1.5)
     @test_throws ArgumentError AllOrNothingEffect(-0.1)
+    @test_throws ArgumentError LeakyOrNothingEffect(0.5, 1.1)
+    @test_throws ArgumentError LeakyOrNothingEffect(-0.5, 0.9)
 
     @testset "an infinite hazard infects everyone on that day" begin
         model = ExternalHazard(infection_hazard(DataFrame(event_time = [0.2, 0.5, 1.5])); population_size = 200)
@@ -48,6 +50,10 @@ using Statistics
         for (effect, risk_treated) in (
                 (LeakyEffect(0.6), risk(0.02 * 30.5 + 0.4 * 0.02 * 69.5)),
                 (AllOrNothingEffect(0.6), 0.4 * risk(2.0) + 0.6 * risk(0.02 * 30.5)),
+                (
+                    LeakyOrNothingEffect(0.8, 0.7),
+                    0.3 * risk(2.0) + 0.7 * risk(0.02 * 30.5 + 0.2 * 0.02 * 69.5),
+                ),
             )
             table = simulate_trial(StableRNG(2), model, design, effect)
             infected = .!isnan.(table.event_time)

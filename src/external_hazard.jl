@@ -49,6 +49,32 @@ end
 relative_hazard(e::AllOrNothingEffect, rng::AbstractRNG) = rand(rng) < e.efficacy ? 0.0 : 1.0
 
 """
+    LeakyOrNothingEffect(efficacy, responding)
+
+A leaky-or-nothing intervention: a share `responding` of the people who receive
+it respond, and their hazard of infection is multiplied by `1 - efficacy`. The
+others are left unprotected. With `responding = 1` it is a
+[`LeakyEffect`](@ref), and with `efficacy = 1` an
+[`AllOrNothingEffect`](@ref) of efficacy `responding`.
+
+Lewnard et al. (2018) write `φ` for `responding` and `θ` for `1 - efficacy`.
+Before anyone is infected, the intervention lowers the mean hazard of the
+people who receive it by `responding * efficacy`.
+"""
+struct LeakyOrNothingEffect <: AbstractHazardEffect
+    efficacy::Float64
+    responding::Float64
+    function LeakyOrNothingEffect(efficacy::Real, responding::Real)
+        0 <= efficacy <= 1 || throw(ArgumentError("efficacy must be between 0 and 1"))
+        0 <= responding <= 1 || throw(ArgumentError("responding must be between 0 and 1"))
+        return new(efficacy, responding)
+    end
+end
+
+relative_hazard(e::LeakyOrNothingEffect, rng::AbstractRNG) =
+    rand(rng) < e.responding ? 1 - e.efficacy : 1.0
+
+"""
     ExternalHazard(hazard; population_size)
 
 A population of `population_size` people infected from outside at a given

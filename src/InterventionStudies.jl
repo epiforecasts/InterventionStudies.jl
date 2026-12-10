@@ -24,7 +24,7 @@ export AbstractFrailty, LogNormalFrailty, GammaFrailty
 export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
-export ExternalHazard, AbstractHazardEffect, LeakyEffect, AllOrNothingEffect
+export ExternalHazard, AbstractHazardEffect, LeakyEffect, AllOrNothingEffect, LeakyOrNothingEffect
 export site_hazards, site_risk, rank_sites, simulate_site_trial
 export intracluster_correlation, cluster_sample_size, permutation_test
 export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, crossing_probability, z_statistic, group_sequential
