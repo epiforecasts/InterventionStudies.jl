@@ -74,10 +74,7 @@ function _trial_data(
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
-    for name in columns
-        name in (:arm, :time, :event) || haskey(extra_columns, name) || continue
-        throw(ArgumentError("columns must not name the column $name of the analysis data"))
-    end
+    _check_columns(columns, (:arm, :time, :event, keys(extra_columns)...))
     extra_columns = merge(extra_columns, NamedTuple{Tuple(columns)}(Tuple(columns)))
     start = design.intervention_time + count_from
     stop = min(end_of_follow_up, design.control_intervention_time)
@@ -112,11 +109,21 @@ end
 
 _narrow(v) = isempty(v) ? v : collect(mapreduce(typeof, promote_type, v), v)
 
+# Further columns are added to the analysis data by name, so one that names a
+# column the analysis data compute would silently replace it.
+function _check_columns(columns, computed)
+    for name in columns
+        name in computed &&
+            throw(ArgumentError("columns must not name the column $name of the analysis data"))
+    end
+    return nothing
+end
+
 """
     analysis_data(table, design::RingTrial; arm = :arm, event_time = :event_time,
                ring = :cluster, enrolment = :enrolment_time,
                count_from = 10.0, count_until = Inf, analysis_time = Inf,
-               exclude = nothing)
+               exclude = nothing, columns = ())
 
 The analysis data of a ring trial, with one row per ring member and the
 columns `arm`, `cluster` (the ring), `time` and `event`. Each ring is followed
@@ -126,7 +133,8 @@ after enrolment. Members with an event before then are left out. The keywords
 `ring` and `enrolment` name the columns with the ring of each member and its
 enrolment time. An interim analysis at `analysis_time` sees only the events up
 to then: rings are followed until then at most, and rings whose follow-up has
-not started by then are left out.
+not started by then are left out. `columns` names further columns of `table`
+to keep.
 
 The counting window can extend past the time the delayed arm receives the
 intervention, because a vaccine, for example, protects only after a delay.
@@ -136,14 +144,16 @@ function analysis_data(
         table, design::RingTrial; arm::Symbol = :arm, event_time::Symbol = :event_time,
         ring::Symbol = :cluster, enrolment::Symbol = :enrolment_time,
         count_from::Real = 10.0, count_until::Real = Inf, analysis_time::Real = Inf,
-        exclude::Union{Nothing, Symbol} = nothing
+        exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    _check_columns(columns, (:arm, :cluster, :time, :event))
     count_until > count_from ||
         throw(ArgumentError("count_until must be after count_from"))
     isfinite(count_until) ||
         throw(ArgumentError("follow-up needs a finite count_until"))
     arms, clusters, times, events = String[], Any[], Float64[], Bool[]
+    extra = map(_ -> Any[], NamedTuple{Tuple(columns)}(Tuple(columns)))
     for row in Tables.rows(table)
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
@@ -163,15 +173,18 @@ function analysis_data(
         push!(clusters, Tables.getcolumn(row, ring))
         push!(times, (event ? t : stop) - start)
         push!(events, event)
+        foreach(name -> push!(extra[name], Tables.getcolumn(row, name)), columns)
     end
-    return DataFrame(arm = arms, cluster = _narrow(clusters), time = times, event = events)
+    return DataFrame(
+        (; arm = arms, cluster = _narrow(clusters), time = times, event = events, map(_narrow, extra)...)
+    )
 end
 
 """
     analysis_data(table, design::SteppedWedge; event_time = :event_time,
                crossover = :intervention_time, cluster = :cluster,
                start = 0.0, count_from = 0.0, end_of_follow_up,
-               analysis_time = Inf, exclude = nothing)
+               analysis_time = Inf, exclude = nothing, columns = ())
 
 The analysis data of a stepped-wedge trial on calendar time, with up to two
 rows per person: one for the time before their cluster crosses over (arm
@@ -182,22 +195,26 @@ crossover and `count_from` after it, while the intervention takes effect,
 counts in neither arm, and the person is not followed further. The keywords
 `crossover` and `cluster` name the columns with the crossover time and the
 cluster of each person. Follow-up runs from `start` to `end_of_follow_up`, or
-to `analysis_time` for an interim analysis.
+to `analysis_time` for an interim analysis. `columns` names further columns of
+`table` to keep, repeated on both rows of a person.
 Analyse the data with `CoxHazardRatio(entry = :entry, strata = :cluster)`.
 """
 function analysis_data(
         table, design::SteppedWedge; event_time::Symbol = :event_time,
         crossover::Symbol = :intervention_time, cluster::Symbol = :cluster,
         start::Real = 0.0, count_from::Real = 0.0, end_of_follow_up::Real,
-        analysis_time::Real = Inf, exclude::Union{Nothing, Symbol} = nothing
+        analysis_time::Real = Inf, exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    _check_columns(columns, (:arm, :cluster, :entry, :time, :event))
     end_of_follow_up > start ||
         throw(ArgumentError("end_of_follow_up must be after start"))
     end_of_follow_up = min(end_of_follow_up, analysis_time)
     arms, clusters, entries, times, events = String[], Any[], Float64[], Float64[], Bool[]
-    function add!(label, c, from, to, t)
+    extra = map(_ -> Any[], NamedTuple{Tuple(columns)}(Tuple(columns)))
+    function add!(label, c, from, to, t, row)
         to > from || return
+        foreach(name -> push!(extra[name], Tables.getcolumn(row, name)), columns)
         push!(arms, label)
         push!(clusters, c)
         push!(entries, from)
@@ -214,11 +231,14 @@ function analysis_data(
         c = Tables.getcolumn(row, cluster)
         switch = Tables.getcolumn(row, crossover)
         protected = switch + count_from
-        add!("control", c, start, min(switch, end_of_follow_up), t)
+        add!("control", c, start, min(switch, end_of_follow_up), t, row)
         t > protected &&
-            add!("intervention", c, max(start, protected), end_of_follow_up, t)
+            add!("intervention", c, max(start, protected), end_of_follow_up, t, row)
     end
     return DataFrame(
-        arm = arms, cluster = _narrow(clusters), entry = entries, time = times, event = events
+        (;
+            arm = arms, cluster = _narrow(clusters), entry = entries, time = times,
+            event = events, map(_narrow, extra)...,
+        )
     )
 end
