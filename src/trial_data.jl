@@ -1,19 +1,23 @@
 """
-    trial_data(source, design::AbstractDesign; event = :infection, kwargs...)
+    trial_data(source, design::AbstractDesign; event = :infection, columns = (), kwargs...)
 
 The analysis data of a study of `design`. `source` is either a study table in
 any form Tables.jl reads, with one row per person and the columns listed under
 [`person_table`](@ref), or a simulation from a simulator that defines
 `person_table`. From a simulation the cases that started the outbreak are left
-out, and `event` names the event that counts as a case. The other keywords and
-the columns returned are those of the [`analysis_data`](@ref) method of the
-design.
+out, and `event` names the event that counts as a case. `columns` names further
+columns to keep, read from the table or, for a simulation, from the attributes
+`person_table` adds for them. The other keywords and the columns returned are
+those of the [`analysis_data`](@ref) method of the design.
 """
-function trial_data(source, design::AbstractDesign; event::Symbol = :infection, kwargs...)
-    Tables.istable(source) && return analysis_data(source, design; kwargs...)
-    return analysis_data(
-        person_table(source, design; event), design; exclude = :index, kwargs...
+function trial_data(
+        source, design::AbstractDesign; event::Symbol = :infection, columns = (), kwargs...
     )
+    # Designs and simulators written outside the package need not take `columns`.
+    keep = isempty(columns) ? (;) : (; columns)
+    Tables.istable(source) && return analysis_data(source, design; keep..., kwargs...)
+    table = person_table(source, design; event, keep...)
+    return analysis_data(table, design; exclude = :index, keep..., kwargs...)
 end
 
 """
