@@ -58,6 +58,13 @@ InterventionStudies.estimate_effect(::IntervalOnly, data; level = 0.95) = (effec
     pooled = estimate_effect(clustered, vcat(small, large))
     @test pooled.effect ≈ 1 - exp(expected)
     @test pooled.lower ≈ 1 - exp(expected + 1.959963984540054 / sqrt(sum(w)))
+    # Clusters with the same risk in each arm give a standard error of zero, as
+    # exactly 0.0 or as rounding error, and are left out either way.
+    for (r_v, r_c, size) in (([0.1, 0.1, 0.1], [0.4, 0.4, 0.4], 10), ([0.25, 0.25], [0.5, 0.5], 4))
+        equal = cluster_data(4, r_v, r_c; size)
+        @test InterventionStudies.log_ratio_se(ClusterRiskRatio(), equal)[2] < 1.0e-12
+        @test collect(estimate_effect(clustered, vcat(small, large, equal))) ≈ collect(pooled)
+    end
     single = cluster_data(3, [0.2], [0.5])
     @test collect(estimate_effect(clustered, vcat(small, large, single))) ≈ collect(pooled)
 

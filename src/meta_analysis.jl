@@ -7,7 +7,9 @@ as a fixed-effect meta-analysis: the log ratios, one minus the efficacy, are
 averaged with weights one over their variance. The log ratio and its standard
 error in each stratum come from [`log_ratio_se`](@ref), which every estimator in
 this package defines. Strata without a finite estimate and standard error, such
-as those without cases in an arm, are left out.
+as those without cases in an arm, are left out, and so are strata whose
+standard error is zero up to rounding, such as clusters that all have the same
+risk, as they give no estimate of their variance.
 """
 struct InverseVarianceMeta{E <: AbstractEstimator} <: AbstractEstimator
     estimator::E
@@ -34,7 +36,9 @@ function log_ratio_se(est::InverseVarianceMeta, data)
     weighted, weights = 0.0, 0.0
     for rows in _strata_rows(table[!, est.strata])
         log_ratio, se = log_ratio_se(est.estimator, table[rows, :])
-        isfinite(log_ratio) && isfinite(se) && se > 0 || continue
+        # A standard error of zero can come out as rounding error, which would
+        # give the stratum all the weight.
+        isfinite(log_ratio) && isfinite(se) && se > sqrt(eps(Float64)) || continue
         weighted += log_ratio / se^2
         weights += 1 / se^2
     end
