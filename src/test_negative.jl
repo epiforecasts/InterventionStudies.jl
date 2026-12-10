@@ -20,7 +20,7 @@ method.
 """
 function other_illness_count end
 
-# A hazard over time given as a constant rate or as the hazard of each day.
+# A hazard given for each day. A constant hazard is kept as a `Float64` rate.
 struct _DailyHazard
     # Element `d + 1` is the cumulative hazard at time `d`.
     cumulative::Vector{Float64}
@@ -35,19 +35,37 @@ function _other_hazard(hazard::AbstractVector{<:Real})
 end
 
 _cumulative_hazard(rate::Float64, t) = rate * max(t, 0.0)
-_cumulative_hazard(h::_DailyHazard, t) = _cumulative_at(h.cumulative, t)
+function _cumulative_hazard(h::_DailyHazard, t)
+    cumulative = h.cumulative
+    t <= 0 && return 0.0
+    t >= length(cumulative) - 1 && return cumulative[end]
+    day = floor(Int, t)
+    return cumulative[day + 1] + (t - day) * (cumulative[day + 2] - cumulative[day + 1])
+end
 
-_first_illness(rate::Float64, rng) = rate > 0 ? randexp(rng) / rate : NaN
-_first_illness(h::_DailyHazard, rng) = _time_at(h.cumulative, randexp(rng))
+# The time at which the cumulative hazard reaches `target`, or `NaN` if it
+# never does.
+_time_at(rate::Float64, target) = rate > 0 ? target / rate : NaN
+function _time_at(h::_DailyHazard, target)
+    cumulative = h.cumulative
+    target > cumulative[end] && return NaN
+    # The first time the cumulative hazard reaches `target`, so that days of
+    # zero hazard are skipped.
+    k = searchsortedfirst(cumulative, target)
+    k == 1 && return 0.0
+    return k - 2 + (target - cumulative[k - 1]) / (cumulative[k] - cumulative[k - 1])
+end
+
+_first_illness(hazard, rng) = _time_at(hazard, randexp(rng))
 
 """
     RecurrentIllness(hazard)
 
 Illness from other causes that can occur any number of times in the same
 person, at `hazard` per unit time. `hazard` is a constant rate, or the hazard
-of each day from day 0 as for [`ExternalHazard`](@ref), with no illness after
-the last day. Lewnard et al. (2018) assume illness of this kind at a constant
-rate.
+of each day from day 0, element `d + 1` for the day from time `d` to `d + 1`,
+with no illness after the last day. Lewnard et al. (2018) assume illness of
+this kind at a constant rate.
 """
 struct RecurrentIllness{H} <: AbstractOtherIllness
     hazard::H

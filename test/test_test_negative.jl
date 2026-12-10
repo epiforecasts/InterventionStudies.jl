@@ -1,5 +1,6 @@
 using DataFrames
 using Distributions
+using Random: randexp
 using StableRNGs
 using Statistics
 
@@ -75,29 +76,33 @@ end
 lewnard_cumulative(φ, θ, H) = φ * (1 - (1 - exp(-θ * H)) / (1 - exp(-H)))
 lewnard_rate(φ, θ, H) = φ * (1 - θ * exp(-H * (θ - 1)))
 
+# A population of `n` people infected from outside at constant hazard `λ` from
+# time 0, half of them vaccinated at time 0. A share `φ` of the vaccinated
+# respond, and their hazard is multiplied by `θ`.
+function lewnard_table(rng, n, λ, φ, θ)
+    vaccinated = rand(rng, n) .< 0.5
+    ratio = [v && rand(rng) < φ ? θ : 1.0 for v in vaccinated]
+    return DataFrame(vaccinated = vaccinated, event_time = randexp(rng, n) ./ (λ .* ratio))
+end
+
 # After 90 days at λ = 0.001, 0.005 and 0.01 a day, the paper reports estimates
 # 2.2%, 11.2% and 22.1% below an efficacy of 50% for a leaky vaccine, and 2.0%,
 # 10.0% and 20.0% below for a leaky-or-nothing vaccine with φ = 0.9.
 @testset "test-negative bias, Lewnard et al. (2018)" begin
     rng = StableRNG(21)
     t, n = 90, 400_000
-    design = IndividuallyRandomised()
-    scenarios = (
-        (LeakyEffect(0.5), 1.0, 0.5, (0.022, 0.112, 0.221)),
-        (LeakyOrNothingEffect(5 / 9, 0.9), 0.9, 4 / 9, (0.02, 0.1, 0.2)),
-    )
-    for (effect, φ, θ, reported) in scenarios, (λ, bias) in zip((0.001, 0.005, 0.01), reported)
+    scenarios = ((1.0, 0.5, (0.022, 0.112, 0.221)), (0.9, 4 / 9, (0.02, 0.1, 0.2)))
+    for (φ, θ, reported) in scenarios, (λ, bias) in zip((0.001, 0.005, 0.01), reported)
         expected = lewnard_cumulative(φ, θ, λ * t)
         @test (0.5 - expected) / 0.5 ≈ bias atol = 5.0e-4
-        table = simulate_trial(rng, ExternalHazard(fill(λ, t); population_size = n), design, effect)
+        table = lewnard_table(rng, n, λ, φ, θ)
         data = test_negative_data(rng, table; stop = t, other_illness = 0.005, care_seeking = 0.6)
         @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.02
     end
 
     # Care-seeking that differs with vaccination but not with the cause of
     # illness cancels in the odds ratio.
-    model = ExternalHazard(fill(0.005, t); population_size = n)
-    table = simulate_trial(rng, model, design, LeakyEffect(0.5))
+    table = lewnard_table(rng, n, 0.005, 1.0, 0.5)
     data = test_negative_data(
         rng, table; stop = t, other_illness = 0.005, care_seeking = v -> v ? 0.8 : 0.4
     )
@@ -105,8 +110,7 @@ lewnard_rate(φ, θ, H) = φ * (1 - θ * exp(-H * (θ - 1)))
 
     # Their Web Appendix 1: illness from other causes that immunises, here
     # with a seasonal hazard, leaves the estimate unchanged.
-    model = ExternalHazard(fill(0.01, t); population_size = n)
-    table = simulate_trial(rng, model, design, LeakyOrNothingEffect(5 / 9, 0.9))
+    table = lewnard_table(rng, n, 0.01, 0.9, 4 / 9)
     seasonal = [0.02 * exp(-((d - 45) / 20)^2) for d in 0:(t - 1)]
     data = test_negative_data(rng, table; stop = t, other_illness = ImmunisingIllness(seasonal))
     @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ lewnard_cumulative(0.9, 4 / 9, 0.9) atol = 0.02
@@ -114,8 +118,7 @@ lewnard_rate(φ, θ, H) = φ * (1 - θ * exp(-H * (θ - 1)))
     # Their Web Appendix 2: the estimate from the rates of ascertainment turns
     # negative once λt exceeds ln(θ) / (θ - 1), here after 139 days, while the
     # estimate from cumulative cases stays positive.
-    model = ExternalHazard(fill(0.01, 200); population_size = n)
-    table = simulate_trial(rng, model, design, LeakyEffect(0.5))
+    table = lewnard_table(rng, n, 0.01, 1.0, 0.5)
     for day in (100, 180)
         @test sign(lewnard_rate(1, 0.5, 0.01 * day)) == (day < log(0.5) / (0.5 - 1) / 0.01 ? 1 : -1)
         window = test_negative_data(
