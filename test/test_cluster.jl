@@ -73,6 +73,18 @@ end
         event = reduce(vcat, [vcat(trues(c), falses(m - c)) for c in cases]),
     )
     @test intracluster_correlation(data) ≈ 1 / (a + b + 1) atol = 0.01
+    # Two arms with different mean risks and the same correlation, 1 / 11:
+    # pooled, the difference between the arms counts as clustering; adjusted
+    # for arm, it does not.
+    risks = [rand(rng, i <= k ÷ 2 ? Beta(1, 9) : Beta(4, 6)) for i in 1:k]
+    cases = rand.(rng, Binomial.(m, risks))
+    arms = DataFrame(
+        cluster = repeat(1:k; inner = m),
+        arm = repeat(["intervention", "control"]; inner = k ÷ 2 * m),
+        event = reduce(vcat, [vcat(trues(c), falses(m - c)) for c in cases]),
+    )
+    @test intracluster_correlation(arms; by = :arm) ≈ 1 / 11 atol = 0.01
+    @test intracluster_correlation(arms) > 1 / 11 + 0.05
     independent = DataFrame(cluster = repeat(1:k; inner = m), event = rand(rng, k * m) .< 0.2)
     @test intracluster_correlation(independent) ≈ 0 atol = 0.01
 
