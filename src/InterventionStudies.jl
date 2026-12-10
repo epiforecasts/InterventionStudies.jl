@@ -47,8 +47,6 @@ include("permutation.jl")
 include("adaptive.jl")
 include("sites.jl")
 
-@static if VERSION >= v"1.11"
-    include("public.jl")
-end
+include("public.jl")
 
 end
