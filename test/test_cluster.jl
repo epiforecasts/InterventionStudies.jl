@@ -95,6 +95,14 @@ end
     @test r.lower ≈ a.lower
     @test r.upper ≈ a.upper
 
+    # A cluster label used in both arms is refused rather than counted once.
+    shared = DataFrame(
+        arm = repeat(["intervention", "intervention", "control", "control"]; inner = 10),
+        cluster = repeat([1, 2, 1, 2]; inner = 10),
+        time = ones(40), event = falses(40),
+    )
+    @test_throws ArgumentError estimate_effect(DesignEffectAttackRateRatio(), shared)
+
     # Clusters whose risks vary (beta-binomial outcomes): the widened interval
     # covers the true ratio at close to the nominal rate, the binomial one does
     # not.

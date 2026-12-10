@@ -59,7 +59,12 @@ struct DesignEffectAttackRateRatio <: AbstractEstimator end
 
 function estimate_effect(::DesignEffectAttackRateRatio, data; level::Real = 0.95)
     columns = Tables.columntable(data)
-    mean_size = length(columns.cluster) / length(unique(columns.cluster))
+    arm_of = Dict{Any, Any}()
+    for (a, c) in zip(columns.arm, columns.cluster)
+        get!(arm_of, c, a) == a ||
+            throw(ArgumentError("cluster $c has people in both arms"))
+    end
+    mean_size = length(columns.cluster) / length(arm_of)
     ρ = max(intracluster_correlation(data; by = :arm), 0.0)
     design_effect = 1 + (mean_size - 1) * ρ
     log_ratio, se = _log_attack_rate_ratio(arm_counts(data; outcome = :event))
