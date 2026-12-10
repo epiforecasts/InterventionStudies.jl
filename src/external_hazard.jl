@@ -60,7 +60,9 @@ simulated outbreak, or the force of infection of a deterministic model
 integrated over each day.
 
 Everyone is uninfected and starts follow-up at time 0. For a cohort enrolled on
-day `d` of an epidemic, pass `hazard[(d + 1):end]`.
+day `d` of an epidemic, pass `hazard[(d + 1):end]`. A hazard of `Inf` infects
+everyone still uninfected on that day, as [`infection_hazard`](@ref) gives for a
+day on which everyone left at risk is infected.
 
 Run a study in the population with [`simulate_trial`](@ref).
 """
@@ -69,8 +71,8 @@ struct ExternalHazard
     cumulative::Vector{Float64}
     population_size::Int
     function ExternalHazard(hazard::AbstractVector{<:Real}; population_size::Integer)
-        all(h -> isfinite(h) && h >= 0, hazard) ||
-            throw(ArgumentError("hazard must be finite and not negative"))
+        all(h -> !isnan(h) && h >= 0, hazard) ||
+            throw(ArgumentError("hazard must be a number and not negative"))
         population_size >= 1 || throw(ArgumentError("population_size must be at least 1"))
         return new(cumsum([0.0; hazard]), population_size)
     end
@@ -131,7 +133,10 @@ function _cumulative_at(cumulative, t)
     t <= 0 && return 0.0
     t >= length(cumulative) - 1 && return cumulative[end]
     day = floor(Int, t)
-    return cumulative[day + 1] + (t - day) * (cumulative[day + 2] - cumulative[day + 1])
+    at_start = cumulative[day + 1]
+    # Avoids `0 * Inf` and `Inf - Inf` on and after a day of infinite hazard.
+    (t == day || isinf(at_start)) && return at_start
+    return at_start + (t - day) * (cumulative[day + 2] - at_start)
 end
 
 function _time_at(cumulative, target)

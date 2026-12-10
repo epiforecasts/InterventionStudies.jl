@@ -8,6 +8,15 @@ using Statistics
     @test_throws ArgumentError LeakyEffect(1.5)
     @test_throws ArgumentError AllOrNothingEffect(-0.1)
 
+    @testset "an infinite hazard infects everyone on that day" begin
+        model = ExternalHazard(infection_hazard(DataFrame(event_time = [0.2, 0.5, 1.5])); population_size = 200)
+        for effect in (LeakyEffect(0.9), AllOrNothingEffect(0.5))
+            table = simulate_trial(StableRNG(3), model, IndividuallyRandomised(), effect)
+            infected = table.event_time[(table.arm .== "control") .| (effect isa LeakyEffect)]
+            @test all(t -> 0 <= t <= 2, infected)
+        end
+    end
+
     @testset "infection times follow the daily hazard" begin
         # No infections on days 0 and 2, or after day 3.
         model = ExternalHazard([0.0, 0.5, 0.0, 1.0]; population_size = 50_000)
