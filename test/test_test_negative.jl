@@ -14,12 +14,24 @@ using Statistics
     @test r.lower ≈ 1 - (10 * 30) / (20 * 40) * exp(1.959963984540054 * se)
 end
 
+struct VaccineReducedIllness <: AbstractOtherIllness
+    rate::Float64
+    relative_rate::Float64
+end
+
+function InterventionStudies.other_illness_count(
+        illness::VaccineReducedIllness, rng, person, start, stop
+    )
+    rate = illness.rate * (person.vaccinated ? illness.relative_rate : 1.0)
+    return rand(rng, Poisson(rate * (stop - start)))
+end
+
 @testset "illness from other causes" begin
     @test_throws ArgumentError RecurrentIllness(-0.1)
     @test_throws ArgumentError ImmunisingIllness([0.1, Inf])
     rng = StableRNG(7)
     illnesses(illness, start, stop) =
-        [InterventionStudies.other_illness_count(illness, rng, start, stop) for _ in 1:100_000]
+        [InterventionStudies.other_illness_count(illness, rng, nothing, start, stop) for _ in 1:100_000]
 
     @test mean(illnesses(RecurrentIllness(0.02), 10.0, 60.0)) ≈ 1.0 atol = 0.01
     # The hazard of each day: illness only on days 2 and 4 to 5.
@@ -42,6 +54,14 @@ end
     @test !any(data.test_positive)
     @test count(data.vaccinated) / count(table.vaccinated) ≈ 0.8 atol = 0.02
     @test count(.!data.vaccinated) / count(.!table.vaccinated) ≈ 0.4 atol = 0.02
+
+    # Illness defined outside the package that is less common in vaccinated
+    # people reads their vaccination from the row.
+    data = test_negative_data(
+        rng, table; stop = 50.0, other_illness = VaccineReducedIllness(0.02, 0.5)
+    )
+    @test count(data.vaccinated) / count(table.vaccinated) ≈ 0.5 atol = 0.02
+    @test count(.!data.vaccinated) / count(.!table.vaccinated) ≈ 1.0 atol = 0.02
 end
 
 # Lewnard, Tedijanto, Cowling and Lipsitch (2018) give the test-negative
