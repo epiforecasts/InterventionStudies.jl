@@ -136,6 +136,24 @@ end
     end
     @test 0.92 <= covered / reps <= 0.98
     @test naive / reps < 0.85
+
+    # Clusters of unequal size, with a coefficient of variation of about 1.
+    covered = 0
+    for _ in 1:reps
+        arms = repeat(["intervention", "control"]; inner = k)
+        sizes = [max(2, round(Int, rand(rng, LogNormal(log(50) - 0.35, sqrt(log(2)))))) for _ in arms]
+        risk = [rand(rng, Beta(2, 6)) * (a == "intervention" ? 1 - efficacy : 1) for a in arms]
+        cases = rand.(rng, Binomial.(sizes, risk))
+        data = DataFrame(
+            arm = reduce(vcat, [fill(a, n) for (a, n) in zip(arms, sizes)]),
+            cluster = reduce(vcat, [fill(i, n) for (i, n) in enumerate(sizes)]),
+            time = ones(sum(sizes)),
+            event = reduce(vcat, [vcat(trues(c), falses(n - c)) for (c, n) in zip(cases, sizes)]),
+        )
+        r = estimate_effect(DesignEffectAttackRateRatio(), data)
+        covered += r.lower <= efficacy <= r.upper
+    end
+    @test 0.92 <= covered / reps <= 0.98
 end
 
 @testset "intracluster correlation and sample size" begin
