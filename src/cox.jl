@@ -44,7 +44,8 @@ CoxHazardRatio(;
 Estimate efficacy from trial data with the columns `arm`, `time` and `event`,
 as [`trial_data`](@ref) returns them, and any column the estimator names.
 Returns a named tuple `(effect, lower, upper)`. All three are `NaN` when either
-arm has no cases.
+arm has no cases. With `cluster`, the interval is `NaN` when the data have
+fewer than two clusters.
 """
 function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
