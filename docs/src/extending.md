@@ -42,7 +42,7 @@ At the first, it writes the study table itself, with one row per person and the 
 At the second, the simulator runs the study itself. It defines two methods:
 
 - `add_design(model, design, intervention)` returns a model that runs the study. For each unit it calls `assign` once, and for each person `receives_intervention` with the allocation of their unit, then gives `intervention` to that person at their intervention time. It reads only `allocation_unit(design)` to decide how to allocate. Designs written later then run on it too. A unit it cannot simulate raises an `ArgumentError`.
-- `person_table(simulation, design)` returns the study table of one simulation. To let `trial_data` keep further attributes of each person, it also takes a keyword `columns` naming them.
+- `person_table(simulation, design)` returns the study table of one simulation. To let `trial_data` keep further attributes of each person, it also takes a keyword `columns` naming them, and keeps a column the table already has as built.
 
 With both, `trial_data(simulation, design)` works on a simulation directly and leaves out the cases that started the outbreak. `test/testutils/outside_simulator.jl` is a complete simulator of this kind in under 70 lines. It infects people from outside at a constant hazard, with no transmission between them. It supports individuals and clusters.
 
