@@ -21,7 +21,7 @@ export add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
-export ClusterRiskRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
+export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
 export site_hazards, site_risk, rank_sites, simulate_site_trial
