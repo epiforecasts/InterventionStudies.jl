@@ -26,6 +26,10 @@ estimate and standard error.
 """
 function estimate_effect(est::InverseVarianceMeta, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
+    return _effect_interval(log_ratio_se(est, data)..., level)
+end
+
+function log_ratio_se(est::InverseVarianceMeta, data)
     table = DataFrame(data; copycols = false)
     weighted, weights = 0.0, 0.0
     for rows in _strata_rows(table[!, est.strata])
@@ -34,6 +38,6 @@ function estimate_effect(est::InverseVarianceMeta, data; level::Real = 0.95)
         weighted += log_ratio / se^2
         weights += 1 / se^2
     end
-    weights > 0 || return (effect = NaN, lower = NaN, upper = NaN)
-    return _effect_interval(weighted / weights, 1 / sqrt(weights), level)
+    weights > 0 || return (NaN, NaN)
+    return (weighted / weights, 1 / sqrt(weights))
 end

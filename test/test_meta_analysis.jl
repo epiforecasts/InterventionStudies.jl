@@ -64,6 +64,13 @@ InterventionStudies.estimate_effect(::IntervalOnly, data; level = 0.95) = (effec
     # An estimator without a log ratio and standard error cannot be pooled.
     @test_throws ArgumentError estimate_effect(InverseVarianceMeta(IntervalOnly(); strata = :stratum), data)
 
+    # A meta-analysis can itself be pooled, over regions of strata.
+    regions = copy(data)
+    regions.region = fill("north", nrow(regions))
+    inner = InverseVarianceMeta(AttackRateRatio(); strata = :stratum)
+    nested = InverseVarianceMeta(inner; strata = :region)
+    @test collect(estimate_effect(nested, regions)) ≈ collect(estimate_effect(inner, data))
+
     none = counts_data(1, 0, 50, 4, 50)
     @test all(isnan, estimate_effect(InverseVarianceMeta(CumulativeHazardRatio(); strata = :stratum), none))
 end
