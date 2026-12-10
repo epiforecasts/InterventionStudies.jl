@@ -27,13 +27,15 @@ function analysis_data end
 """
     analysis_data(table, design; arm = :arm, event_time = :event_time,
                count_from = 0.0, end_of_follow_up = Inf, analysis_time = Inf,
-               exclude = nothing)
+               exclude = nothing, columns = ())
 
 The analysis data of a trial, with one row per participant and the columns
 `arm` (a string), `time` (time at risk from the start of follow-up) and
 `event` (`true` for a case). For a [`ClusterRandomised`](@ref) design the
 columns `cluster` and `eligible` are added, read from the columns named by the
-keywords `cluster` and `eligible`.
+keywords `cluster` and `eligible`. `columns` names further columns of `table`
+to keep, such as the community of each participant for an analysis
+stratified by community.
 
 `table` is a study table in any form Tables.jl reads (see
 [`person_table`](@ref)). The keyword `arm` names the column with the arm of
@@ -65,9 +67,10 @@ function _trial_data(
         table, design, extra_columns::NamedTuple; arm::Symbol = :arm,
         event_time::Symbol = :event_time, count_from::Real = 0.0,
         end_of_follow_up::Real = Inf, analysis_time::Real = Inf,
-        exclude::Union{Nothing, Symbol} = nothing
+        exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    extra_columns = merge(extra_columns, NamedTuple{Tuple(columns)}(Tuple(columns)))
     start = design.intervention_time + count_from
     stop = min(end_of_follow_up, design.control_intervention_time)
     stop > start ||
