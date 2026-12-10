@@ -73,10 +73,27 @@ end
     )
     r = estimate_effect(DesignEffectAttackRateRatio(), data)
     @test r.effect ≈ 1 - 0.3 / 0.6
-    se = sqrt(1 / 6 - 1 / 20 + 1 / 12 - 1 / 20) * sqrt(1 + 9 * intracluster_correlation(data; by = :arm))
+    ρ = intracluster_correlation(data; by = :arm)
+    se = sqrt(1 / 6 - 1 / 20 + 1 / 12 - 1 / 20) * sqrt(1 + 9 * max(ρ, 0))
     z = quantile(Normal(), 0.975)
     @test r.lower ≈ 1 - 0.5 * exp(z * se)
     @test r.upper ≈ 1 - 0.5 * exp(-z * se)
+
+    # A negative correlation, below -1 / (m - 1) for the mean size m of
+    # clusters of unequal sizes, is truncated at zero, leaving the binomial
+    # interval.
+    sizes, cases = [10, 20, 10, 20], [1, 2, 2, 4]
+    data = DataFrame(
+        arm = vcat([fill(a, n) for (a, n) in zip(["intervention", "intervention", "control", "control"], sizes)]...),
+        cluster = vcat([fill(c, n) for (c, n) in enumerate(sizes)]...),
+        time = ones(sum(sizes)),
+        event = reduce(vcat, [vcat(trues(c), falses(n - c)) for (c, n) in zip(cases, sizes)]),
+    )
+    @test intracluster_correlation(data; by = :arm) < -1 / (15 - 1)
+    r = estimate_effect(DesignEffectAttackRateRatio(), data)
+    a = estimate_effect(AttackRateRatio(), data)
+    @test r.lower ≈ a.lower
+    @test r.upper ≈ a.upper
 
     # Clusters whose risks vary (beta-binomial outcomes): the widened interval
     # covers the true ratio at close to the nominal rate, the binomial one does
