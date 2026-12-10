@@ -59,6 +59,19 @@ using Statistics
         @test mean(cumulative) ≈ efficacy atol = 0.005
     end
 
+    @testset "enrols a share of the population" begin
+        model = ExternalHazard(fill(0.01, 50); population_size = 20_000)
+        design = IndividuallyRandomised(; participation = 0.1)
+        @test_throws ArgumentError IndividuallyRandomised(; participation = 0)
+        table = simulate_trial(StableRNG(5), model, design, LeakyEffect(0.5))
+        enrolled = table.arm .!= "not_enrolled"
+        @test mean(enrolled) ≈ 0.1 atol = 0.01
+        @test !any(table.eligible[.!enrolled]) && !any(table.vaccinated[.!enrolled])
+        data = trial_data(table, design; end_of_follow_up = 50.0)
+        @test nrow(data) == count(enrolled)
+        @test Set(data.arm) == Set(["intervention", "control"])
+    end
+
     @testset "refuses a unit it does not support" begin
         model = ExternalHazard([0.1]; population_size = 10)
         @test_throws ArgumentError simulate_trial(StableRNG(4), model, ClusterRandomised(), LeakyEffect(0.5))

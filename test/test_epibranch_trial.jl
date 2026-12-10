@@ -44,6 +44,20 @@ end
     )
     data = trial_data(state, deferred; end_of_follow_up = 100.0)
     @test maximum(data.time) <= 3.0
+
+    # Only the enrolled share of the population is allocated and analysed.
+    partial = IndividuallyRandomised(participation = 0.2)
+    state = simulate(
+        homogeneous_trial(partial; efficacy = 0.6, mode = LeakyMode());
+        n_initial = 10, rng = StableRNG(2)
+    )
+    table = person_table(state, partial)
+    enrolled = table.arm .!= "not_enrolled"
+    @test mean(enrolled) ≈ 0.2 atol = 0.03
+    @test !any(table.vaccinated[.!enrolled])
+    @test all(table.intervention_time[.!enrolled] .== Inf)
+    data = trial_data(state, partial; end_of_follow_up = 100.0)
+    @test nrow(data) == count(enrolled .& .!table.index)
 end
 
 # Lewnard et al. (2018) note that their closed form for the test-negative
