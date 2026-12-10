@@ -62,6 +62,46 @@ end
     @test naive / reps < 0.85
 end
 
+@testset "DesignEffectAttackRateRatio" begin
+    # By hand: the interval of AttackRateRatio widened by the square root of
+    # the design effect.
+    data = DataFrame(
+        arm = repeat(["intervention", "intervention", "control", "control"]; inner = 10),
+        cluster = repeat(1:4; inner = 10),
+        time = ones(40),
+        event = vcat(trues(2), falses(8), trues(4), falses(6), trues(5), falses(5), trues(7), falses(3)),
+    )
+    r = estimate_effect(DesignEffectAttackRateRatio(), data)
+    @test r.effect ≈ 1 - 0.3 / 0.6
+    se = sqrt(1 / 6 - 1 / 20 + 1 / 12 - 1 / 20) * sqrt(1 + 9 * intracluster_correlation(data; by = :arm))
+    z = quantile(Normal(), 0.975)
+    @test r.lower ≈ 1 - 0.5 * exp(z * se)
+    @test r.upper ≈ 1 - 0.5 * exp(-z * se)
+
+    # Clusters whose risks vary (beta-binomial outcomes): the widened interval
+    # covers the true ratio at close to the nominal rate, the binomial one does
+    # not.
+    rng = StableRNG(9)
+    efficacy, reps, k, m = 0.5, 1000, 30, 50
+    covered = naive = 0
+    for _ in 1:reps
+        arms = repeat(["intervention", "control"]; inner = k)
+        risk = [rand(rng, Beta(2, 6)) * (a == "intervention" ? 1 - efficacy : 1) for a in arms]
+        cases = rand.(rng, Binomial.(m, risk))
+        data = DataFrame(
+            arm = repeat(arms; inner = m), cluster = repeat(1:(2k); inner = m),
+            time = ones(2k * m),
+            event = reduce(vcat, [vcat(trues(c), falses(m - c)) for c in cases]),
+        )
+        r = estimate_effect(DesignEffectAttackRateRatio(), data)
+        covered += r.lower <= efficacy <= r.upper
+        a = estimate_effect(AttackRateRatio(), data)
+        naive += a.lower <= efficacy <= a.upper
+    end
+    @test 0.92 <= covered / reps <= 0.98
+    @test naive / reps < 0.85
+end
+
 @testset "intracluster correlation and sample size" begin
     # Beta-binomial clusters: the intracluster correlation is 1 / (a + b + 1).
     rng = StableRNG(17)

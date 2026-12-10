@@ -39,3 +39,27 @@ function estimate_effect(::ClusterRiskRatio, data; level::Real = 0.95)
         upper = defined ? 1 - exp(log_ratio - t * se) : NaN,
     )
 end
+
+"""
+    DesignEffectAttackRateRatio()
+
+Effect as one minus the ratio of attack rates, intervention over control, as
+[`AttackRateRatio`](@ref), with the variance of the log ratio multiplied by the
+design effect `1 + (m - 1) ρ` to allow for clustering. `m` is the mean cluster
+size and `ρ` the [`intracluster_correlation`](@ref) of the same data, adjusted
+for arm. This is the interval Hitchings, Grais and Lipsitch (2017) give for
+ring trials. Unlike [`ClusterRiskRatio`](@ref) it weights every person
+equally.
+
+The trial data need a `cluster` column, as [`trial_data`](@ref) gives for a
+[`ClusterRandomised`](@ref) or [`RingTrial`](@ref) design.
+"""
+struct DesignEffectAttackRateRatio <: AbstractEstimator end
+
+function estimate_effect(::DesignEffectAttackRateRatio, data; level::Real = 0.95)
+    columns = Tables.columntable(data)
+    mean_size = length(columns.cluster) / length(unique(columns.cluster))
+    design_effect = 1 + (mean_size - 1) * intracluster_correlation(data; by = :arm)
+    log_ratio, se = _log_attack_rate_ratio(arm_counts(data; outcome = :event))
+    return _effect_interval(log_ratio, se * sqrt(design_effect), level)
+end

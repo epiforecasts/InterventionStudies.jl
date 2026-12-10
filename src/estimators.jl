@@ -50,9 +50,15 @@ function estimate_effect(
 end
 
 function estimate_effect(::AttackRateRatio, c::ArmCounts; level::Real = 0.95)
+    return _effect_interval(_log_attack_rate_ratio(c)..., level)
+end
+
+# The log ratio of attack rates, intervention over control, and its standard
+# error from the binomial variance of each attack rate.
+function _log_attack_rate_ratio(c::ArmCounts)
     log_ratio = log(c.cases_intervention / c.n_intervention) - log(c.cases_control / c.n_control)
     se = sqrt(1 / c.cases_intervention - 1 / c.n_intervention + 1 / c.cases_control - 1 / c.n_control)
-    return _effect_interval(log_ratio, se, level)
+    return log_ratio, se
 end
 
 function estimate_effect(::CumulativeHazardRatio, c::ArmCounts; level::Real = 0.95)
