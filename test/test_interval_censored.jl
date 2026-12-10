@@ -61,6 +61,26 @@ end
     @test interval.upper - interval.lower ≈ cox.upper - cox.lower rtol = 0.02
 end
 
+# icenReg does not stratify, so the reference is the stratified Cox fit to the
+# same exact times. The stratum with the higher baseline hazard has more people
+# in the intervention arm, so a fit that ignores the strata is biased.
+@testset "interval-censored Cox with two strata" begin
+    rng = StableRNG(3)
+    n = 2000
+    stratum = [i <= n ÷ 2 ? "low" : "high" for i in 1:n]
+    arm = [rand(rng) < (s == "high" ? 0.75 : 0.25) ? "intervention" : "control" for s in stratum]
+    hazard = ifelse.(stratum .== "high", 0.1, 0.01) .* ifelse.(arm .== "intervention", 0.4, 1.0)
+    t = randexp(rng, n) ./ hazard
+    data = DataFrame(arm = arm, stratum = stratum, time = min.(t, 30.0), event = t .<= 30.0)
+    data.lower = data.time
+    data.upper = ifelse.(data.event, data.time, Inf)
+    cox = estimate_effect(CoxHazardRatio(strata = :stratum), data)
+    interval = estimate_effect(IntervalCoxHazardRatio(strata = :stratum), data)
+    @test interval.effect ≈ cox.effect atol = 0.005
+    @test interval.upper - interval.lower ≈ cox.upper - cox.lower rtol = 0.02
+    @test abs(estimate_effect(IntervalCoxHazardRatio(), data).effect - cox.effect) > 0.05
+end
+
 # A leaky vaccine in an EpiBranch outbreak: the interval-censored model
 # recovers its efficacy from symptomatic cases and three serological tests, as
 # Kahn et al. (2019) found.
