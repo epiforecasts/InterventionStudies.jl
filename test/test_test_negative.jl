@@ -1,6 +1,8 @@
 using DataFrames
 using Distributions
+using Random: randexp
 using StableRNGs
+using Statistics
 
 @testset "TestNegativeOddsRatio by hand" begin
     data = DataFrame(
@@ -13,39 +15,119 @@ using StableRNGs
     @test r.lower ≈ 1 - (10 * 30) / (20 * 40) * exp(1.959963984540054 * se)
 end
 
-# Lewnard, Tedijanto, Cowling and Lipsitch (2018): with a leaky vaccine of
-# hazard ratio θ, a constant infection hazard λ and illness from other causes
-# that does not depend on vaccination, the test-negative estimate from
-# cumulative cases is 1 - (1 - exp(-θλt)) / (1 - exp(-λt)). With θ = 0.5 and
-# t = 90 days the paper reports estimates 2.2%, 11.2% and 22.1% below the
-# efficacy of 50% at λ = 0.001, 0.005 and 0.01 per day.
+struct VaccineReducedIllness <: AbstractOtherIllness
+    rate::Float64
+    relative_rate::Float64
+end
+
+function InterventionStudies.other_illness_count(
+        illness::VaccineReducedIllness, rng, person, vaccinated, start, stop
+    )
+    rate = illness.rate * (vaccinated ? illness.relative_rate : 1.0)
+    return rand(rng, Poisson(rate * (stop - start)))
+end
+
+@testset "illness from other causes" begin
+    @test_throws ArgumentError RecurrentIllness(-0.1)
+    @test_throws ArgumentError ImmunisingIllness([0.1, Inf])
+    rng = StableRNG(7)
+    illnesses(illness, start, stop) =
+        [InterventionStudies.other_illness_count(illness, rng, nothing, false, start, stop) for _ in 1:100_000]
+
+    @test mean(illnesses(RecurrentIllness(0.02), 10.0, 60.0)) ≈ 1.0 atol = 0.01
+    # The hazard of each day: illness only on days 2 and 4 to 5.
+    daily = [0.0, 0.0, 0.3, 0.0, 0.5]
+    @test mean(illnesses(RecurrentIllness(daily), 0.0, 10.0)) ≈ 0.8 atol = 0.01
+    @test mean(illnesses(RecurrentIllness(daily), 2.5, 4.5)) ≈ 0.15 + 0.25 atol = 0.01
+    @test all(==(0), illnesses(RecurrentIllness(daily), 0.0, 2.0))
+
+    immunising = illnesses(ImmunisingIllness(0.02), 10.0, 60.0)
+    @test maximum(immunising) == 1
+    @test mean(immunising) ≈ exp(-0.2) - exp(-1.2) atol = 0.005
+    @test mean(illnesses(ImmunisingIllness(daily), 3.0, 10.0)) ≈ exp(-0.3) - exp(-0.8) atol = 0.005
+
+    # Each illness is tested with the care-seeking probability.
+    table = DataFrame(vaccinated = rand(rng, 100_000) .< 0.5, event_time = fill(NaN, 100_000))
+    data = test_negative_data(
+        rng, table; stop = 50.0, other_illness = RecurrentIllness(0.02),
+        care_seeking = v -> v ? 0.8 : 0.4
+    )
+    @test !any(data.test_positive)
+    @test count(data.vaccinated) / count(table.vaccinated) ≈ 0.8 atol = 0.02
+    @test count(.!data.vaccinated) / count(.!table.vaccinated) ≈ 0.4 atol = 0.02
+
+    # Illness defined outside the package that is less common in vaccinated
+    # people, with vaccination in a column of another name.
+    other = DataFrame(vax = table.vaccinated, event_time = table.event_time)
+    data = test_negative_data(
+        rng, other; vaccinated = :vax, stop = 50.0,
+        other_illness = VaccineReducedIllness(0.02, 0.5)
+    )
+    @test count(data.vaccinated) / count(other.vax) ≈ 0.5 atol = 0.02
+    @test count(.!data.vaccinated) / count(.!other.vax) ≈ 1.0 atol = 0.02
+end
+
+# Lewnard, Tedijanto, Cowling and Lipsitch (2018) give the test-negative
+# estimate when a share φ of the vaccinated respond, with hazard ratio θ, under
+# an infection hazard of cumulative value H: from cumulative cases (their
+# Eq 1a) and from the rates at which cases are ascertained at the end of
+# follow-up (Eq 1b). Neither depends on illness from other causes, as long as
+# it does not depend on vaccination.
+lewnard_cumulative(φ, θ, H) = φ * (1 - (1 - exp(-θ * H)) / (1 - exp(-H)))
+lewnard_rate(φ, θ, H) = φ * (1 - θ * exp(-H * (θ - 1)))
+
+# A population of `n` people infected from outside at constant hazard `λ` from
+# time 0, half of them vaccinated at time 0. A share `φ` of the vaccinated
+# respond, and their hazard is multiplied by `θ`.
+function lewnard_table(rng, n, λ, φ, θ)
+    vaccinated = rand(rng, n) .< 0.5
+    ratio = [v && rand(rng) < φ ? θ : 1.0 for v in vaccinated]
+    return DataFrame(vaccinated = vaccinated, event_time = randexp(rng, n) ./ (λ .* ratio))
+end
+
+# After 90 days at λ = 0.001, 0.005 and 0.01 a day, the paper reports estimates
+# 2.2%, 11.2% and 22.1% below an efficacy of 50% for a leaky vaccine, and 2.0%,
+# 10.0% and 20.0% below for a leaky-or-nothing vaccine with φ = 0.9.
 @testset "test-negative bias, Lewnard et al. (2018)" begin
     rng = StableRNG(21)
-    theta, t, n = 0.5, 90.0, 400_000
-    for (lambda, reported_bias) in ((0.001, 0.022), (0.005, 0.112), (0.01, 0.221))
-        vaccinated = rand(rng, n) .< 0.5
-        hazard = lambda .* ifelse.(vaccinated, theta, 1.0)
-        infection = rand.(rng, Exponential.(1 ./ hazard))
-        table = DataFrame(vaccinated = vaccinated, event_time = ifelse.(infection .<= t, infection, NaN))
-        data = test_negative_data(
-            rng, table; stop = t, other_illness_rate = 0.005, care_seeking = 0.6
-        )
-        expected = 1 - (1 - exp(-theta * lambda * t)) / (1 - exp(-lambda * t))
-        @test ((1 - theta) - expected) / (1 - theta) ≈ reported_bias atol = 5.0e-4
+    t, n = 90, 400_000
+    scenarios = ((1.0, 0.5, (0.022, 0.112, 0.221)), (0.9, 4 / 9, (0.02, 0.1, 0.2)))
+    for (φ, θ, reported) in scenarios, (λ, bias) in zip((0.001, 0.005, 0.01), reported)
+        expected = lewnard_cumulative(φ, θ, λ * t)
+        @test (0.5 - expected) / 0.5 ≈ bias atol = 5.0e-4
+        table = lewnard_table(rng, n, λ, φ, θ)
+        data = test_negative_data(rng, table; stop = t, other_illness = 0.005, care_seeking = 0.6)
         @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.02
     end
 
     # Care-seeking that differs with vaccination but not with the cause of
     # illness cancels in the odds ratio.
-    vaccinated = rand(rng, n) .< 0.5
-    infection = rand.(rng, Exponential.(1 ./ (0.005 .* ifelse.(vaccinated, theta, 1.0))))
-    table = DataFrame(vaccinated = vaccinated, event_time = ifelse.(infection .<= t, infection, NaN))
+    table = lewnard_table(rng, n, 0.005, 1.0, 0.5)
     data = test_negative_data(
-        rng, table; stop = t, other_illness_rate = 0.005,
-        care_seeking = v -> v ? 0.8 : 0.4
+        rng, table; stop = t, other_illness = 0.005, care_seeking = v -> v ? 0.8 : 0.4
     )
-    expected = 1 - (1 - exp(-theta * 0.005 * t)) / (1 - exp(-0.005 * t))
-    @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.03
+    @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ lewnard_cumulative(1, 0.5, 0.45) atol = 0.03
+
+    # Their Web Appendix 1: illness from other causes that immunises, here
+    # with a seasonal hazard, leaves the estimate unchanged.
+    table = lewnard_table(rng, n, 0.01, 0.9, 4 / 9)
+    seasonal = [0.02 * exp(-((d - 45) / 20)^2) for d in 0:(t - 1)]
+    data = test_negative_data(rng, table; stop = t, other_illness = ImmunisingIllness(seasonal))
+    @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ lewnard_cumulative(0.9, 4 / 9, 0.9) atol = 0.02
+
+    # Their Web Appendix 2: the estimate from the rates of ascertainment turns
+    # negative once λt exceeds ln(θ) / (θ - 1), here after 139 days, while the
+    # estimate from cumulative cases stays positive.
+    table = lewnard_table(rng, n, 0.01, 1.0, 0.5)
+    for day in (100, 180)
+        @test sign(lewnard_rate(1, 0.5, 0.01 * day)) == (day < log(0.5) / (0.5 - 1) / 0.01 ? 1 : -1)
+        window = test_negative_data(
+            rng, table; start = day - 5, stop = day + 5, other_illness = 0.005
+        )
+        @test estimate_effect(TestNegativeOddsRatio(), window).effect ≈ lewnard_rate(1, 0.5, 0.01 * day) atol = 0.08
+    end
+    cumulative = test_negative_data(rng, table; stop = 180, other_illness = 0.005)
+    @test estimate_effect(TestNegativeOddsRatio(), cumulative).effect ≈ lewnard_cumulative(1, 0.5, 1.8) atol = 0.02
 end
 
 @testset "care-seeking that depends on the cause of illness" begin
@@ -56,7 +138,7 @@ end
     table = DataFrame(vaccinated = vaccinated, event_time = ifelse.(infection .<= t, infection, NaN))
     seeks(v, positive) = positive ? (v ? 0.9 : 0.45) : 0.3
     data = test_negative_data(
-        rng, table; stop = t, other_illness_rate = 0.005, care_seeking = seeks
+        rng, table; stop = t, other_illness = 0.005, care_seeking = seeks
     )
     odds_ratio = (1 - exp(-theta * lambda * t)) / (1 - exp(-lambda * t))
     expected = 1 - 2 * odds_ratio

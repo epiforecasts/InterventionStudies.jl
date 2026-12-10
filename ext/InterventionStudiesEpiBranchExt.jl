@@ -124,6 +124,8 @@ function InterventionStudies.person_table(
     )
     design === nothing || _allocation_columns!(table, people, allocation_unit(design))
     for key in columns
+        # A column the table already has is kept as built.
+        hasproperty(table, key) && continue
         table[!, key] = [get(ind.state, key, missing) for ind in people]
     end
     return table
