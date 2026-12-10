@@ -13,8 +13,9 @@ and `stop`, with the columns `vaccinated` and `test_positive`.
 `NaN` for none). Illness from other causes, which tests negative, is drawn for
 each person at the constant rate `other_illness_rate` per unit time, whatever
 their infection status, as in Lewnard et al. (2018). Each illness leads to a
-test with probability `care_seeking`, a number or a function of whether the
-person is vaccinated, for care-seeking that differs with vaccination.
+test with probability `care_seeking`: a number, a function of vaccination
+status, or a function of vaccination status and cause of illness (`true` for
+the infection under study, `false` for another cause).
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
@@ -32,22 +33,23 @@ function test_negative_data(
             continue
         end
         v = Tables.getcolumn(row, vaccinated) === true
-        p = seeks_care(v)
         t = Tables.getcolumn(row, event_time)
-        if !ismissing(t) && !isnan(t) && start <= t <= stop && rand(rng) < p
+        if !ismissing(t) && !isnan(t) && start <= t <= stop &&
+                rand(rng) < seeks_care(v, true)
             push!(vaccinated_out, v)
             push!(positive, true)
         end
-        tested_other = rand(rng, Poisson(other_illness_rate * p * (stop - start)))
+        rate = other_illness_rate * seeks_care(v, false) * (stop - start)
+        tested_other = rand(rng, Poisson(rate))
         append!(vaccinated_out, fill(v, tested_other))
         append!(positive, falses(tested_other))
     end
     return DataFrame(vaccinated = vaccinated_out, test_positive = positive)
 end
 
-_care_seeking(p::Real) = (0 <= p <= 1) ? (_ -> p) :
+_care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
-_care_seeking(f) = f
+_care_seeking(f) = hasmethod(f, Tuple{Bool, Bool}) ? f : (v, _) -> f(v)
 
 """
     TestNegativeOddsRatio()

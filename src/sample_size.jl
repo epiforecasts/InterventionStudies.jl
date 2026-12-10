@@ -1,25 +1,40 @@
 """
-    intracluster_correlation(data)
+    intracluster_correlation(data; by = nothing)
 
 The analysis of variance estimator of the intracluster correlation of a
 binary outcome (Donner), from trial data with the columns `cluster` and
-`event`, pooled over arms. Clusters may differ in size.
+`event`. Clusters may differ in size. Without `by` the estimate pools all
+clusters. With `by` naming a column, such as `:arm`, each group of clusters in
+that column has its own mean risk: the estimate then uses the variation of
+clusters around the mean of their group, adjusting for that covariate as
+Shoukri et al. do.
 """
-function intracluster_correlation(data)
+function intracluster_correlation(data; by::Union{Nothing, Symbol} = nothing)
     columns = Tables.columntable(data)
+    groups = by === nothing ? Iterators.repeated(nothing) : Tables.getcolumn(columns, by)
     totals = Dict{Any, Tuple{Int, Int}}()
-    for (c, e) in zip(columns.cluster, columns.event)
-        n, y = get(totals, c, (0, 0))
-        totals[c] = (n + 1, y + e)
+    for (g, c, e) in zip(groups, columns.cluster, columns.event)
+        n, y = get(totals, (g, c), (0, 0))
+        totals[(g, c)] = (n + 1, y + e)
     end
-    sizes = [n for (n, _) in values(totals)]
-    cases = [y for (_, y) in values(totals)]
-    k, total = length(sizes), sum(sizes)
-    k >= 2 || throw(ArgumentError("at least two clusters are needed"))
-    p = sum(cases) / total
-    between = sum(@. sizes * (cases / sizes - p)^2) / (k - 1)
-    within = sum(@. cases * (1 - cases / sizes)) / (total - k)
-    n0 = (total - sum(abs2, sizes) / total) / (k - 1)
+    group_totals = Dict{Any, Tuple{Int, Int}}()
+    for ((g, _), (n, y)) in totals
+        n_g, y_g = get(group_totals, g, (0, 0))
+        group_totals[g] = (n_g + n, y_g + y)
+    end
+    k, total = length(totals), sum(first, values(group_totals))
+    df = k - length(group_totals)
+    df >= 1 || throw(ArgumentError("at least two clusters are needed in a group"))
+    between = within = squares = 0.0
+    for ((g, _), (n, y)) in totals
+        n_g, y_g = group_totals[g]
+        between += n * (y / n - y_g / n_g)^2
+        within += y * (1 - y / n)
+        squares += n^2 / n_g
+    end
+    between /= df
+    within /= total - k
+    n0 = (total - squares) / df
     return (between - within) / (between + (n0 - 1) * within)
 end
 

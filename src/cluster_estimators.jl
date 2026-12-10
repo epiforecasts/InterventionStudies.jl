@@ -61,3 +61,42 @@ function _cluster_log_ratio_se(intervention, control)
     )
     return (log_ratio, se)
 end
+
+"""
+    DesignEffectAttackRateRatio()
+
+Effect as one minus the ratio of attack rates, intervention over control, as
+[`AttackRateRatio`](@ref), with the variance of the log ratio multiplied by the
+design effect `1 + (m - 1) ρ` to allow for clustering. `m` is the mean size
+of the cluster of a person, the sum of the squared cluster sizes over the number
+of people, which is the cluster size when all clusters are the same size, and `ρ` the [`intracluster_correlation`](@ref) of the same data, adjusted
+for arm and truncated at zero, so the interval is never narrower than that of
+`AttackRateRatio`. The interval has the form of that in the published code of
+Hitchings, Grais and Lipsitch (2017) for ring trials, but their code estimates
+`ρ` around the risk pooled over both arms, which gives a wider interval when the
+intervention works. Unlike [`ClusterRiskRatio`](@ref) it weights every person
+equally.
+
+The trial data need a `cluster` column, as [`trial_data`](@ref) gives for a
+[`ClusterRandomised`](@ref) or [`RingTrial`](@ref) design.
+"""
+struct DesignEffectAttackRateRatio <: AbstractEstimator end
+
+function estimate_effect(::DesignEffectAttackRateRatio, data; level::Real = 0.95)
+    columns = Tables.columntable(data)
+    arm_of, sizes = Dict{Any, Any}(), Dict{Any, Int}()
+    for (a, c) in zip(columns.arm, columns.cluster)
+        get!(arm_of, c, a) == a ||
+            throw(ArgumentError("cluster $c has people in both arms"))
+        sizes[c] = get(sizes, c, 0) + 1
+    end
+    # The size of the cluster of a person picked at random, which sets the
+    # inflation of the variance of an attack rate when cluster sizes vary.
+    m = sum(abs2, values(sizes)) / length(columns.cluster)
+    # Clusters of one person leave the correlation undefined but cannot
+    # inflate the variance.
+    design_effect = m == 1 ? 1.0 :
+        1 + (m - 1) * max(intracluster_correlation(data; by = :arm), 0.0)
+    log_ratio, se = log_ratio_se(AttackRateRatio(), arm_counts(data; outcome = :event))
+    return _effect_interval(log_ratio, se * sqrt(design_effect), level)
+end
