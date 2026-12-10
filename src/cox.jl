@@ -44,10 +44,15 @@ CoxHazardRatio(;
 Estimate efficacy from trial data with the columns `arm`, `time` and `event`,
 as [`trial_data`](@ref) returns them, and any column the estimator names.
 Returns a named tuple `(effect, lower, upper)`. All three are `NaN` when either
-arm has no cases.
+arm has no cases. With `cluster`, the interval is `NaN` when the data have
+fewer than two clusters.
 """
 function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
+    return _effect_interval(log_ratio_se(est, data)..., level)
+end
+
+function log_ratio_se(est::CoxHazardRatio, data)
     columns = Tables.columntable(data)
     x = [string(a) == "intervention" for a in columns.arm]
     time = Float64.(columns.time)
@@ -57,13 +62,13 @@ function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
     all(entry .< time) ||
         throw(ArgumentError("every row must enter the risk set before its time"))
     if !any(event .& x) || !any(event .& .!x)
-        return (effect = NaN, lower = NaN, upper = NaN)
+        return (NaN, NaN)
     end
     strata = _strata_rows(_groups(columns, est.strata, length(x)))
     if est.frailty !== nothing
         clusters = _groups(columns, est.frailty.cluster, length(x))
         fit = fit_frailty(est.frailty, strata, x, entry, time, event, clusters)
-        return _effect_interval(fit.beta, fit.se, level)
+        return (fit.beta, fit.se)
     end
     sets = [_risk_sets(rows, x, entry, time, event) for rows in strata]
     beta, information = _cox_fit(reduce(vcat, sets))
@@ -76,9 +81,11 @@ function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
         for (c, r) in zip(clusters, residuals)
             totals[c] = get(totals, c, 0.0) + r
         end
-        sqrt(sum(abs2, values(totals))) / information
+        # With one cluster the residuals sum to the score, which is zero at the
+        # estimate, so there is no estimate of the variance between clusters.
+        length(totals) < 2 ? NaN : sqrt(sum(abs2, values(totals))) / information
     end
-    return _effect_interval(beta, se, level)
+    return (beta, se)
 end
 
 _groups(columns, ::Nothing, n) = fill(1, n)

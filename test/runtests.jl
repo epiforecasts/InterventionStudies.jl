@@ -10,6 +10,7 @@ using Test
     include("test_frailty.jl")
     include("test_smith1984.jl")
     include("test_cluster.jl")
+    include("test_meta_analysis.jl")
     include("test_sequential.jl")
     include("test_group_sequential.jl")
     include("test_stepped_wedge.jl")
@@ -26,5 +27,6 @@ using Test
     include("test_epibranch_adaptive.jl")
     include("test_epibranch_sites.jl")
     include("test_outside.jl")
+    include("test_readme.jl")
     include("test_quality.jl")
 end

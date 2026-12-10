@@ -11,8 +11,8 @@ using DataFrames: DataFrame, nrow
 using LinearAlgebra: Symmetric, cholesky, issuccess, logdet
 using SparseArrays: sparse, spdiagm
 using SpecialFunctions: loggamma
-using Distributions: Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
-using Random: Random, AbstractRNG, shuffle
+using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
+using Random: Random, AbstractRNG, randexp, shuffle
 using Statistics: mean, var
 using Tables: Tables
 
@@ -22,8 +22,10 @@ export add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export IntervalCoxHazardRatio, serology_data
+export InverseVarianceMeta
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
 export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
+export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
 export site_hazards, site_risk, rank_sites
@@ -40,6 +42,7 @@ include("frailty.jl")
 include("cox.jl")
 include("interval_censored.jl")
 include("cluster_estimators.jl")
+include("meta_analysis.jl")
 include("operating_characteristics.jl")
 include("sequential.jl")
 include("group_sequential.jl")

@@ -50,8 +50,12 @@ A simulator that can stop a run and continue it with new interventions can also 
 
 The EpiBranch.jl extension supports all three units. Its `intervention` is any EpiBranch intervention that reads the attributes `:arm` and `:intervention_time`, which `add_design` gives every person. It can also be a function that builds an intervention from a `(rng, individual)` callable returning the intervention time of each person. Rings are the contacts traced by a `ContactTracing` among the interventions. For rings the callable returns the delay from enrolment, which `RingVaccination` takes as its `dose_delay`.
 
+## Test-negative studies
+
+In `test_negative_data`, illness from other causes tests negative. It is drawn from an `AbstractOtherIllness`: `RecurrentIllness`, which can occur any number of times, or `ImmunisingIllness`, which occurs at most once in each person, each at a constant rate or a hazard for each day. A new kind, such as illness at a rate that differs with vaccination, subtypes it and defines `other_illness_count(illness, rng, person, vaccinated, start, stop)`: the number of illnesses of one person between `start` and `stop`. `vaccinated` is whether they are vaccinated, as `test_negative_data` reads it, and `person` is their row of the table, with all its columns.
+
 ## Estimators
 
-An estimator is a subtype of `AbstractEstimator` with a method of `estimate_effect(estimator, data; level = 0.95)`. It returns a named tuple `(effect, lower, upper)`: the effect as one minus a ratio, intervention over control, and its interval. With that method it works with `operating_characteristics`, `z_statistic` and `permutation_test`.
+An estimator is a subtype of `AbstractEstimator` with a method of `estimate_effect(estimator, data; level = 0.95)`. It returns a named tuple `(effect, lower, upper)`: the effect as one minus a ratio, intervention over control, and its interval. With that method it works with `operating_characteristics`, `z_statistic` and `permutation_test`. With a method of `InterventionStudies.log_ratio_se(estimator, data)`, which returns the log of the ratio and its standard error, `InverseVarianceMeta` can also estimate it within strata and pool the estimates.
 
 A new kind of frailty for `CoxHazardRatio` is a subtype of `AbstractFrailty` with a field `cluster` and a method of `fit_frailty`. The method fits the model and returns the log hazard ratio and its standard error, as the one for `LogNormalFrailty` does.
