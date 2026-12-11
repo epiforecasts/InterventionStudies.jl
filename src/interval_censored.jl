@@ -240,7 +240,7 @@ end
 # step improves the likelihood, the step is damped with a growing ridge, which
 # tends to a step along the gradient. Damped steps are tried only while the
 # gradient is above `tolerance`. Below it, Newton steps still run until their
-# gain falls to 1e-12 of the likelihood: the curvature of the profile comes
+# gain falls to 1e-12 of the likelihood with the gradient still below it: the curvature of the profile comes
 # from differences of slopes at nearby log hazard ratios, which need the
 # masses re-maximised at each. Returns whether the masses satisfy the conditions for a
 # maximum to `tolerance`: no gradient in the positive masses and none upwards
@@ -283,7 +283,9 @@ function _maximise_masses!(h, groups, risk)
         improved || break
         ll_old = ll
         ll, grad, curvature = _mass_derivatives(h, groups, risk)
-        violation < tolerance && ll - ll_old <= 1.0e-12 * abs(ll) && break
+        ll - ll_old <= 1.0e-12 * abs(ll) || continue
+        free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
+        _mass_violation(h, grad, free) < tolerance && break
     end
     free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
     return _mass_violation(h, grad, free) < tolerance
