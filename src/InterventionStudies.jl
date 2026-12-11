@@ -11,7 +11,7 @@ using DataFrames: DataFrame, nrow
 using LinearAlgebra: Symmetric, cholesky, issuccess, logdet
 using SparseArrays: sparse, spdiagm
 using SpecialFunctions: loggamma
-using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
+using Distributions: Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, randexp, shuffle
 using Statistics: mean, var
 using Tables: Tables

@@ -154,7 +154,7 @@ function test_negative_data(
         push!(time_out, t)
         push!(vaccinated_out, v)
         push!(positive, is_positive)
-        push!(rows, row)
+        return push!(rows, row)
     end
     for (i, row) in enumerate(Tables.rows(table))
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
