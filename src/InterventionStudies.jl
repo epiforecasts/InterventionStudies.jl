@@ -24,7 +24,7 @@ export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
 export IntervalCoxHazardRatio, serology_data
 export InverseVarianceMeta
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
-export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
+export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, MantelHaenszelOddsRatio, test_negative_data, case_ascertained_data
 export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard

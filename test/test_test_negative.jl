@@ -1,4 +1,5 @@
 using DataFrames
+using DelimitedFiles
 using Distributions
 using Random: randexp
 using StableRNGs
@@ -144,4 +145,26 @@ end
     expected = 1 - 2 * odds_ratio
     @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.03
     @test count(data.test_positive) < nrow(data)
+end
+
+@testset "MantelHaenszelOddsRatio against mantelhaen.test" begin
+    reference_dir = joinpath(@__DIR__, "reference")
+    counts = readdlm(joinpath(reference_dir, "mantel_haenszel_data.csv"), ',', Any; header = true)[1]
+    ref = readdlm(joinpath(reference_dir, "mantel_haenszel_reference.csv"), ',', Any; header = true)[1]
+    rows = DataFrame(stratum = Int[], vaccinated = Bool[], test_positive = Bool[])
+    for (s, a, b, c, d) in eachrow(counts)
+        for (v, p, k) in ((true, true, a), (true, false, b), (false, true, c), (false, false, d))
+            append!(rows, DataFrame(stratum = fill(Int(s), Int(k)), vaccinated = v, test_positive = p))
+        end
+    end
+    est = MantelHaenszelOddsRatio(strata = :stratum)
+    r = estimate_effect(est, rows)
+    @test r.effect ≈ 1 - ref[1] rtol = 1.0e-8
+    @test r.lower ≈ 1 - ref[3] rtol = 1.0e-8
+    @test r.upper ≈ 1 - ref[2] rtol = 1.0e-8
+
+    # One stratum gives the crude odds ratio.
+    one = estimate_effect(MantelHaenszelOddsRatio(), rows[rows.stratum .== 1, :])
+    @test one.effect ≈ 1 - (12 * 90) / (60 * 40)
+    @test all(isnan, values(estimate_effect(MantelHaenszelOddsRatio(), rows[.!rows.vaccinated, :])))
 end
