@@ -185,12 +185,96 @@ function log_ratio_se(::TestNegativeOddsRatio, data)
     return (log_ratio, se)
 end
 
+function _draw_rows(rng::AbstractRNG, rows::Vector{Int}, n::Integer)
+    n >= 0 || throw(ArgumentError("the number of participants must not be negative"))
+    return length(rows) <= n ? rows : rows[randperm(rng, length(rows))[1:n]]
+end
+
+"""
+    sample_participants(rng, data; n_positive, n_negative,
+                        test_positive = :test_positive)
+
+Draw `n_positive` test-positive and `n_negative` test-negative rows of `data`
+at random without replacement, or all of them where fewer exist. `data` is any
+table Tables.jl reads, as [`test_negative_data`](@ref) returns it. The result
+is a `DataFrame` of the drawn rows, in their original order.
+"""
+function sample_participants(
+        rng::AbstractRNG, data; n_positive::Integer, n_negative::Integer,
+        test_positive::Symbol = :test_positive
+    )
+    positive = collect(Bool, Tables.getcolumn(Tables.columns(data), test_positive))
+    rows = sort!(
+        vcat(
+            _draw_rows(rng, findall(positive), n_positive),
+            _draw_rows(rng, findall(.!positive), n_negative)
+        )
+    )
+    return DataFrame(data)[rows, :]
+end
+
+"""
+    match_test_negatives(rng, data; stratum, ratio = 1, person = nothing,
+                         time = nothing, test_positive = :test_positive)
+
+Pair each test-positive row of `data` with up to `ratio` test-negative rows of
+the same value of the column `stratum`, each test-negative used at most once.
+Cases and test-negatives are taken in random order. A case left without a
+test-negative is dropped, as are test-negatives left unused. A case with
+fewer than `ratio` available keeps those it has.
+
+When the columns `person` and `time` are given, the test-negative of a person
+is never paired with a later positive test of the same person.
+
+Returns a `DataFrame` of the paired rows. Its column `matched_set` numbers the
+matched sets, and each set lists its case first. The column can serve
+as the strata of an estimator.
+"""
+function match_test_negatives(
+        rng::AbstractRNG, data; stratum::Symbol, ratio::Integer = 1,
+        person::Union{Nothing, Symbol} = nothing,
+        time::Union{Nothing, Symbol} = nothing,
+        test_positive::Symbol = :test_positive
+    )
+    ratio >= 1 || throw(ArgumentError("ratio must be at least 1"))
+    (person === nothing) == (time === nothing) ||
+        throw(ArgumentError("person and time are given together or not at all"))
+    columns = Tables.columns(data)
+    positive = collect(Bool, Tables.getcolumn(columns, test_positive))
+    strata = Tables.getcolumn(columns, stratum)
+    ids = person === nothing ? nothing : Tables.getcolumn(columns, person)
+    times = time === nothing ? nothing : Tables.getcolumn(columns, time)
+
+    negatives = Dict{Any, Vector{Int}}()
+    for i in findall(.!positive)
+        push!(get!(negatives, strata[i], Int[]), i)
+    end
+    rows, sets = Int[], Int[]
+    set = 0
+    for case in findall(positive)[randperm(rng, count(positive))]
+        pool = get(negatives, strata[case], Int[])
+        eligible = findall(pool) do j
+            ids === nothing || !isequal(ids[j], ids[case]) || !(times[case] > times[j])
+        end
+        isempty(eligible) && continue
+        chosen = eligible[randperm(rng, length(eligible))[1:min(ratio, length(eligible))]]
+        set += 1
+        append!(rows, case, pool[chosen])
+        append!(sets, fill(set, 1 + length(chosen)))
+        deleteat!(pool, sort!(chosen))
+    end
+    result = DataFrame(data)[rows, :]
+    result.matched_set = sets
+    return result
+end
+
 """
     MantelHaenszelOddsRatio(; strata)
 
-Effectiveness as one minus the Mantel-Haenszel odds ratio pooled over the
-strata named by the `strata` column (one stratum if `nothing`), with a Wald
-interval on the log scale. Returns `NaN` when the pooled odds ratio is not defined.
+Effectiveness is one minus the Mantel-Haenszel odds ratio, pooled over the
+strata in the `strata` column (a single stratum if `nothing`). The interval is
+a Wald interval on the log scale. The result is `NaN` if the pooled odds ratio
+is undefined.
 """
 struct MantelHaenszelOddsRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}

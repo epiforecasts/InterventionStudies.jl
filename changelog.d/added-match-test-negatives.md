@@ -1,0 +1,1 @@
+`sample_participants` draws a fixed number of test-positive and test-negative rows of test-negative data. `match_test_negatives` pairs each case with test-negatives of the same stratum and returns the data with a `matched_set` column.
