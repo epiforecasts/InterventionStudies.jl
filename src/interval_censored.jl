@@ -40,8 +40,6 @@ function serology_data(
     table = DataFrame(data; copycols = true)
     n = nrow(table)
     start = entry === nothing ? zeros(n) : Float64.(table[!, entry])
-    first(tests) > (entry === nothing ? 0.0 : -Inf) ||
-        throw(ArgumentError("test_times must be after the start of follow-up"))
     lower, upper, event = Vector{Float64}(undef, n), Vector{Float64}(undef, n), Vector{Bool}(undef, n)
     for i in 1:n
         t = Float64(table.time[i])

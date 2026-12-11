@@ -23,7 +23,10 @@ using Statistics
     @test s.event == [true, true, true, false, false, true, false, false, true]
     @test s.arm == data.arm
     @test_throws ArgumentError serology_data(data, Float64[])
-    @test_throws ArgumentError serology_data(data, [0.0, 5.0])
+    # A test at enrolment adds nothing: everyone is known uninfected then.
+    with_baseline = serology_data(data, [0.0, 10.0, 5.0])
+    @test with_baseline.lower == s.lower
+    @test with_baseline.upper == s.upper
 
     # A case whose follow-up ends before the next test is not found by it.
     short = DataFrame(
