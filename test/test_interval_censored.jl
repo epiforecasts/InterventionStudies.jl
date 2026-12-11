@@ -94,6 +94,20 @@ end
     )
 end
 
+# An entry inside an innermost interval of Turnbull lets the baseline drop
+# there at no cost to the late entrants, so the entries join the support. The
+# reference maximises the likelihood directly over masses at every time.
+@testset "interval-censored Cox with entries inside intervals" begin
+    reference_dir = joinpath(@__DIR__, "reference")
+    raw = readdlm(joinpath(reference_dir, "interval_cox_entry_data.csv"), ',', Any; header = true)[1]
+    data = DataFrame(
+        arm = replace.(string.(raw[:, 1]), "\"" => ""), entry = Float64.(raw[:, 2]),
+        lower = Float64.(raw[:, 3]), upper = [u isa Real ? Float64(u) : Inf for u in raw[:, 4]],
+    )
+    coef = vec(readdlm(joinpath(reference_dir, "interval_cox_entry_reference.csv"), ',', Float64; header = true)[1])[1]
+    @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), data)[1] ≈ coef atol = 1.0e-4
+end
+
 @testset "interval-censored Cox with exact times" begin
     rng = StableRNG(7)
     arm = [isodd(i) ? "intervention" : "control" for i in 1:2000]

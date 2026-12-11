@@ -141,12 +141,14 @@ end
 # entry in the stratum are left out: no row is at risk there.
 function _interval_groups(rows, x, lo, hi, entry)
     # At a tie, an exact time opens its interval first. Intervals that close
-    # there come next, then intervals that open after it.
+    # there come next, then intervals that open after it. An entry closes like
+    # the end of an interval: mass just before it costs that row nothing.
     endpoints = Tuple{Float64, Int}[]
     for i in rows
         exact = lo[i] == hi[i]
         push!(endpoints, (lo[i], exact ? 0 : 2))
         isfinite(hi[i]) && push!(endpoints, (hi[i], 1))
+        isfinite(entry[i]) && push!(endpoints, (entry[i], 1))
     end
     sort!(endpoints)
     support = Float64[]
