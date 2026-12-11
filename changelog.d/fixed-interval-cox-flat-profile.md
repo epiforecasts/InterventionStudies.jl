@@ -1,0 +1,1 @@
+`IntervalCoxHazardRatio` returns `NaN` for the estimate as well as the interval when the profile likelihood has no finite maximum, instead of an extreme estimate with no interval. The baseline tolerance now scales with the hazard ratio, so very negative log hazard ratios are no longer reported as converged.

@@ -108,7 +108,8 @@ IntervalCoxHazardRatio(;
 
 Estimate efficacy from data with the columns `arm` and those named by the
 estimator. Returns a named tuple `(effect, lower, upper)`, all `NaN` when
-either arm has no events.
+either arm has no events, when the profile likelihood has no finite maximum
+(as with very few events in an arm), or when the search does not converge.
 """
 function estimate_effect(est::IntervalCoxHazardRatio, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
@@ -246,7 +247,7 @@ end
 # maximum to `tolerance`: no gradient in the positive masses and none upwards
 # in the masses at zero.
 function _maximise_masses!(h, groups, risk)
-    tolerance = 1.0e-6 * sum(g.n for g in groups; init = 0)
+    tolerance = 1.0e-6 * min(1.0, risk) * sum(g.n for g in groups; init = 0)
     ll, grad, curvature = _mass_derivatives(h, groups, risk)
     for _ in 1:1000
         free = findall(j -> h[j] > 0 || grad[j] > 0, eachindex(h))

@@ -251,3 +251,19 @@ end
     @test abs(oc.bias) < 0.03
     @test oc.coverage >= 0.85
 end
+
+# An event in one arm in an interval that no row of the other arm is at risk in
+# leaves the profile likelihood flat, with its supremum at an infinite log
+# hazard ratio.
+@testset "interval-censored Cox with no finite maximum" begin
+    rows = [(arm = "intervention", lower = 4.0, upper = 5.0)]
+    append!(rows, fill((arm = "intervention", lower = 3.0, upper = Inf), 13))
+    append!(rows, fill((arm = "control", lower = 0.0, upper = 1.0), 4))
+    append!(rows, fill((arm = "control", lower = 1.0, upper = 2.0), 4))
+    append!(rows, fill((arm = "control", lower = 3.0, upper = Inf), 6))
+    data = DataFrame(rows)
+    for data in (data, transform(data, :arm => ByRow(a -> a == "control" ? "intervention" : "control") => :arm))
+        result = estimate_effect(IntervalCoxHazardRatio(), data)
+        @test all(isnan, result)
+    end
+end
