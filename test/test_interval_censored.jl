@@ -16,13 +16,37 @@ using Statistics
     s = serology_data(data, [10.0, 5.0])
     # A symptomatic case is seen when it happens and the others are found at
     # the next test. After the last test a case cannot be told from a person
-    # never infected, so everyone still at risk then is censored there.
-    @test s.lower == [3.0, 0.0, 5.0, 10.0, 10.0, 0.0, 10.0, 8.0, 10.0]
+    # never infected, so everyone still at risk then is censored there, and a
+    # person whose follow-up ends earlier at their own last test.
+    @test s.lower == [3.0, 0.0, 5.0, 10.0, 10.0, 0.0, 10.0, 5.0, 10.0]
     @test s.upper == [3.0, 5.0, 10.0, Inf, Inf, 5.0, Inf, Inf, 10.0]
     @test s.event == [true, true, true, false, false, true, false, false, true]
     @test s.arm == data.arm
     @test_throws ArgumentError serology_data(data, Float64[])
     @test_throws ArgumentError serology_data(data, [0.0, 5.0])
+
+    # A case whose follow-up ends before the next test is not found by it.
+    short = DataFrame(
+        arm = ["intervention", "control"], time = [30.0, 25.0], event = [false, true],
+        symptomatic = [false, false], until = [30.0, 35.0],
+    )
+    s = serology_data(short, [20.0, 40.0, 60.0]; follow_up = :until)
+    @test s.lower == [20.0, 20.0]
+    @test s.upper == [Inf, Inf]
+    @test s.event == [false, false]
+    # A symptomatic case after the end of its follow-up is not seen.
+    short.symptomatic .= true
+    @test serology_data(short, [20.0, 40.0, 60.0]; follow_up = :until).upper == [Inf, 25.0]
+
+    # Intervals start no earlier than the entry of their row, when the row is
+    # known to be uninfected.
+    entered = DataFrame(
+        arm = ["intervention", "control", "control"], entry = [20.0, 20.0, 30.0],
+        time = [25.0, 50.0, 35.0], event = [true, false, true], symptomatic = [false, false, false],
+    )
+    s = serology_data(entered, [20.0, 40.0, 60.0]; entry = :entry)
+    @test s.lower == [20.0, 40.0, 30.0]
+    @test s.upper == [40.0, Inf, 40.0]
 end
 
 @testset "interval-censored Cox against icenReg" begin
@@ -54,13 +78,20 @@ end
     reference_dir = joinpath(@__DIR__, "reference")
     raw = readdlm(joinpath(reference_dir, "interval_cox_grouped_data.csv"), ',', Any; header = true)[1]
     data = DataFrame(
-        arm = replace.(string.(raw[:, 1]), "\"" => ""), lower = Float64.(raw[:, 2]),
-        upper = [u isa Real ? Float64(u) : Inf for u in raw[:, 3]],
+        arm = replace.(string.(raw[:, 1]), "\"" => ""), entry = Float64.(raw[:, 2]),
+        lower = Float64.(raw[:, 3]), upper = [u isa Real ? Float64(u) : Inf for u in raw[:, 4]],
     )
     coef, se = vec(readdlm(joinpath(reference_dir, "interval_cox_grouped_reference.csv"), ',', Float64; header = true)[1])
-    fit = InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(), data)
+    fit = InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), data)
     @test fit[1] ≈ coef atol = 1.0e-6
     @test fit[2] ≈ se rtol = 0.01
+    # Ignoring the entries charges the late entrants for the first interval.
+    @test abs(InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(), data)[1] - coef) > 0.01
+
+    @test_throws ArgumentError estimate_effect(
+        IntervalCoxHazardRatio(entry = :entry),
+        DataFrame(arm = ["intervention", "control"], entry = [5.0, 0.0], lower = [5.0, 1.0], upper = [5.0, Inf]),
+    )
 end
 
 @testset "interval-censored Cox with exact times" begin
@@ -74,6 +105,37 @@ end
     interval = estimate_effect(IntervalCoxHazardRatio(), data)
     @test interval.effect ≈ cox.effect atol = 0.005
     @test interval.upper - interval.lower ≈ cox.upper - cox.lower rtol = 0.02
+
+    # With rows entering late, the reference is the Cox fit with entry times.
+    data.entry = [isodd(i ÷ 2) ? 5.0 : 0.0 for i in eachindex(arm)]
+    keep = data.time .> data.entry
+    late = data[keep, :]
+    cox = estimate_effect(CoxHazardRatio(entry = :entry), late)
+    interval = estimate_effect(IntervalCoxHazardRatio(entry = :entry), late)
+    @test interval.effect ≈ cox.effect atol = 0.005
+    @test interval.upper - interval.lower ≈ cox.upper - cox.lower rtol = 0.02
+end
+
+# A stepped-wedge trial with a test at each crossover: each row starts known to
+# be uninfected, and the interval-censored model recovers the efficacy from
+# serology alone, as the Cox model with entry times does from exact times.
+@testset "interval-censored Cox in a stepped-wedge trial" begin
+    rng = StableRNG(3)
+    n = 4000
+    cluster = [mod1(i, 8) for i in 1:n]
+    crossover = [10.0 * (1 + mod(c, 4)) for c in cluster]
+    t = map(crossover) do s
+        e = randexp(rng) / 0.02
+        e <= s ? e : s + (e - s) / 0.4
+    end
+    table = DataFrame(cluster = cluster, intervention_time = crossover, event_time = t, symptomatic = falses(n))
+    design = SteppedWedge(steps = 4, first_step = 10.0, step_length = 10.0)
+    data = trial_data(table, design; end_of_follow_up = 60.0, columns = (:symptomatic,))
+    cox = estimate_effect(CoxHazardRatio(entry = :entry), data)
+    s = serology_data(data, 10.0:10.0:60.0; entry = :entry)
+    interval = estimate_effect(IntervalCoxHazardRatio(entry = :entry), s)
+    @test interval.lower < 0.6 < interval.upper
+    @test interval.effect ≈ cox.effect atol = 0.03
 end
 
 # icenReg does not stratify, so the reference is the stratified Cox fit to the

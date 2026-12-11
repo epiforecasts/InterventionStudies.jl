@@ -1,1 +1,1 @@
-`IntervalCoxHazardRatio` estimates efficacy from infection times known only up to an interval, such as infections found by serological tests, and `serology_data` builds such intervals from trial data with symptomatic cases and test times.
+`IntervalCoxHazardRatio` estimates efficacy from infection times known only up to an interval, such as infections found by serological tests, with rows that may enter the risk set late. `serology_data` builds such intervals from trial data with symptomatic cases and test times, ending the follow-up of each row at its own last test.

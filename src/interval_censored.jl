@@ -1,5 +1,5 @@
 """
-    serology_data(data, test_times; observed = :symptomatic)
+    serology_data(data, test_times; observed = :symptomatic, entry = nothing, follow_up = nothing)
 
 Interval-censored analysis data from trial data in which some infections, such
 as symptomatic ones, are seen when they happen. The others are found by
@@ -11,35 +11,52 @@ serological tests. The result has the columns of `data` and two more,
 for the cases seen at their event time. Their interval holds only that time
 (`lower == upper == time`). Any other case is found at the first of
 `test_times` at or after its event time. Its interval runs from the test
-before (or the start of follow-up) to that test. People without a case are
-known to be uninfected up to their `time`, and their interval runs from then
-to `Inf`. `test_times` are on the clock of `time`, from the start of
-follow-up.
+before (or the start of the row) to that test. `test_times` are on the clock
+of `time`.
 
-Follow-up ends at the last test. After it, a trial cannot tell a person
-infected without symptoms from one never infected: both test negative at the
-last test and have no symptoms. Every person still uninfected at the last test
-is therefore censored there, with the interval from the last test to `Inf`,
-whether or not they become a case later, with or without symptoms.
+`entry` names a column with the time from which each row is at risk, as
+[`trial_data`](@ref) gives for a stepped-wedge trial. A row is taken to be
+known uninfected at its entry, as after a test at enrolment, so its intervals
+start no earlier than its entry. In a stepped-wedge trial that holds when the
+clusters cross over at test times. Otherwise an infection found at the first
+test after a crossover may have happened before it, in the control row.
+Data with an entry column are analysed with `IntervalCoxHazardRatio(entry = :entry)`.
+
+Follow-up of each row ends at its last test. After it, a trial cannot tell a
+person infected without symptoms from one never infected: both test negative
+at that test and have no symptoms. A row is therefore censored at its last
+test unless it has a case found by then. `follow_up` names a column with the
+end of follow-up of each row, so that its last test is the last of
+`test_times` up to then. Without it, a row without a case is followed to its
+`time` and a case to the last of `test_times`.
 """
-function serology_data(data, test_times::AbstractVector{<:Real}; observed::Symbol = :symptomatic)
+function serology_data(
+        data, test_times::AbstractVector{<:Real}; observed::Symbol = :symptomatic,
+        entry::Union{Nothing, Symbol} = nothing, follow_up::Union{Nothing, Symbol} = nothing
+    )
     tests = sort(Float64.(test_times))
     isempty(tests) && throw(ArgumentError("test_times must not be empty"))
-    first(tests) > 0 || throw(ArgumentError("test_times must be after the start of follow-up"))
     table = DataFrame(data; copycols = true)
     n = nrow(table)
+    start = entry === nothing ? zeros(n) : Float64.(table[!, entry])
+    first(tests) > (entry === nothing ? 0.0 : -Inf) ||
+        throw(ArgumentError("test_times must be after the start of follow-up"))
     lower, upper, event = Vector{Float64}(undef, n), Vector{Float64}(undef, n), Vector{Bool}(undef, n)
-    end_of_tests = last(tests)
     for i in 1:n
         t = Float64(table.time[i])
-        if !table.event[i] || t > end_of_tests
-            lower[i], upper[i], event[i] = min(t, end_of_tests), Inf, false
-        elseif coalesce(table[i, observed], false) === true
+        case = table.event[i]
+        until = follow_up === nothing ? (case ? last(tests) : t) : Float64(table[i, follow_up])
+        # The last test of the row, or its start when it has none.
+        k_last = searchsortedlast(tests, until)
+        last_test = k_last == 0 ? start[i] : max(start[i], tests[k_last])
+        k = searchsortedfirst(tests, t)
+        if case && coalesce(table[i, observed], false) === true && t <= until
             lower[i], upper[i], event[i] = t, t, true
-        else
-            k = searchsortedfirst(tests, t)
-            lower[i] = k == 1 ? 0.0 : tests[k - 1]
+        elseif case && k <= k_last
+            lower[i] = k == 1 ? start[i] : max(start[i], tests[k - 1])
             upper[i], event[i] = tests[k], true
+        else
+            lower[i], upper[i], event[i] = last_test, Inf, false
         end
     end
     table.lower = lower
@@ -49,7 +66,7 @@ function serology_data(data, test_times::AbstractVector{<:Real}; observed::Symbo
 end
 
 """
-    IntervalCoxHazardRatio(; lower = :lower, upper = :upper, strata = nothing)
+    IntervalCoxHazardRatio(; lower = :lower, upper = :upper, entry = nothing, strata = nothing)
 
 Efficacy as one minus the hazard ratio (intervention over control) from a
 proportional hazards model for interval-censored event times, with a Wald
@@ -57,7 +74,10 @@ interval on the log scale. Each row of the data has an event between the
 columns named by `lower` and `upper`: at `lower` when the two are equal, in
 the interval after `lower` up to `upper` when `upper` is larger, and after
 `lower` (right-censored) when `upper` is `Inf`. [`serology_data`](@ref) gives
-data of this kind.
+data of this kind. `entry` names a column with the time from which each row is
+at risk, as for [`CoxHazardRatio`](@ref): a row starts at risk after its
+`entry`, which is at or before its `lower` (before it, for an event at a known
+time). Without `entry`, every row is at risk from time 0.
 
 The baseline survival is left unspecified, as in a Cox model: the survival
 of the intervention arm is that of the control arm raised to the power of the
@@ -73,12 +93,14 @@ strata with [`InverseVarianceMeta`](@ref).
 struct IntervalCoxHazardRatio <: AbstractEstimator
     lower::Symbol
     upper::Symbol
+    entry::Union{Nothing, Symbol}
     strata::Union{Nothing, Symbol}
 end
 
 IntervalCoxHazardRatio(;
-    lower::Symbol = :lower, upper::Symbol = :upper, strata::Union{Nothing, Symbol} = nothing
-) = IntervalCoxHazardRatio(lower, upper, strata)
+    lower::Symbol = :lower, upper::Symbol = :upper, entry::Union{Nothing, Symbol} = nothing,
+    strata::Union{Nothing, Symbol} = nothing
+) = IntervalCoxHazardRatio(lower, upper, entry, strata)
 
 """
     estimate_effect(estimator::IntervalCoxHazardRatio, data; level = 0.95)
@@ -99,19 +121,25 @@ function log_ratio_se(est::IntervalCoxHazardRatio, data)
     hi = Float64.(Tables.getcolumn(columns, est.upper))
     all(lo .<= hi) || throw(ArgumentError("lower must not be above upper"))
     all(isfinite, lo) || throw(ArgumentError("lower must be finite"))
+    entry = est.entry === nothing ? fill(-Inf, length(x)) :
+        Float64.(Tables.getcolumn(columns, est.entry))
+    all(@. entry < lo || (entry == lo && lo < hi)) ||
+        throw(ArgumentError("every row must enter the risk set by its lower, and before an event at a known time"))
     event = isfinite.(hi)
     if !any(event .& x) || !any(event .& .!x)
         return (NaN, NaN)
     end
-    groups = [_interval_groups(rows, x, lo, hi) for rows in _strata_rows(_groups(columns, est.strata, length(x)))]
+    groups = [_interval_groups(rows, x, lo, hi, entry) for rows in _strata_rows(_groups(columns, est.strata, length(x)))]
     return _interval_cox_fit(groups)
 end
 
-# The observations of one stratum, grouped by arm and by the masses of the
-# baseline that their interval covers: those after the first `a` and up to the
-# first `b` (`b = 0` for a right-censored row). Masses sit at the right ends of
-# the innermost intervals of Turnbull.
-function _interval_groups(rows, x, lo, hi)
+# The observations of one stratum, grouped by arm, by the masses of the
+# baseline that their interval covers (those after the first `a` and up to the
+# first `b`, with `b = 0` for a right-censored row) and by the first `c` masses,
+# up to their entry, that they are known to have survived. Masses sit at the
+# right ends of the innermost intervals of Turnbull. Masses up to the earliest
+# entry in the stratum are left out: no row is at risk there.
+function _interval_groups(rows, x, lo, hi, entry)
     # At a tie, an exact time opens its interval first. Intervals that close
     # there come next, then intervals that open after it.
     endpoints = Tuple{Float64, Int}[]
@@ -126,14 +154,20 @@ function _interval_groups(rows, x, lo, hi)
         last(endpoints[k]) != 1 && last(endpoints[k + 1]) == 1 && push!(support, first(endpoints[k + 1]))
     end
     unique!(support)
-    counts = Dict{Tuple{Bool, Int, Int}, Int}()
+    earliest = minimum(entry[i] for i in rows)
+    filter!(>(earliest), support)
+    counts = Dict{Tuple{Bool, Int, Int, Int}, Int}()
     for i in rows
         a = lo[i] == hi[i] ? searchsortedfirst(support, lo[i]) - 1 : searchsortedlast(support, lo[i])
         b = isfinite(hi[i]) ? searchsortedlast(support, hi[i]) : 0
-        key = (x[i], a, b)
+        c = searchsortedlast(support, entry[i])
+        key = (x[i], a, b, c)
         counts[key] = get(counts, key, 0) + 1
     end
-    return (masses = length(support), groups = [(x = k[1], a = k[2], b = k[3], n = v) for (k, v) in counts])
+    return (
+        masses = length(support),
+        groups = [(x = k[1], a = k[2], b = k[3], c = k[4], n = v) for (k, v) in counts],
+    )
 end
 
 # The log hazard ratio maximises the profile likelihood, the likelihood
@@ -173,7 +207,7 @@ function _profile_slope!(h, stratum, beta)
     for g in stratum.groups
         g.x || continue
         r = exp(beta)
-        slope -= g.n * r * cumulative[g.a + 1]
+        slope -= g.n * r * (cumulative[g.a + 1] - cumulative[g.c + 1])
         if g.b > 0
             delta = r * (cumulative[g.b + 1] - cumulative[g.a + 1])
             slope += g.n * delta / expm1(delta)
@@ -254,13 +288,14 @@ end
 # The log likelihood of one stratum in the baseline masses. A group with `a`
 # masses before its interval and `b` up to its end has survival exp(-r A) at
 # the start and exp(-r B) at the end, with r the hazard ratio of its arm and A
-# and B the sums of those masses.
+# and B the sums of those masses. Both are conditional on survival to its
+# entry, exp(-r C) for the first `c` masses.
 function _mass_loglik(h, groups, risk)
     cumulative = [0.0; cumsum(h)]
     ll = 0.0
     for g in groups
         r = g.x ? risk : 1.0
-        ll -= g.n * r * cumulative[g.a + 1]
+        ll -= g.n * r * (cumulative[g.a + 1] - cumulative[g.c + 1])
         g.b > 0 || continue
         ll += g.n * log(-expm1(-r * (cumulative[g.b + 1] - cumulative[g.a + 1])))
     end
@@ -279,8 +314,8 @@ function _mass_derivatives(h, groups, risk)
     curvature = zeros(length(groups))
     for (i, g) in enumerate(groups)
         r = g.x ? risk : 1.0
-        ll -= g.n * r * cumulative[g.a + 1]
-        change[1] -= g.n * r
+        ll -= g.n * r * (cumulative[g.a + 1] - cumulative[g.c + 1])
+        change[g.c + 1] -= g.n * r
         change[g.a + 1] += g.n * r
         g.b > 0 || continue
         delta = r * (cumulative[g.b + 1] - cumulative[g.a + 1])
