@@ -271,9 +271,10 @@ end
 """
     MantelHaenszelOddsRatio(; strata)
 
-Effectiveness as one minus the Mantel-Haenszel odds ratio pooled over the
-strata named by the `strata` column (one stratum if `nothing`), with a Wald
-interval on the log scale. Returns `NaN` when the pooled odds ratio is not defined.
+Effectiveness is one minus the Mantel-Haenszel odds ratio, pooled over the
+strata in the `strata` column (a single stratum if `nothing`). The interval is
+a Wald interval on the log scale. The result is `NaN` if the pooled odds ratio
+is undefined.
 """
 struct MantelHaenszelOddsRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
