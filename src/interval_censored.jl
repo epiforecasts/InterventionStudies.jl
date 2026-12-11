@@ -177,9 +177,9 @@ end
 # maximised over the baseline. By the envelope theorem its slope is the partial
 # derivative of the likelihood at the maximising baseline. Newton's method runs
 # on that slope, with its derivative and the standard error from central
-# differences. The profile can have a kink where the maximising baseline
-# switches between masses (see `_kept_masses`), so the search keeps a bracket
-# on the sign of the slope and bisects it when a Newton step leaves it.
+# differences. The slope has kinks where a mass of the maximising baseline
+# reaches zero, so the search keeps a bracket on the sign of the slope and
+# bisects it when a Newton step leaves it.
 function _interval_cox_fit(strata)
     masses = [_initial_masses(s) for s in strata]
     slope(beta) = sum(_profile_slope!(h, s, beta) for (h, s) in zip(masses, strata))
@@ -246,17 +246,10 @@ end
 # maximum to `tolerance`: no gradient in the positive masses and none upwards
 # in the masses at zero.
 function _maximise_masses!(h, groups, risk)
-    kept = _kept_masses(groups, risk, length(h))
-    for j in eachindex(h)
-        if kept[j] != j
-            h[kept[j]] += h[j]
-            h[j] = 0.0
-        end
-    end
     tolerance = 1.0e-6 * sum(g.n for g in groups; init = 0)
     ll, grad, curvature = _mass_derivatives(h, groups, risk)
     for _ in 1:1000
-        free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
+        free = findall(j -> h[j] > 0 || grad[j] > 0, eachindex(h))
         violation = _mass_violation(h, grad, free)
         violation == 0 && return true
         improved = false
@@ -284,52 +277,14 @@ function _maximise_masses!(h, groups, risk)
         ll_old = ll
         ll, grad, curvature = _mass_derivatives(h, groups, risk)
         ll - ll_old <= 1.0e-12 * abs(ll) || continue
-        free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
+        free = findall(j -> h[j] > 0 || grad[j] > 0, eachindex(h))
         _mass_violation(h, grad, free) < tolerance && break
     end
-    free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
+    free = findall(j -> h[j] > 0 || grad[j] > 0, eachindex(h))
     return _mass_violation(h, grad, free) < tolerance
 end
 
 _mass_violation(h, grad, free) = maximum(j -> abs(grad[j]), free; init = 0.0)
-
-# Masses covered by the same intervals with an event enter the event terms
-# only through their sum, so the likelihood is linear in how that sum is
-# shared between them and its maximum puts all of it on the mass with the
-# largest gradient from the terms for survival. Late entry puts such masses
-# inside one interval, and Newton steps between them would have no curvature.
-# Each mass is mapped to the one that is kept for its set of intervals. A set
-# is identified by a sum of pseudo-random integer weights of its intervals,
-# exact in wrapping integer arithmetic.
-function _kept_masses(groups, risk, m)
-    signature = zeros(UInt64, m + 1)
-    survival = zeros(m + 1)
-    for (i, g) in enumerate(groups)
-        r = g.x ? risk : 1.0
-        survival[g.c + 1] -= g.n * r
-        survival[g.a + 1] += g.n * r
-        g.b > 0 || continue
-        weight = _interval_weight(i)
-        signature[g.a + 1] += weight
-        signature[g.b + 1] -= weight
-    end
-    cumsum!(signature, signature)
-    cumsum!(survival, survival)
-    best = Dict{UInt64, Int}()
-    for j in 1:m
-        k = get(best, signature[j], j)
-        survival[j] > survival[k] && (k = j)
-        best[signature[j]] = k
-    end
-    return [best[signature[j]] for j in 1:m]
-end
-
-function _interval_weight(i)
-    z = UInt64(i) * 0x9e3779b97f4a7c15
-    z = (z ⊻ (z >> 30)) * 0xbf58476d1ce4e5b9
-    z = (z ⊻ (z >> 27)) * 0x94d049bb133111eb
-    return z ⊻ (z >> 31)
-end
 
 # The Newton step in the free masses. A group adds its curvature times a block
 # of ones over the masses its interval covers, so the information is dense in
