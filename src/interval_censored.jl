@@ -174,36 +174,47 @@ function _interval_groups(rows, x, lo, hi, entry)
     )
 end
 
-# The log hazard ratio maximises the profile likelihood, the likelihood
-# maximised over the baseline. By the envelope theorem its slope is the partial
-# derivative of the likelihood at the maximising baseline. Newton's method runs
-# on that slope, with its derivative and the standard error from central
-# differences. The slope has kinks where a mass of the maximising baseline
-# reaches zero, so the search keeps a bracket on the sign of the slope and
-# bisects it when a Newton step leaves it.
+# The log hazard ratio maximises the profile likelihood. Its slope is the
+# partial derivative of the likelihood at the maximising baseline. Because the
+# slope can jump upwards where a mass reaches zero, the profile can have several
+# local maxima. Newton's method on the slope runs from 0 and from each grid
+# bracket where the slope turns from positive to negative, bisecting a sign
+# bracket when a step leaves it. The highest profile likelihood is returned.
 function _interval_cox_fit(strata)
     masses = [_initial_masses(s) for s in strata]
     slope(beta) = sum(_profile_slope!(h, s, beta) for (h, s) in zip(masses, strata))
-    beta, step = 0.0, 1.0e-4
-    below, above = -Inf, Inf
-    converged = false
-    for _ in 1:100
-        g = slope(beta)
-        isfinite(g) || return NaN, NaN
-        g > 0 ? (below = beta) : (above = beta)
-        curvature = (slope(beta + step) - slope(beta - step)) / (2 * step)
-        next = curvature < 0 ? beta + clamp(-g / curvature, -1.0, 1.0) : beta + sign(g)
-        if isfinite(below) && isfinite(above) && !(below < next < above)
-            next = (below + above) / 2
+    loglik(beta) = isfinite(slope(beta)) ?
+        sum(_mass_loglik(h, s.groups, exp(beta)) for (h, s) in zip(masses, strata)) : NaN
+    step = 1.0e-4
+    function search(beta, below, above)
+        converged = false
+        for _ in 1:100
+            g = slope(beta)
+            isfinite(g) || return NaN
+            g > 0 ? (below = beta) : (above = beta)
+            curvature = (slope(beta + step) - slope(beta - step)) / (2 * step)
+            next = curvature < 0 ? beta + clamp(-g / curvature, -1.0, 1.0) : beta + sign(g)
+            if isfinite(below) && isfinite(above) && !(below < next < above)
+                next = (below + above) / 2
+            end
+            change = next - beta
+            beta = next
+            if abs(change) < 1.0e-8 || above - below < 1.0e-8
+                converged = true
+                break
+            end
         end
-        change = next - beta
-        beta = next
-        if abs(change) < 1.0e-8 || above - below < 1.0e-8
-            converged = true
-            break
-        end
+        return converged ? beta : NaN
     end
-    converged || return NaN, NaN
+    grid = -5.0:0.25:5.0
+    slopes = [slope(b) for b in grid]
+    starts = [(0.0, -Inf, Inf)]
+    for k in 1:(length(grid) - 1)
+        slopes[k] > 0 && slopes[k + 1] <= 0 && push!(starts, ((grid[k] + grid[k + 1]) / 2, grid[k], grid[k + 1]))
+    end
+    candidates = filter(isfinite, [search(s...) for s in starts])
+    isempty(candidates) && return NaN, NaN
+    beta = candidates[argmax(loglik.(candidates))]
     curvature = (slope(beta + step) - slope(beta - step)) / (2 * step)
     return beta, curvature < 0 ? 1 / sqrt(-curvature) : NaN
 end
