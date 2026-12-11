@@ -12,11 +12,8 @@ abstract type AbstractOtherIllness end
 
 Draw the times of the illnesses of one person from the other causes of
 `illness` between `start` and `stop`. `vaccinated` is `true` for a vaccinated
-person, as [`test_negative_data`](@ref) reads it, for illness that depends on
-vaccination. `person` is the row of the person in the table given to
-`test_negative_data`, with all its columns, for illness that depends on
-anything else about them. Every [`AbstractOtherIllness`](@ref) defines this
-method.
+person and `person` is their row in the table given to `test_negative_data`.
+Every [`AbstractOtherIllness`](@ref) defines this method.
 """
 function other_illness_times end
 
