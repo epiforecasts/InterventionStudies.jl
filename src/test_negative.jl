@@ -20,7 +20,7 @@ function other_illness_times end
 """
     other_illness_count(illness, rng, person, vaccinated, start, stop) -> Integer
 
-The number of illnesses of [`other_illness_times`](@ref).
+Count the illnesses drawn by [`other_illness_times`](@ref).
 """
 other_illness_count(illness, rng, person, vaccinated, start, stop) =
     length(other_illness_times(illness, rng, person, vaccinated, start, stop))
