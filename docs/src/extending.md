@@ -52,7 +52,7 @@ The EpiBranch.jl extension supports all three units. Its `intervention` is any E
 
 ## Test-negative studies
 
-In `test_negative_data`, illness from other causes tests negative. It is drawn from an `AbstractOtherIllness`: `RecurrentIllness`, which can occur any number of times, or `ImmunisingIllness`, which occurs at most once in each person, each at a constant rate or a hazard for each day. A new kind, such as illness at a rate that differs with vaccination, subtypes it and defines `other_illness_count(illness, rng, person, vaccinated, start, stop)`: the number of illnesses of one person between `start` and `stop`. `vaccinated` is whether they are vaccinated, as `test_negative_data` reads it, and `person` is their row of the table, with all its columns.
+In `test_negative_data`, illness from other causes tests negative. It is drawn from an `AbstractOtherIllness`: `RecurrentIllness`, which can occur any number of times, or `ImmunisingIllness`, which occurs at most once in each person, each at a constant rate or a hazard for each day. A new kind, such as illness at a rate that differs with vaccination, subtypes it and defines `other_illness_times(illness, rng, person, vaccinated, start, stop)`, which returns the times of the illnesses of one person between `start` and `stop`. `vaccinated` is whether the person is vaccinated, as `test_negative_data` reads it, and `person` is their row of the table with all its columns.
 
 ## Estimators
 
