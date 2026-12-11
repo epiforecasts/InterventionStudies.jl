@@ -1,5 +1,5 @@
-# Reference values for conditional logistic regression, from R's survival
-# package. Run from this folder with `Rscript clogit_reference.R`; it rewrites
+# Reference values for conditional logistic regression, from the survival
+# package in R. Run from this folder with `Rscript clogit_reference.R`; it rewrites
 # the two CSV files.
 library(survival)
 set.seed(20261211)
