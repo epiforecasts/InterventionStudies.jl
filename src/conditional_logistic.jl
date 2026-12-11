@@ -83,13 +83,9 @@ function log_ratio_se(est::ConditionalLogistic, data)
     beta = _clogit_newton(strata, zeros(p), trues(p))
     beta === nothing && return (NaN, NaN)
     _, _, hessian = _clogit_derivatives(strata, beta)
-    variance = try
-        inv(Symmetric(-hessian))[1, 1]
-    catch err
-        err isa SingularException || err isa LAPACKException || rethrow()
-        return (NaN, NaN)
-    end
-    return (beta[1], variance > 0 ? sqrt(variance) : NaN)
+    information = cholesky(Symmetric(-hessian); check = false)
+    issuccess(information) || return (NaN, NaN)
+    return (beta[1], sqrt(inv(information)[1, 1]))
 end
 
 function _clogit_strata(est::ConditionalLogistic, data)
