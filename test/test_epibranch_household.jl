@@ -20,7 +20,7 @@ using Statistics
     design = ClusterRandomised(; cluster = :household)
     model = add_design(
         outbreak, design,
-        when -> MassVaccination(; eligibility_time = when, efficacy, mode = AllOrNothingMode())
+        when -> MassVaccination(; eligibility_time = when, response = efficacy, protection = 1.0)
     )
     state = simulate(model; rng = StableRNG(1))
     data = trial_data(state, design; end_of_follow_up = 1000.0)
@@ -51,7 +51,7 @@ end
         ]
     )
     model = add_design(
-        outbreak, design, when -> RingVaccination(; efficacy = 0.7, dose_delay = when)
+        outbreak, design, when -> RingVaccination(; protection = 0.7, dose_delay = when)
     )
     state = simulate(model; rng = StableRNG(2))
     people = individuals(state)
@@ -82,7 +82,7 @@ end
     design = IndividuallyRandomised()
     model = add_design(
         outbreak, design,
-        when -> MassVaccination(; eligibility_time = when, efficacy, mode = AllOrNothingMode())
+        when -> MassVaccination(; eligibility_time = when, response = efficacy, protection = 1.0)
     )
     state = simulate(model; rng = StableRNG(3))
     table = person_table(state, design; columns = (:household,))

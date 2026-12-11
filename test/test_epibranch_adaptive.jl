@@ -36,7 +36,7 @@ using Statistics
             Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
         ]
     )
-    vaccine(efficacy) = when -> MassVaccination(; eligibility_time = when, efficacy, mode = LeakyMode())
+    vaccine(efficacy) = when -> MassVaccination(; eligibility_time = when, protection = efficacy, mode = LeakyMode())
 
     # Participants enrolled on day 0 and followed to the end share the risk of
     # the population.
@@ -91,7 +91,7 @@ end
             Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
         ]
     )
-    vaccine(efficacy) = when -> MassVaccination(; eligibility_time = when, efficacy, mode = AllOrNothingMode())
+    vaccine(efficacy) = when -> MassVaccination(; eligibility_time = when, response = efficacy, protection = 1.0)
 
     # Everyone not yet infected is enrolled on day 0 and half are vaccinated,
     # which halves the reproduction number among the rest.

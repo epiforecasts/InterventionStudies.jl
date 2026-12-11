@@ -250,7 +250,7 @@ end
         ]
     )
     model = add_design(
-        outbreak, design, when -> MassVaccination(; eligibility_time = when, efficacy = 0.6, mode = LeakyMode())
+        outbreak, design, when -> MassVaccination(; eligibility_time = when, protection = 0.6, mode = LeakyMode())
     )
     run = rng -> begin
         state = simulate(model; n_initial = 10, rng)

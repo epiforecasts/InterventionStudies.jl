@@ -26,7 +26,7 @@ using Statistics
             ),
         ]
     )
-    model = add_design(outbreak, design, when -> RingVaccination(; efficacy, dose_delay = when))
+    model = add_design(outbreak, design, when -> RingVaccination(; protection = efficacy, dose_delay = when))
 
     estimates = Float64[]
     for seed in 1:20
