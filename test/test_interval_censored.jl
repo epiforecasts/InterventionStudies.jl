@@ -41,9 +41,10 @@ using Statistics
     # of a stepped-wedge trial does at crossover, whatever its follow-up.
     crossed = DataFrame(arm = ["control"], time = [20.0], event = [false], symptomatic = [false], until = [60.0])
     @test serology_data(crossed, 10.0:10.0:60.0; follow_up = :until).lower == [20.0]
-    # A symptomatic case after the end of its follow-up is not seen.
+    # A symptomatic case after the last test of its row is not seen: rows
+    # without a case are censored there too.
     short.symptomatic .= true
-    @test serology_data(short, [20.0, 40.0, 60.0]; follow_up = :until).upper == [Inf, 25.0]
+    @test serology_data(short, [20.0, 40.0, 60.0]; follow_up = :until).upper == [Inf, Inf]
 
     # Intervals start no earlier than the entry of their row, when the row is
     # known to be uninfected.

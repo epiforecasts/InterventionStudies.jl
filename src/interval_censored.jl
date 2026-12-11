@@ -51,7 +51,7 @@ function serology_data(
         k_last = searchsortedlast(tests, until)
         last_test = k_last == 0 ? start[i] : max(start[i], tests[k_last])
         k = searchsortedfirst(tests, t)
-        if case && coalesce(table[i, observed], false) === true && t <= until
+        if case && coalesce(table[i, observed], false) === true && t <= last_test
             lower[i], upper[i], event[i] = t, t, true
         elseif case && k <= k_last
             lower[i] = k == 1 ? start[i] : max(start[i], tests[k - 1])
