@@ -173,16 +173,12 @@ function _interval_groups(rows, x, lo, hi, entry)
     )
 end
 
-# The log hazard ratio maximises the profile likelihood, the likelihood
-# maximised over the baseline. By the envelope theorem its slope is the partial
-# derivative of the likelihood at the maximising baseline. The slope can jump
-# upwards where a mass of the maximising baseline reaches zero, and the profile
-# can then have more than one local maximum. A search from 0 and a search in
-# every bracket of a grid where the slope turns from positive to negative each
-# end at a local maximum, and the one with the highest profile likelihood is
-# the estimate. A search runs Newton's method on the slope, with its derivative
-# and the standard error from central differences, and bisects the bracket on
-# the sign of the slope when a Newton step leaves it.
+# The log hazard ratio maximises the profile likelihood, whose slope is the
+# partial derivative of the likelihood at the maximising baseline. The slope
+# can jump upwards where a mass reaches zero, so the profile can have several
+# local maxima. Newton's method on the slope, bisecting a sign bracket when a
+# step leaves it, runs from 0 and in each grid bracket where the slope turns
+# from positive to negative. The highest profile likelihood is returned.
 function _interval_cox_fit(strata)
     masses = [_initial_masses(s) for s in strata]
     slope(beta) = sum(_profile_slope!(h, s, beta) for (h, s) in zip(masses, strata))
