@@ -3,22 +3,30 @@
 
 Supertype of the illness from causes other than the infection under study. In
 a test-negative study it tests negative. A new kind subtypes it and adds
-a method of [`other_illness_count`](@ref).
+a method of [`other_illness_times`](@ref).
 """
 abstract type AbstractOtherIllness end
 
 """
-    other_illness_count(illness, rng, person, vaccinated, start, stop) -> Integer
+    other_illness_times(illness, rng, person, vaccinated, start, stop) -> Vector
 
-Draw the number of illnesses of one person from the other causes of `illness`
-between `start` and `stop`. `vaccinated` is `true` for a vaccinated person, as
-[`test_negative_data`](@ref) reads it, for illness that depends on
+Draw the times of the illnesses of one person from the other causes of
+`illness` between `start` and `stop`. `vaccinated` is `true` for a vaccinated
+person, as [`test_negative_data`](@ref) reads it, for illness that depends on
 vaccination. `person` is the row of the person in the table given to
 `test_negative_data`, with all its columns, for illness that depends on
 anything else about them. Every [`AbstractOtherIllness`](@ref) defines this
 method.
 """
-function other_illness_count end
+function other_illness_times end
+
+"""
+    other_illness_count(illness, rng, person, vaccinated, start, stop) -> Integer
+
+The number of illnesses of [`other_illness_times`](@ref).
+"""
+other_illness_count(illness, rng, person, vaccinated, start, stop) =
+    length(other_illness_times(illness, rng, person, vaccinated, start, stop))
 
 # A hazard given for each day. A constant hazard is kept as a `Float64` rate.
 struct _DailyHazard
@@ -76,9 +84,11 @@ function RecurrentIllness(hazard::Union{Real, AbstractVector{<:Real}})
     return RecurrentIllness{typeof(h)}(h)
 end
 
-function other_illness_count(illness::RecurrentIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
-    expected = _cumulative_hazard(illness.hazard, stop) - _cumulative_hazard(illness.hazard, start)
-    return expected > 0 ? rand(rng, Poisson(expected)) : 0
+function other_illness_times(illness::RecurrentIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
+    low, high = _cumulative_hazard(illness.hazard, start), _cumulative_hazard(illness.hazard, stop)
+    high > low || return Float64[]
+    n = rand(rng, Poisson(high - low))
+    return sort!([_time_at(illness.hazard, low + (high - low) * rand(rng)) for _ in 1:n])
 end
 
 """
@@ -99,9 +109,9 @@ function ImmunisingIllness(hazard::Union{Real, AbstractVector{<:Real}})
     return ImmunisingIllness{typeof(h)}(h)
 end
 
-function other_illness_count(illness::ImmunisingIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
+function other_illness_times(illness::ImmunisingIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
     t = _first_illness(illness.hazard, rng)
-    return !isnan(t) && start <= t <= stop ? 1 : 0
+    return !isnan(t) && start <= t <= stop ? [t] : Float64[]
 end
 
 _other_illness(rate::Real) = RecurrentIllness(rate)
@@ -111,54 +121,75 @@ _other_illness(illness::AbstractOtherIllness) = illness
     test_negative_data(rng, table; vaccinated = :vaccinated,
                        event_time = :event_time, start = 0.0, stop,
                        other_illness, care_seeking = 1.0,
-                       exclude = nothing)
+                       exclude = nothing, columns = ())
 
 The data of a test-negative study: one row per illness tested between `start`
-and `stop`, with the columns `vaccinated` and `test_positive`.
+and `stop`, with the columns `person` (the row of the person in `table`),
+`time` (the time of the test), `vaccinated` and `test_positive`. `columns`
+names further columns of `table` to keep, such as the cluster of each person.
 
 `table` has one row per person in the population, in any form Tables.jl reads.
 `vaccinated` names the column that is `true` for vaccinated people. `event_time`
 names the time of illness with the infection under study (`missing` or `NaN`
-for none). Illness from other causes tests negative. It is drawn for each
-person from `other_illness`: an [`AbstractOtherIllness`](@ref), or a number
-for a [`RecurrentIllness`](@ref) at that constant rate, as in Lewnard
-et al. (2018).
-Each illness leads to a test with probability `care_seeking`: a number, a
-function of vaccination status, or a function of vaccination status and cause
-of illness (`true` for the infection under study, `false` for another cause).
+for none), which is the `time` of a test-positive row. Illness from other
+causes tests negative. It is drawn for each person from `other_illness`: an
+[`AbstractOtherIllness`](@ref), or a number for a [`RecurrentIllness`](@ref)
+at that constant rate, as in Lewnard et al. (2018).
+Each illness leads to a test with probability `care_seeking`: a number, or a
+function of vaccination status, of vaccination status and cause of illness
+(`true` for the infection under study, `false` for another cause), or of
+vaccination status, cause of illness and the row of the person.
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
         event_time::Symbol = :event_time, start::Real = 0.0, stop::Real,
         other_illness, care_seeking = 1.0,
-        exclude::Union{Nothing, Symbol} = nothing
+        exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     stop > start || throw(ArgumentError("stop must be after start"))
     illness = _other_illness(other_illness)
     seeks_care = _care_seeking(care_seeking)
-    vaccinated_out, positive = Bool[], Bool[]
-    for row in Tables.rows(table)
+    kept = Symbol.(collect(columns))
+    person_out, time_out, vaccinated_out, positive = Int[], Float64[], Bool[], Bool[]
+    rows = Any[]
+    function add!(i, row, t, v, is_positive)
+        push!(person_out, i)
+        push!(time_out, t)
+        push!(vaccinated_out, v)
+        push!(positive, is_positive)
+        push!(rows, row)
+    end
+    for (i, row) in enumerate(Tables.rows(table))
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
         v = Tables.getcolumn(row, vaccinated) === true
         t = Tables.getcolumn(row, event_time)
         if !ismissing(t) && !isnan(t) && start <= t <= stop &&
-                rand(rng) < seeks_care(v, true)
-            push!(vaccinated_out, v)
-            push!(positive, true)
+                rand(rng) < seeks_care(v, true, row)
+            add!(i, row, t, v, true)
         end
-        ill = other_illness_count(illness, rng, row, v, start, stop)
-        tested_other = ill > 0 ? rand(rng, Binomial(ill, seeks_care(v, false))) : 0
-        append!(vaccinated_out, fill(v, tested_other))
-        append!(positive, falses(tested_other))
+        for s in other_illness_times(illness, rng, row, v, start, stop)
+            rand(rng) < seeks_care(v, false, row) && add!(i, row, s, v, false)
+        end
     end
-    return DataFrame(vaccinated = vaccinated_out, test_positive = positive)
+    data = DataFrame(
+        person = person_out, time = time_out, vaccinated = vaccinated_out,
+        test_positive = positive
+    )
+    for name in kept
+        data[!, name] = [Tables.getcolumn(row, name) for row in rows]
+    end
+    return data
 end
 
-_care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _) -> p) :
+_care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
-_care_seeking(f) = hasmethod(f, Tuple{Bool, Bool}) ? f : (v, _) -> f(v)
+function _care_seeking(f)
+    hasmethod(f, Tuple{Bool, Bool, Any}) && return f
+    hasmethod(f, Tuple{Bool, Bool}) && return (v, positive, _) -> f(v, positive)
+    return (v, _, _) -> f(v)
+end
 
 """
     TestNegativeOddsRatio()

@@ -20,11 +20,11 @@ struct VaccineReducedIllness <: AbstractOtherIllness
     relative_rate::Float64
 end
 
-function InterventionStudies.other_illness_count(
+function InterventionStudies.other_illness_times(
         illness::VaccineReducedIllness, rng, person, vaccinated, start, stop
     )
     rate = illness.rate * (vaccinated ? illness.relative_rate : 1.0)
-    return rand(rng, Poisson(rate * (stop - start)))
+    return start .+ (stop - start) .* sort!(rand(rng, rand(rng, Poisson(rate * (stop - start)))))
 end
 
 @testset "illness from other causes" begin
@@ -65,6 +65,33 @@ end
     )
     @test count(data.vaccinated) / count(other.vax) ≈ 0.5 atol = 0.02
     @test count(.!data.vaccinated) / count(.!other.vax) ≈ 1.0 atol = 0.02
+end
+
+@testset "test time and further columns" begin
+    rng = StableRNG(3)
+    n = 20_000
+    table = DataFrame(
+        vaccinated = rand(rng, n) .< 0.5, event_time = fill(NaN, n),
+        cluster = rand(rng, 1:5, n), contact = rand(rng, n) .< 0.3
+    )
+    table.event_time[1:100] .= 25.0
+    data = test_negative_data(
+        rng, table; start = 10.0, stop = 50.0, other_illness = 0.01,
+        columns = (:cluster,),
+        care_seeking = (v, positive, row) -> row.contact ? 0.9 : 0.1
+    )
+    @test names(data) == ["person", "time", "vaccinated", "test_positive", "cluster"]
+    @test all(10.0 .<= data.time .<= 50.0)
+    @test all(==(25.0), data.time[data.test_positive])
+    @test data.cluster == table.cluster[data.person]
+    @test data.vaccinated == table.vaccinated[data.person]
+    @test count(table.contact[data.person][.!data.test_positive]) /
+        count(.!data.test_positive) ≈ 0.3 * 0.9 / (0.3 * 0.9 + 0.7 * 0.1) atol = 0.02
+    # The times follow the hazard of each day: no illness after day 2.
+    daily = test_negative_data(
+        rng, table; stop = 10.0, other_illness = RecurrentIllness([0.0, 0.2])
+    )
+    @test all(1.0 .<= daily.time[.!daily.test_positive] .<= 2.0)
 end
 
 # Lewnard, Tedijanto, Cowling and Lipsitch (2018) give the test-negative
