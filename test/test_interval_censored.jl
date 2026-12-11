@@ -137,6 +137,17 @@ end
         )
         @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), late)[1] ≈ coef atol = 1.0e-4
     end
+
+    # A small data set with an almost flat profile: the standard error comes
+    # from the curvature of the profile, not of the likelihood with the
+    # baseline held fixed, and is large.
+    flat = DataFrame(
+        arm = ["control", "intervention", "intervention", "intervention", "intervention", "intervention", "control", "control", "intervention", "intervention", "intervention", "control", "intervention", "control", "intervention"],
+        entry = [0.0, 1.6, 8.8, 4.5, 1.1, 6.1, 5.1, 11.5, 11.8, 1.8, 11.7, 9.5, 17.7, 7.2, 2.4],
+        lower = [8.4, 1.6, 8.8, 4.5, 14.0, 6.1, 5.1, 11.5, 18.7, 10.7, 23.0, 13.7, 17.7, 7.2, 2.4],
+        upper = [16.8, 10.4, 12.3, 10.2, 19.5, 10.7, 10.7, 17.5, 22.5, 14.8, 31.1, 19.4, 26.6, 15.2, 10.4],
+    )
+    @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), flat)[2] > 10
 end
 
 @testset "interval-censored Cox with exact times" begin

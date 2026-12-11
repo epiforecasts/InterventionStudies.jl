@@ -238,9 +238,12 @@ end
 # entry can leave directions in the masses without curvature, along which the
 # likelihood is linear and a Newton step has no useful length. When no Newton
 # step improves the likelihood, the step is damped with a growing ridge, which
-# tends to a step along the gradient. Returns whether the masses satisfy the
-# conditions for a maximum: no gradient in the positive masses and none
-# upwards in the masses at zero.
+# tends to a step along the gradient. The iteration runs until the gradient
+# vanishes to rounding or no step improves the likelihood: the curvature of
+# the profile comes from differences of slopes at nearby log hazard ratios,
+# which need the masses re-maximised at each. Returns whether the masses
+# satisfy the conditions for a maximum: no gradient in the positive masses and
+# none upwards in the masses at zero.
 function _maximise_masses!(h, groups, risk)
     kept = _kept_masses(groups, risk, length(h))
     for j in eachindex(h)
@@ -253,7 +256,7 @@ function _maximise_masses!(h, groups, risk)
     ll, grad, curvature = _mass_derivatives(h, groups, risk)
     for _ in 1:1000
         free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
-        _mass_violation(h, grad, free) < tolerance && return true
+        _mass_violation(h, grad, free) < 1.0e-11 && return true
         improved = false
         for damping in (0.0, 1.0e-6, 1.0e-3, 1.0, 1.0e3, 1.0e6)
             step = zeros(length(h))
