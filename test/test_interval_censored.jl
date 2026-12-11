@@ -252,9 +252,7 @@ end
     @test oc.coverage >= 0.85
 end
 
-# An event in one arm in an interval that no row of the other arm is at risk in
-# leaves the profile likelihood flat, with its supremum at an infinite log
-# hazard ratio.
+# An event in an interval where no row of the other arm is at risk.
 @testset "interval-censored Cox with no finite maximum" begin
     rows = [(arm = "intervention", lower = 4.0, upper = 5.0)]
     append!(rows, fill((arm = "intervention", lower = 3.0, upper = Inf), 13))
