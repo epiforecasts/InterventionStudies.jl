@@ -163,7 +163,6 @@ end
     @test r.lower ≈ 1 - ref[3] rtol = 1.0e-8
     @test r.upper ≈ 1 - ref[2] rtol = 1.0e-8
 
-    # One stratum gives the crude odds ratio.
     one = estimate_effect(MantelHaenszelOddsRatio(), rows[rows.stratum .== 1, :])
     @test one.effect ≈ 1 - (12 * 90) / (60 * 40)
     @test all(isnan, values(estimate_effect(MantelHaenszelOddsRatio(), rows[.!rows.vaccinated, :])))

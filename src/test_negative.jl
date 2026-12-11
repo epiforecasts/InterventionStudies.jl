@@ -188,14 +188,9 @@ end
 """
     MantelHaenszelOddsRatio(; strata)
 
-Effectiveness as one minus the Mantel-Haenszel odds ratio of vaccination among
-test-positive over test-negative people, pooled over the strata. The interval is
-Wald on the log scale, with the variance of Robins, Breslow and Greenland
-(1986). `strata` names a column of the data, such as the age group or the
-week of the test, in addition to `vaccinated` and `test_positive`. Without
-`strata` all rows form one stratum. The estimate is `NaN` when no stratum has
-both a vaccinated test-positive and an unvaccinated test-negative person, or both an
-unvaccinated test-positive and a vaccinated test-negative person.
+Effectiveness as one minus the Mantel-Haenszel odds ratio pooled over the
+strata named by the `strata` column (one stratum if `nothing`), with a Wald
+interval on the log scale. Returns `NaN` when the pooled odds ratio is not defined.
 """
 struct MantelHaenszelOddsRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
