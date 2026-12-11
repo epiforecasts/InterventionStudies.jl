@@ -173,12 +173,12 @@ function _interval_groups(rows, x, lo, hi, entry)
     )
 end
 
-# The log hazard ratio maximises the profile likelihood, whose slope is the
-# partial derivative of the likelihood at the maximising baseline. The slope
-# can jump upwards where a mass reaches zero, so the profile can have several
-# local maxima. Newton's method on the slope, bisecting a sign bracket when a
-# step leaves it, runs from 0 and in each grid bracket where the slope turns
-# from positive to negative. The highest profile likelihood is returned.
+# The log hazard ratio maximises the profile likelihood. Its slope is the
+# partial derivative of the likelihood at the maximising baseline. Because the
+# slope can jump upwards where a mass reaches zero, the profile can have several
+# local maxima. Newton's method on the slope runs from 0 and from each grid
+# bracket where the slope turns from positive to negative, bisecting a sign
+# bracket when a step leaves it. The highest profile likelihood is returned.
 function _interval_cox_fit(strata)
     masses = [_initial_masses(s) for s in strata]
     slope(beta) = sum(_profile_slope!(h, s, beta) for (h, s) in zip(masses, strata))

@@ -152,7 +152,7 @@ end
 end
 
 # The profile likelihood has two local maxima, at about 0.62 and 0.864, and the
-# slope jumps upwards between them. The maximum was found by maximising the
+# slope jumps upwards between them. I found the maximum by evaluating the
 # profile over a fine grid of log hazard ratios.
 @testset "interval-censored Cox with two local maxima of the profile" begin
     two_maxima = DataFrame(
