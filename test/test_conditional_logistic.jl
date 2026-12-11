@@ -98,3 +98,12 @@ end
     @test isequal(InterventionStudies.log_ratio_se(est, data), (NaN, NaN))
     @test isnan(estimate_effect(est, data).effect)
 end
+
+@testset "ConditionalLogistic input checks" begin
+    data = DataFrame(stratum = [1, 1], vaccinated = [true, false], test_positive = [true, true])
+    @test_throws ArgumentError estimate_effect(ConditionalLogistic(; strata = :stratum), data; level = 1.5)
+    prior_est = ConditionalLogistic(; strata = :stratum, prior = NormalPrior(1.0))
+    @test_throws ArgumentError InterventionStudies.log_ratio_se(prior_est, data)
+    # A stratum without both test-positive and test-negative people gives no posterior.
+    @test all(isnan, estimate_effect(prior_est, data))
+end
