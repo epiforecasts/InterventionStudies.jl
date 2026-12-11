@@ -1,6 +1,8 @@
 # Reference values for the interval-censored Cox model with late entry inside
-# the innermost intervals: two data sets of 150 people with their own test
-# times, 40% entering late. The likelihood is maximised directly over the log
+# the innermost intervals: four data sets of 40 to 150 people with their own
+# test times and many entering late. In the last two, the masses that a late
+# entry separates are linear combinations of others without any two being
+# covered by the same intervals with an event. The likelihood is maximised directly over the log
 # hazard ratio and log masses at every distinct time, with BFGS from two
 # starts. Run from this folder with `Rscript interval_cox_late_entry_reference.R`;
 # it rewrites the reference CSV.

@@ -188,6 +188,7 @@ function _interval_cox_fit(strata)
     converged = false
     for _ in 1:100
         g = slope(beta)
+        isfinite(g) || return NaN, NaN
         g > 0 ? (below = beta) : (above = beta)
         curvature = (slope(beta + step) - slope(beta - step)) / (2 * step)
         next = curvature < 0 ? beta + clamp(-g / curvature, -1.0, 1.0) : beta + sign(g)
@@ -214,9 +215,9 @@ end
 
 # Maximises the likelihood of one stratum over its baseline masses `h` (in
 # place) at the log hazard ratio `beta`, and returns the partial derivative in
-# `beta` there.
+# `beta` there, or `NaN` when the masses do not reach the maximum.
 function _profile_slope!(h, stratum, beta)
-    _maximise_masses!(h, stratum.groups, exp(beta))
+    _maximise_masses!(h, stratum.groups, exp(beta)) || return NaN
     cumulative = [0.0; cumsum(h)]
     slope = 0.0
     for g in stratum.groups
@@ -233,7 +234,13 @@ end
 
 # The likelihood is concave in the masses. Masses cannot be negative: Newton
 # steps run on the masses that are positive or would grow. A step is projected
-# back onto non-negative masses and halved until the likelihood rises.
+# back onto non-negative masses and halved until the likelihood rises. Late
+# entry can leave directions in the masses without curvature, along which the
+# likelihood is linear and a Newton step has no useful length. When no Newton
+# step improves the likelihood, the step is damped with a growing ridge, which
+# tends to a step along the gradient. Returns whether the masses satisfy the
+# conditions for a maximum: no gradient in the positive masses and none
+# upwards in the masses at zero.
 function _maximise_masses!(h, groups, risk)
     kept = _kept_masses(groups, risk, length(h))
     for j in eachindex(h)
@@ -242,29 +249,37 @@ function _maximise_masses!(h, groups, risk)
             h[j] = 0.0
         end
     end
+    tolerance = 1.0e-6 * sum(g.n for g in groups; init = 0)
     ll, grad, curvature = _mass_derivatives(h, groups, risk)
-    for _ in 1:200
+    for _ in 1:1000
         free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
-        isempty(free) && break
-        step = zeros(length(h))
-        step[free] = _newton_step(groups, curvature, grad, free)
-        scale = 1.0
-        trial = max.(h .+ step, 0.0)
-        new_ll = _mass_loglik(trial, groups, risk)
-        while !(new_ll >= ll) && scale > 1.0e-10
-            scale /= 2
-            trial = max.(h .+ scale .* step, 0.0)
+        _mass_violation(h, grad, free) < tolerance && return true
+        improved = false
+        for damping in (0.0, 1.0e-6, 1.0e-3, 1.0, 1.0e3, 1.0e6)
+            step = zeros(length(h))
+            step[free] = _newton_step(groups, curvature, grad, free, damping)
+            scale = 1.0
+            trial = max.(h .+ step, 0.0)
             new_ll = _mass_loglik(trial, groups, risk)
+            while !(new_ll > ll) && scale > 1.0e-10
+                scale /= 2
+                trial = max.(h .+ scale .* step, 0.0)
+                new_ll = _mass_loglik(trial, groups, risk)
+            end
+            if new_ll > ll
+                h .= trial
+                improved = true
+                break
+            end
         end
-        new_ll >= ll || break
-        change = maximum(abs, trial .- h; init = 0.0)
-        h .= trial
-        ll_old = ll
+        improved || break
         ll, grad, curvature = _mass_derivatives(h, groups, risk)
-        ll - ll_old < 1.0e-13 * max(1.0, abs(ll)) && change < 1.0e-10 * max(1.0, maximum(h)) && break
     end
-    return h
+    free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
+    return _mass_violation(h, grad, free) < tolerance
 end
+
+_mass_violation(h, grad, free) = maximum(j -> abs(grad[j]), free; init = 0.0)
 
 # Masses covered by the same intervals with an event enter the event terms
 # only through their sum, so the likelihood is linear in how that sum is
@@ -311,7 +326,7 @@ end
 # weighted graph Laplacian, solved by sparse Cholesky. A small ridge on the
 # masses, which is tridiagonal in the cumulative sums, keeps it positive
 # definite.
-function _newton_step(groups, curvature, grad, free)
+function _newton_step(groups, curvature, grad, free, damping = 0.0)
     m, nfree = length(grad), length(free)
     # node[j + 1] counts the free masses among the first j.
     node = zeros(Int, m + 1)
@@ -334,7 +349,7 @@ function _newton_step(groups, curvature, grad, free)
     information = sparse(rows, cols, values, nfree, nfree)
     differences = spdiagm(0 => [fill(2.0, nfree - 1); 1.0], 1 => fill(-1.0, nfree - 1), -1 => fill(-1.0, nfree - 1))
     # The largest entry of the information in the masses is on its diagonal.
-    ridge = 1.0e-12 * maximum(view(cumsum(covered), free))
+    ridge = max(1.0e-12, damping) * maximum(view(cumsum(covered), free))
     factor = cholesky(Symmetric(information + ridge * differences); check = false)
     while !issuccess(factor)
         ridge = 10 * max(ridge, 1.0e-12)
