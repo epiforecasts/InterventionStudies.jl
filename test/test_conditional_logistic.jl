@@ -104,6 +104,6 @@ end
     @test_throws ArgumentError estimate_effect(ConditionalLogistic(; strata = :stratum), data; level = 1.5)
     prior_est = ConditionalLogistic(; strata = :stratum, prior = NormalPrior(1.0))
     @test_throws ArgumentError InterventionStudies.log_ratio_se(prior_est, data)
-    # A stratum without both test-positive and test-negative people gives no posterior.
+    # With no test-negative person in the only stratum, the posterior is NaN.
     @test all(isnan, estimate_effect(prior_est, data))
 end
