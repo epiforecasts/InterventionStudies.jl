@@ -220,14 +220,14 @@ end
 Pair each test-positive row of `data` with up to `ratio` test-negative rows of
 the same value of the column `stratum`, each test-negative used at most once.
 Cases and test-negatives are taken in random order. A case left without a
-test-negative is dropped, as are test-negatives left unused, so a case with
+test-negative is dropped, as are test-negatives left unused. A case with
 fewer than `ratio` available keeps those it has.
 
 When the columns `person` and `time` are given, the test-negative of a person
 is never paired with a later positive test of the same person.
 
-Returns a `DataFrame` of the paired rows with the column `matched_set`, which
-numbers the matched sets. Each set lists its case first. The column can serve
+Returns a `DataFrame` of the paired rows. Its column `matched_set` numbers the
+matched sets, and each set lists its case first. The column can serve
 as the strata of an estimator.
 """
 function match_test_negatives(
