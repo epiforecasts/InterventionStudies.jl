@@ -68,6 +68,16 @@ end
     @test log(1 - r.effect) ≈ coef atol = 1.0e-4
     @test r.lower < r.effect < r.upper
 
+    # A data set on which the line search over the baseline steps to an
+    # interval with no mass: the step is rejected and the fit goes on.
+    raw = readdlm(joinpath(reference_dir, "interval_cox_individual_data.csv"), ',', Any; header = true)[1]
+    individual = DataFrame(
+        arm = string.(raw[:, 1]), lower = Float64.(raw[:, 2]),
+        upper = [u isa Real ? Float64(u) : Inf for u in raw[:, 3]],
+    )
+    individual_coef = only(readdlm(joinpath(reference_dir, "interval_cox_individual_reference.csv"), ',', Float64; header = true)[1])
+    @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(), individual)[1] ≈ individual_coef atol = 1.0e-4
+
     # A stratum shared by every row changes nothing.
     data.stratum .= 1
     @test estimate_effect(IntervalCoxHazardRatio(strata = :stratum), data).effect ≈ r.effect atol = 1.0e-8

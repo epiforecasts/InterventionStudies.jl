@@ -300,7 +300,11 @@ function _mass_loglik(h, groups, risk)
         r = g.x ? risk : 1.0
         ll -= g.n * r * (cumulative[g.a + 1] - cumulative[g.c + 1])
         g.b > 0 || continue
-        ll += g.n * log(-expm1(-r * (cumulative[g.b + 1] - cumulative[g.a + 1])))
+        # A trial step can leave no mass in an interval with an event. Rounding
+        # in the cumulative sums can then make its mass slightly negative.
+        covered = cumulative[g.b + 1] - cumulative[g.a + 1]
+        covered > 0 || return -Inf
+        ll += g.n * log(-expm1(-r * covered))
     end
     return ll
 end
