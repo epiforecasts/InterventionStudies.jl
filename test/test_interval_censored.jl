@@ -124,6 +124,19 @@ end
     )
     coef = vec(readdlm(joinpath(reference_dir, "interval_cox_entry_reference.csv"), ',', Float64; header = true)[1])[1]
     @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), data)[1] ≈ coef atol = 1.0e-4
+
+    # People with their own test times and late entries, several inside the
+    # innermost intervals.
+    raw = readdlm(joinpath(reference_dir, "interval_cox_late_entry_data.csv"), ',', Any; header = true)[1]
+    reference = readdlm(joinpath(reference_dir, "interval_cox_late_entry_reference.csv"), ',', Float64; header = true)[1]
+    for (k, coef) in zip(reference[:, 1], reference[:, 2])
+        rows = raw[:, 1] .== k
+        late = DataFrame(
+            arm = string.(raw[rows, 2]), entry = Float64.(raw[rows, 3]),
+            lower = Float64.(raw[rows, 4]), upper = [u isa Real ? Float64(u) : Inf for u in raw[rows, 5]],
+        )
+        @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), late)[1] ≈ coef atol = 1.0e-4
+    end
 end
 
 @testset "interval-censored Cox with exact times" begin

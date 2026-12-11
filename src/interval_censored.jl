@@ -177,19 +177,31 @@ end
 # maximised over the baseline. By the envelope theorem its slope is the partial
 # derivative of the likelihood at the maximising baseline. Newton's method runs
 # on that slope, with its derivative and the standard error from central
-# differences.
+# differences. The profile can have a kink where the maximising baseline
+# switches between masses (see `_kept_masses`), so the search keeps a bracket
+# on the sign of the slope and bisects it when a Newton step leaves it.
 function _interval_cox_fit(strata)
     masses = [_initial_masses(s) for s in strata]
     slope(beta) = sum(_profile_slope!(h, s, beta) for (h, s) in zip(masses, strata))
     beta, step = 0.0, 1.0e-4
-    for _ in 1:50
+    below, above = -Inf, Inf
+    converged = false
+    for _ in 1:100
         g = slope(beta)
+        g > 0 ? (below = beta) : (above = beta)
         curvature = (slope(beta + step) - slope(beta - step)) / (2 * step)
-        curvature < 0 || return NaN, NaN
-        change = clamp(-g / curvature, -1.0, 1.0)
-        beta += change
-        abs(change) < 1.0e-8 && break
+        next = curvature < 0 ? beta + clamp(-g / curvature, -1.0, 1.0) : beta + sign(g)
+        if isfinite(below) && isfinite(above) && !(below < next < above)
+            next = (below + above) / 2
+        end
+        change = next - beta
+        beta = next
+        if abs(change) < 1.0e-8 || above - below < 1.0e-8
+            converged = true
+            break
+        end
     end
+    converged || return NaN, NaN
     curvature = (slope(beta + step) - slope(beta - step)) / (2 * step)
     return beta, curvature < 0 ? 1 / sqrt(-curvature) : NaN
 end
@@ -223,9 +235,16 @@ end
 # steps run on the masses that are positive or would grow. A step is projected
 # back onto non-negative masses and halved until the likelihood rises.
 function _maximise_masses!(h, groups, risk)
+    kept = _kept_masses(groups, risk, length(h))
+    for j in eachindex(h)
+        if kept[j] != j
+            h[kept[j]] += h[j]
+            h[j] = 0.0
+        end
+    end
     ll, grad, curvature = _mass_derivatives(h, groups, risk)
     for _ in 1:200
-        free = findall(j -> h[j] > 0 || grad[j] > 0, eachindex(h))
+        free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
         isempty(free) && break
         step = zeros(length(h))
         step[free] = _newton_step(groups, curvature, grad, free)
@@ -245,6 +264,44 @@ function _maximise_masses!(h, groups, risk)
         ll - ll_old < 1.0e-13 * max(1.0, abs(ll)) && change < 1.0e-10 * max(1.0, maximum(h)) && break
     end
     return h
+end
+
+# Masses covered by the same intervals with an event enter the event terms
+# only through their sum, so the likelihood is linear in how that sum is
+# shared between them and its maximum puts all of it on the mass with the
+# largest gradient from the terms for survival. Late entry puts such masses
+# inside one interval, and Newton steps between them would have no curvature.
+# Each mass is mapped to the one that is kept for its set of intervals. A set
+# is identified by a sum of pseudo-random integer weights of its intervals,
+# exact in wrapping integer arithmetic.
+function _kept_masses(groups, risk, m)
+    signature = zeros(UInt64, m + 1)
+    survival = zeros(m + 1)
+    for (i, g) in enumerate(groups)
+        r = g.x ? risk : 1.0
+        survival[g.c + 1] -= g.n * r
+        survival[g.a + 1] += g.n * r
+        g.b > 0 || continue
+        weight = _interval_weight(i)
+        signature[g.a + 1] += weight
+        signature[g.b + 1] -= weight
+    end
+    cumsum!(signature, signature)
+    cumsum!(survival, survival)
+    best = Dict{UInt64, Int}()
+    for j in 1:m
+        k = get(best, signature[j], j)
+        survival[j] > survival[k] && (k = j)
+        best[signature[j]] = k
+    end
+    return [best[signature[j]] for j in 1:m]
+end
+
+function _interval_weight(i)
+    z = UInt64(i) * 0x9e3779b97f4a7c15
+    z = (z ⊻ (z >> 30)) * 0xbf58476d1ce4e5b9
+    z = (z ⊻ (z >> 27)) * 0x94d049bb133111eb
+    return z ⊻ (z >> 31)
 end
 
 # The Newton step in the free masses. A group adds its curvature times a block
