@@ -267,3 +267,44 @@ function match_test_negatives(
     result.matched_set = sets
     return result
 end
+
+"""
+    MantelHaenszelOddsRatio(; strata)
+
+Effectiveness as one minus the Mantel-Haenszel odds ratio pooled over the
+strata named by the `strata` column (one stratum if `nothing`), with a Wald
+interval on the log scale. Returns `NaN` when the pooled odds ratio is not defined.
+"""
+struct MantelHaenszelOddsRatio <: AbstractEstimator
+    strata::Union{Nothing, Symbol}
+end
+
+MantelHaenszelOddsRatio(; strata::Union{Nothing, Symbol} = nothing) =
+    MantelHaenszelOddsRatio(strata)
+
+estimate_effect(est::MantelHaenszelOddsRatio, data; level::Real = 0.95) =
+    _effect_interval(log_ratio_se(est, data)..., level)
+
+function log_ratio_se(est::MantelHaenszelOddsRatio, data)
+    columns = Tables.columntable(data)
+    v, pos = collect(Bool, columns.vaccinated), collect(Bool, columns.test_positive)
+    strata = _strata_rows(_groups(columns, est.strata, length(v)))
+    R = S = PR = PS_QR = QS = 0.0
+    for rows in strata
+        a = count(i -> v[i] && pos[i], rows)
+        b = count(i -> v[i] && !pos[i], rows)
+        c = count(i -> !v[i] && pos[i], rows)
+        d = count(i -> !v[i] && !pos[i], rows)
+        n = a + b + c + d
+        r, s = a * d / n, b * c / n
+        p, q = (a + d) / n, (b + c) / n
+        R += r
+        S += s
+        PR += p * r
+        PS_QR += p * s + q * r
+        QS += q * s
+    end
+    (R > 0 && S > 0) || return (NaN, NaN)
+    variance = PR / (2 * R^2) + PS_QR / (2 * R * S) + QS / (2 * S^2)
+    return (log(R) - log(S), sqrt(variance))
+end

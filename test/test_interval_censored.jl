@@ -151,6 +151,19 @@ end
     @test !(InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), flat)[2] <= 10)
 end
 
+# The profile likelihood has two local maxima, at about 0.62 and 0.864, and the
+# slope jumps upwards between them. I found the maximum by evaluating the
+# profile over a fine grid of log hazard ratios.
+@testset "interval-censored Cox with two local maxima of the profile" begin
+    two_maxima = DataFrame(
+        arm = ["intervention", "control", "intervention", "intervention", "control", "control", "intervention", "control", "intervention", "intervention", "control", "control", "control", "control"],
+        entry = [3.8, 0.0, 0.0, 10.9, 0.0, 8.2, 0.0, 0.0, 5.6, 0.0, 8.6, 0.0, 0.5, 0.0],
+        lower = [12.9, 13.2, 1.4, 18.8, 9.0, 21.6, 2.8, 11.7, 18.7, 10.8, 18.8, 10.1, 4.1, 1.6],
+        upper = [17.1, 23.2, 7.7, 27.3, 12.8, 29.6, 9.9, 19.7, 28.6, 14.8, 22.4, Inf, 7.0, Inf],
+    )
+    @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), two_maxima)[1] ≈ 0.864 atol = 2.0e-3
+end
+
 @testset "interval-censored Cox with exact times" begin
     rng = StableRNG(7)
     arm = [isodd(i) ? "intervention" : "control" for i in 1:2000]
@@ -250,4 +263,18 @@ end
     @test oc.n_analysed >= 30
     @test abs(oc.bias) < 0.03
     @test oc.coverage >= 0.85
+end
+
+# An event in an interval where no row of the other arm is at risk.
+@testset "interval-censored Cox with no finite maximum" begin
+    rows = [(arm = "intervention", lower = 4.0, upper = 5.0)]
+    append!(rows, fill((arm = "intervention", lower = 3.0, upper = Inf), 13))
+    append!(rows, fill((arm = "control", lower = 0.0, upper = 1.0), 4))
+    append!(rows, fill((arm = "control", lower = 1.0, upper = 2.0), 4))
+    append!(rows, fill((arm = "control", lower = 3.0, upper = Inf), 6))
+    data = DataFrame(rows)
+    for data in (data, transform(data, :arm => ByRow(a -> a == "control" ? "intervention" : "control") => :arm))
+        result = estimate_effect(IntervalCoxHazardRatio(), data)
+        @test all(isnan, result)
+    end
 end

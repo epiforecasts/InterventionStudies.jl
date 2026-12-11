@@ -1,0 +1,1 @@
+`MantelHaenszelOddsRatio` estimates effectiveness from stratified test-negative data as one minus the Mantel-Haenszel odds ratio, with the variance of Robins, Breslow and Greenland, and defines `log_ratio_se`.
