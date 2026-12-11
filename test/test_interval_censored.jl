@@ -48,6 +48,21 @@ end
     )
 end
 
+# With common test times, as `serology_data` gives them, intervals share their
+# endpoints and the model is a binomial GLM with a complementary log-log link.
+@testset "interval-censored Cox against a grouped-time GLM" begin
+    reference_dir = joinpath(@__DIR__, "reference")
+    raw = readdlm(joinpath(reference_dir, "interval_cox_grouped_data.csv"), ',', Any; header = true)[1]
+    data = DataFrame(
+        arm = replace.(string.(raw[:, 1]), "\"" => ""), lower = Float64.(raw[:, 2]),
+        upper = [u isa Real ? Float64(u) : Inf for u in raw[:, 3]],
+    )
+    coef, se = vec(readdlm(joinpath(reference_dir, "interval_cox_grouped_reference.csv"), ',', Float64; header = true)[1])
+    fit = InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(), data)
+    @test fit[1] ≈ coef atol = 1.0e-6
+    @test fit[2] ≈ se rtol = 0.01
+end
+
 @testset "interval-censored Cox with exact times" begin
     rng = StableRNG(7)
     arm = [isodd(i) ? "intervention" : "control" for i in 1:2000]
