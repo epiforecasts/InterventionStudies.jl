@@ -27,8 +27,9 @@ person infected without symptoms from one never infected: both test negative
 at that test and have no symptoms. A row is therefore censored at its last
 test unless it has a case found by then. `follow_up` names a column with the
 end of follow-up of each row, so that its last test is the last of
-`test_times` up to then. Without it, a row without a case is followed to its
-`time` and a case to the last of `test_times`.
+`test_times` up to then. A row without a case is followed no further than its
+`time`, where it leaves the risk set. Without `follow_up`, a row without a case
+is followed to its `time` and a case to the last of `test_times`.
 """
 function serology_data(
         data, test_times::AbstractVector{<:Real}; observed::Symbol = :symptomatic,
@@ -45,7 +46,9 @@ function serology_data(
     for i in 1:n
         t = Float64(table.time[i])
         case = table.event[i]
-        until = follow_up === nothing ? (case ? last(tests) : t) : Float64(table[i, follow_up])
+        # A row without a case leaves the risk set at its time.
+        until = follow_up === nothing ? (case ? last(tests) : t) :
+            (case ? Float64(table[i, follow_up]) : min(Float64(table[i, follow_up]), t))
         # The last test of the row, or its start when it has none.
         k_last = searchsortedlast(tests, until)
         last_test = k_last == 0 ? start[i] : max(start[i], tests[k_last])

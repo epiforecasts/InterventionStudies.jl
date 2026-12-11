@@ -34,6 +34,10 @@ using Statistics
     @test s.lower == [20.0, 20.0]
     @test s.upper == [Inf, Inf]
     @test s.event == [false, false]
+    # A row without a case leaves the risk set at its time, as the control row
+    # of a stepped-wedge trial does at crossover, whatever its follow-up.
+    crossed = DataFrame(arm = ["control"], time = [20.0], event = [false], symptomatic = [false], until = [60.0])
+    @test serology_data(crossed, 10.0:10.0:60.0; follow_up = :until).lower == [20.0]
     # A symptomatic case after the end of its follow-up is not seen.
     short.symptomatic .= true
     @test serology_data(short, [20.0, 40.0, 60.0]; follow_up = :until).upper == [Inf, 25.0]
