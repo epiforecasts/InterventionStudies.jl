@@ -28,7 +28,7 @@ end
     design = ClusterRandomised(; coverage)
     # People are numbered by community, so ten cases start each outbreak.
     seeds = [c * m + i for c in 0:(k - 1) for i in 1:10]
-    model = add_design(outbreak, design, when -> MassVaccination(; eligibility_time = when, efficacy, mode = AllOrNothingMode()))
+    model = add_design(outbreak, design, when -> MassVaccination(; eligibility_time = when, response = efficacy, protection = 1.0))
 
     effects = Dict(e => Float64[] for e in (:overall, :total, :indirect, :direct))
     for seed in 1:12

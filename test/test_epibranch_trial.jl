@@ -10,7 +10,7 @@ function homogeneous_trial(design; efficacy, mode, n = 3000, r0 = 2.0)
             Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
         ]
     )
-    return add_design(base, design, when -> MassVaccination(; eligibility_time = when, efficacy, mode))
+    return add_design(base, design, when -> MassVaccination(; eligibility_time = when, protection = efficacy, mode))
 end
 
 @testset "EpiBranch trial with a Cox analysis" begin
@@ -31,7 +31,7 @@ end
                 Transition(:symptomatic; from = :infection, delay = 0.0, probability = 0.5),
             ]
         ),
-        design, when -> MassVaccination(; eligibility_time = when, efficacy = 0.6, mode = LeakyMode())
+        design, when -> MassVaccination(; eligibility_time = when, protection = 0.6, mode = LeakyMode())
     )
     s = simulate(symptomatic; n_initial = 5, rng = StableRNG(3))
     kept = trial_data(s, design; end_of_follow_up = 100.0, columns = (:symptomatic,))

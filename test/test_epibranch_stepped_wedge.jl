@@ -18,7 +18,7 @@ using Statistics
         attributes = groups(20; key = :community)
     )
     design = SteppedWedge(steps = 4, first_step = 3.0, step_length = 3.0)
-    model = add_design(outbreak, design, when -> MassVaccination(; eligibility_time = when, efficacy, mode = LeakyMode()))
+    model = add_design(outbreak, design, when -> MassVaccination(; eligibility_time = when, protection = efficacy, mode = LeakyMode()))
     estimates = Float64[]
     for seed in 1:10
         state = simulate(model; n_initial = 20, rng = StableRNG(seed))

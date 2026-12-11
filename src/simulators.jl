@@ -21,7 +21,7 @@ individual)` callable returning the intervention time of each person:
 
 ```julia
 add_design(model, IndividuallyRandomised(),
-    when -> MassVaccination(; eligibility_time = when, efficacy = 0.6))
+    when -> MassVaccination(; eligibility_time = when, protection = 0.6))
 ```
 
 For [`Rings`](@ref) the callable returns the delay from enrolment, the

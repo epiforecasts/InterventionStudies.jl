@@ -19,7 +19,7 @@ end
 @testset "EpiBranch trial against final size" begin
     efficacy, r0, n = 0.6, 2.0, 3000
     design = IndividuallyRandomised()
-    for (all_or_nothing, mode) in ((false, LeakyMode()), (true, AllOrNothingMode()))
+    for all_or_nothing in (false, true)
         base = ModelSpec(
             HomogeneousProcess(; transmission_rate = r0, population_size = n);
             progression = [
@@ -29,7 +29,12 @@ end
                 ),
             ]
         )
-        model = add_design(base, design, when -> MassVaccination(; eligibility_time = when, efficacy, mode))
+        # An all-or-nothing vaccine protects a share `efficacy` fully; a leaky one
+        # reduces the hazard of everyone vaccinated by `efficacy`.
+        vaccine = all_or_nothing ?
+            (when -> MassVaccination(; eligibility_time = when, response = efficacy, protection = 1.0)) :
+            (when -> MassVaccination(; eligibility_time = when, protection = efficacy, mode = LeakyMode()))
+        model = add_design(base, design, vaccine)
         ratio, hazard = Float64[], Float64[]
         for seed in 1:80
             state = simulate(model; n_initial = 10, rng = StableRNG(seed))
