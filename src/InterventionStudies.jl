@@ -8,7 +8,7 @@ from any model that can write one.
 module InterventionStudies
 
 using DataFrames: DataFrame, nrow
-using LinearAlgebra: Symmetric, cholesky, issuccess, logdet
+using LinearAlgebra: LAPACKException, SingularException, Symmetric, cholesky, issuccess, logdet
 using SparseArrays: sparse, spdiagm
 using SpecialFunctions: loggamma
 using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile

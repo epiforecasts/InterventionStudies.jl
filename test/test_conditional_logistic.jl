@@ -86,3 +86,15 @@ end
     @test_throws ArgumentError NormalPrior(0)
     @test_throws ArgumentError UniformOddsRatioPrior(2, 1)
 end
+
+@testset "ConditionalLogistic with a covariate collinear with vaccination" begin
+    data = DataFrame(
+        stratum = repeat(1:6; inner = 4), vaccinated = repeat([true, false, true, false], 6),
+        test_positive = repeat([true, true, false, false], 6)
+    )
+    data.vaccinated[[1, 5, 9]] .= false
+    data.dose = Float64.(data.vaccinated)
+    est = ConditionalLogistic(; strata = :stratum, covariates = [:dose])
+    @test isequal(InterventionStudies.log_ratio_se(est, data), (NaN, NaN))
+    @test isnan(estimate_effect(est, data).effect)
+end
