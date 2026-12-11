@@ -186,6 +186,7 @@ function _interval_cox_fit(strata)
         sum(_mass_loglik(h, s.groups, exp(beta)) for (h, s) in zip(masses, strata)) : NaN
     step = 1.0e-4
     function search(beta, below, above)
+        converged = false
         for _ in 1:100
             g = slope(beta)
             isfinite(g) || return NaN
@@ -197,9 +198,12 @@ function _interval_cox_fit(strata)
             end
             change = next - beta
             beta = next
-            (abs(change) < 1.0e-8 || above - below < 1.0e-8) && return beta
+            if abs(change) < 1.0e-8 || above - below < 1.0e-8
+                converged = true
+                break
+            end
         end
-        return NaN
+        return converged ? beta : NaN
     end
     grid = -5.0:0.25:5.0
     slopes = [slope(b) for b in grid]
