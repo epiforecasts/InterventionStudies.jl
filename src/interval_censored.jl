@@ -238,12 +238,13 @@ end
 # entry can leave directions in the masses without curvature, along which the
 # likelihood is linear and a Newton step has no useful length. When no Newton
 # step improves the likelihood, the step is damped with a growing ridge, which
-# tends to a step along the gradient. The iteration runs until the gradient
-# vanishes to rounding or no step improves the likelihood: the curvature of
-# the profile comes from differences of slopes at nearby log hazard ratios,
-# which need the masses re-maximised at each. Returns whether the masses
-# satisfy the conditions for a maximum: no gradient in the positive masses and
-# none upwards in the masses at zero.
+# tends to a step along the gradient. Damped steps are tried only while the
+# gradient is above `tolerance`. Below it, Newton steps still run until their
+# gain falls to 1e-12 of the likelihood: the curvature of the profile comes
+# from differences of slopes at nearby log hazard ratios, which need the
+# masses re-maximised at each. Returns whether the masses satisfy the conditions for a
+# maximum to `tolerance`: no gradient in the positive masses and none upwards
+# in the masses at zero.
 function _maximise_masses!(h, groups, risk)
     kept = _kept_masses(groups, risk, length(h))
     for j in eachindex(h)
@@ -256,15 +257,19 @@ function _maximise_masses!(h, groups, risk)
     ll, grad, curvature = _mass_derivatives(h, groups, risk)
     for _ in 1:1000
         free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
-        _mass_violation(h, grad, free) < 1.0e-11 && return true
+        violation = _mass_violation(h, grad, free)
+        violation == 0 && return true
         improved = false
         for damping in (0.0, 1.0e-6, 1.0e-3, 1.0, 1.0e3, 1.0e6)
+            damping > 0 && violation < tolerance && break
             step = zeros(length(h))
             step[free] = _newton_step(groups, curvature, grad, free, damping)
             scale = 1.0
+            # Steps below the rounding of the masses cannot change them.
+            smallest = eps() * maximum(h; init = 0.0) / maximum(abs, step; init = 0.0)
             trial = max.(h .+ step, 0.0)
             new_ll = _mass_loglik(trial, groups, risk)
-            while !(new_ll > ll) && scale > 1.0e-10
+            while !(new_ll > ll) && scale > max(1.0e-10, smallest)
                 scale /= 2
                 trial = max.(h .+ scale .* step, 0.0)
                 new_ll = _mass_loglik(trial, groups, risk)
@@ -276,7 +281,9 @@ function _maximise_masses!(h, groups, risk)
             end
         end
         improved || break
+        ll_old = ll
         ll, grad, curvature = _mass_derivatives(h, groups, risk)
+        violation < tolerance && ll - ll_old <= 1.0e-12 * abs(ll) && break
     end
     free = findall(j -> kept[j] == j && (h[j] > 0 || grad[j] > 0), eachindex(h))
     return _mass_violation(h, grad, free) < tolerance
