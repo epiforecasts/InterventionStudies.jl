@@ -1,23 +1,3 @@
-# One row per person: the last row of the person, entering when their first row
-# does.
-function _merge_person_rows(table, entry, person)
-    last_row = Dict{Any, Int}()
-    first_entry = Dict{Any, Float64}()
-    for (i, p) in enumerate(table[!, person])
-        if haskey(last_row, p)
-            table.time[last_row[p]] == table[i, entry] ||
-                throw(ArgumentError("the rows of a person must follow on from each other"))
-            last_row[p] = i
-        else
-            last_row[p] = i
-            first_entry[p] = table[i, entry]
-        end
-    end
-    merged = table[sort!(collect(values(last_row))), :]
-    merged[!, entry] = [first_entry[p] for p in merged[!, person]]
-    return merged
-end
-
 """
     serology_data(data, test_times; observed = :symptomatic, entry = nothing, crossover = nothing,
                   person = nothing, follow_up = nothing)
@@ -41,14 +21,12 @@ known uninfected at its entry, as after a test at enrolment, so its intervals
 start no earlier than its entry. Data with an entry column are analysed with
 `IntervalCoxHazardRatio(entry = :entry)`.
 
-In a stepped-wedge trial a test can fall between the entry of the control row
-and the entry of the intervention row of a person, so that an infection found
-at it may have happened in either. `crossover` and `person` name the columns
-with the crossover time and the identity of the person, as
-[`analysis_data`](@ref) gives them. The rows of a person are then merged into one, from the first entry to the end of the last
-row, with the `crossover` column kept. Analyse the result with
-`IntervalCoxHazardRatio(entry = :entry, crossover = :crossover)`. The rows
-of a person must follow on from each other, so `count_from` of
+`crossover` and `person` name the columns with the crossover time and the
+identity of the person, as [`analysis_data`](@ref) gives them. The rows of a
+person are merged into one, from the first entry to the end of the last row,
+with the `crossover` column kept, for
+`IntervalCoxHazardRatio(entry = :entry, crossover = :crossover)`. The rows of
+a person must follow on from each other, so `count_from` of
 [`analysis_data`](@ref) must be zero.
 
 Follow-up of each row ends at its last test. After it, a trial cannot tell a
@@ -72,7 +50,20 @@ function serology_data(
     crossover !== nothing && entry === nothing &&
         throw(ArgumentError("crossover needs entry"))
     table = DataFrame(data; copycols = true)
-    crossover === nothing || (table = _merge_person_rows(table, entry, person))
+    if crossover !== nothing
+        last_row, first_entry = Dict{Any, Int}(), Dict{Any, Float64}()
+        for (i, p) in enumerate(table[!, person])
+            if haskey(last_row, p)
+                table.time[last_row[p]] == table[i, entry] ||
+                    throw(ArgumentError("the rows of a person must follow on from each other"))
+            else
+                first_entry[p] = table[i, entry]
+            end
+            last_row[p] = i
+        end
+        table = table[sort!(collect(values(last_row))), :]
+        table[!, entry] = [first_entry[p] for p in table[!, person]]
+    end
     n = nrow(table)
     start = entry === nothing ? zeros(n) : Float64.(table[!, entry])
     lower, upper, event = Vector{Float64}(undef, n), Vector{Float64}(undef, n), Vector{Bool}(undef, n)
@@ -159,7 +150,6 @@ end
 function log_ratio_se(est::IntervalCoxHazardRatio, data)
     columns = Tables.columntable(data)
     n = length(columns.arm)
-    # The time from which each row has the intervention hazard.
     cross = est.crossover === nothing ?
         [string(a) == "intervention" ? -Inf : Inf for a in columns.arm] :
         Float64.(Tables.getcolumn(columns, est.crossover))
@@ -172,7 +162,6 @@ function log_ratio_se(est::IntervalCoxHazardRatio, data)
     all(@. entry < lo || (entry == lo && lo < hi)) ||
         throw(ArgumentError("every row must enter the risk set by its lower, and before an event at a known time"))
     event = isfinite.(hi)
-    # An event at a known time at the crossover is in the control period.
     if !any(event .& (hi .> cross)) || !any(event .& ((lo .< cross) .| (hi .<= cross)))
         return (NaN, NaN)
     end
@@ -197,7 +186,6 @@ function _interval_groups(rows, cross, lo, hi, entry)
         push!(endpoints, (lo[i], exact ? 0 : 2))
         isfinite(hi[i]) && push!(endpoints, (hi[i], 1))
         isfinite(entry[i]) && push!(endpoints, (entry[i], 1))
-        # A crossover inside an interval splits it into a part for each hazard.
         if lo[i] < cross[i] < hi[i] && isfinite(cross[i])
             push!(endpoints, (cross[i], 1), (cross[i], 2))
         end
@@ -284,7 +272,6 @@ function _profile_slope!(h, stratum, beta)
     slope = 0.0
     r = exp(beta)
     for g in stratum.groups
-        # The masses with the intervention hazard are those after the first `s`.
         slope -= g.n * r * _treated(cumulative, g.c, g.a, g.s)
         if g.b > 0
             delta = _hazard(cumulative, g.a, g.b, g.s, r)
@@ -294,11 +281,10 @@ function _profile_slope!(h, stratum, beta)
     return slope
 end
 
-# The sum of the masses after the first `lo` and up to the first `hi` that have
-# the intervention hazard, those after the first `s`.
+# Sum of the intervention-hazard masses (after the first `s`) in `lo`..`hi`.
 _treated(cumulative, lo, hi, s) = cumulative[max(hi, s) + 1] - cumulative[max(lo, s) + 1]
 
-# The same masses summed with the hazard ratio `r` on those after the first `s`.
+# Hazard of `lo`..`hi` with ratio `r` on the masses after the first `s`.
 _hazard(cumulative, lo, hi, s, r) =
     cumulative[min(hi, s) + 1] - cumulative[min(lo, s) + 1] + r * _treated(cumulative, lo, hi, s)
 
@@ -379,8 +365,6 @@ function _newton_step(groups, curvature, grad, free, risk, damping = 0.0)
         covered[g.a + 1] += c
         covered[mid + 1] += c * (risk^2 - 1)
         covered[g.b + 1] -= c * risk^2
-        # The hazard of the interval is a combination of the cumulative sums at
-        # its start, at the crossover and at its end.
         nodes = (node[g.a + 1], node[mid + 1], node[g.b + 1])
         weights = (-1.0, 1 - risk, risk)
         for (p, u) in zip(nodes, weights), (q, v) in zip(nodes, weights)
