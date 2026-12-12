@@ -14,11 +14,11 @@ order. Efficacy is `1 - exp(coefficient[1])`. Strata with only test-positive
 or only test-negative participants hold no information and are left out; the
 function is zero when no stratum remains.
 
-The returned function accepts any real element type, so that automatic
-differentiation, such as ForwardDiff.jl, gives its gradient and Hessian. Each
+The returned function accepts any real element type, so automatic
+differentiation, such as ForwardDiff.jl, can give its gradient and Hessian. Each
 stratum denominator uses the recursion of Gail, Lubin and Rubinstein (1981),
 scaled to keep strata with hundreds of cases within floating-point range.
-Fitting is left to the caller: the documentation shows a maximum likelihood fit
+The caller does the fitting: the documentation shows a maximum likelihood fit
 with Optim.jl and a Bayesian fit with Turing.jl.
 """
 function conditional_loglikelihood(data; strata::Symbol, covariates = Symbol[])

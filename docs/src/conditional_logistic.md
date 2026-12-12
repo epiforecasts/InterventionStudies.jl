@@ -1,8 +1,8 @@
 # Conditional logistic regression
 
-For test-negative data in strata, such as sites, weeks or age bands, the odds of vaccination among test-positive over test-negative participants can be estimated within strata, with no parameter for the stratum itself. [`conditional_loglikelihood`](@ref) gives the exact conditional log-likelihood, the one that `survival::clogit(method = "exact")` maximises in R, as a function of the coefficient vector. The package gives the likelihood and leaves the fitting to you, so that any optimiser or sampler can use it. Each example below wraps its fit in a small estimator, which works with [`operating_characteristics`](@ref) like any other.
+For test-negative data in strata, such as sites, weeks or age bands, the odds of vaccination among test-positive over test-negative participants can be estimated within strata, with no parameter for the stratum itself. [`conditional_loglikelihood`](@ref) gives the exact conditional log-likelihood, the one that `survival::clogit(method = "exact")` maximises in R, as a function of the coefficient vector. Because the package supplies only the likelihood, any optimiser or sampler can use it. Each example below wraps its fit in a small estimator, which works with [`operating_characteristics`](@ref) like any other.
 
-The data have one row per tested participant, with the columns `vaccinated` and `test_positive`, a stratum column and any covariates. The first coefficient is the log odds ratio of vaccination, followed by one for each covariate, and efficacy is one minus the odds ratio. The function accepts any real element type, so ForwardDiff.jl differentiates it.
+The data have one row per tested participant, with the columns `vaccinated` and `test_positive`, a stratum column and any covariates. The first coefficient is the log odds ratio of vaccination, followed by one for each covariate, and efficacy is one minus the odds ratio. Because the function accepts any real element type, ForwardDiff.jl can differentiate it.
 
 The examples use data from a model with a different baseline odds of testing positive in each of 150 strata, a vaccine efficacy of 0.6 and an effect of age.
 

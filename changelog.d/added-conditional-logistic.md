@@ -1,1 +1,1 @@
-`conditional_loglikelihood` gives the exact conditional log-likelihood of stratified test-negative data as a function of the coefficient vector, which ForwardDiff.jl can differentiate. The documentation fits it by maximum likelihood with Optim.jl and by Bayesian inference with Turing.jl.
+`conditional_loglikelihood` gives the exact conditional log-likelihood of stratified test-negative data as a function of the coefficient vector. ForwardDiff.jl can differentiate it. The documentation fits it by maximum likelihood with Optim.jl and by Bayesian inference with Turing.jl.
