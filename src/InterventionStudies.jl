@@ -20,7 +20,7 @@ export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, Ste
 export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
-export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
+export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio, cox_loglikelihood
 export IntervalCoxHazardRatio, serology_data
 export InverseVarianceMeta
 export AbstractFrailty, LogNormalFrailty, GammaFrailty

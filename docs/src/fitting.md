@@ -1,0 +1,131 @@
+# Fitting a model to a study
+
+InterventionStudies.jl computes the estimators that are a formula on counts, such as [`AttackRateRatio`](@ref) and [`TestNegativeOddsRatio`](@ref). A model that has to be fitted is better fitted by a package made for it. For a Cox model the package gives the likelihood, [`cox_loglikelihood`](@ref), and this page shows three ways to fit it. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref), so that [`operating_characteristics`](@ref) can run it over many simulated trials.
+
+## A trial at four sites
+
+The trial below enrols 300 people at each of four sites, half of them into each arm. Each site has its own baseline hazard of infection, and the intervention reduces the hazard by 60%.
+
+```@example fitting
+using InterventionStudies, DataFrames, Distributions, StableRNGs, Statistics
+
+function site_trial(rng; n_sites = 4, n_per_site = 300, efficacy = 0.6, follow_up = 30.0)
+    data = DataFrame(site = Int[], arm = String[], time = Float64[], event = Bool[])
+    for site in 1:n_sites
+        hazard = rand(rng, Gamma(4, 0.01))
+        for i in 1:n_per_site
+            arm = isodd(i) ? "intervention" : "control"
+            rate = arm == "intervention" ? (1 - efficacy) * hazard : hazard
+            t = rand(rng, Exponential(1 / rate))
+            push!(data, (site, arm, min(t, follow_up), t <= follow_up))
+        end
+    end
+    return data
+end
+
+data = site_trial(StableRNG(1))
+first(data, 3)
+```
+
+The two estimators fitted by maximum likelihood turn a log hazard ratio and its standard error into an efficacy with a Wald interval:
+
+```@example fitting
+function wald(beta, se, level)
+    z = quantile(Normal(), (1 + level) / 2)
+    return (effect = 1 - exp(beta), lower = 1 - exp(beta + z * se), upper = 1 - exp(beta - z * se))
+end
+nothing # hide
+```
+
+## Survival.jl
+
+[Survival.jl](https://github.com/JuliaStats/Survival.jl) fits a Cox model with `coxph`, which takes no strata: the fit below has one baseline hazard for all four sites.
+
+```@example fitting
+using Survival, StatsModels
+
+struct SurvivalCox <: AbstractEstimator end
+
+function InterventionStudies.estimate_effect(::SurvivalCox, data; level = 0.95)
+    d = DataFrame(
+        event = EventTime.(data.time, data.event),
+        intervention = Float64.(data.arm .== "intervention"),
+    )
+    model = coxph(@formula(event ~ intervention), d)
+    return wald(only(coef(model)), only(stderror(model)), level)
+end
+
+estimate_effect(SurvivalCox(), data)
+```
+
+## Maximum likelihood with Optim.jl
+
+[`cox_loglikelihood`](@ref) gives a function of the log hazard ratio, here with a baseline hazard for each site. [Optim.jl](https://github.com/JuliaNLSolvers/Optim.jl) maximises it, and the observed information from [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl) gives the standard error.
+
+```@example fitting
+using Optim, ForwardDiff
+using ADTypes: AutoForwardDiff
+
+struct MaximumLikelihoodCox <: AbstractEstimator
+    strata::Symbol
+end
+
+function InterventionStudies.estimate_effect(est::MaximumLikelihoodCox, data; level = 0.95)
+    loglik = cox_loglikelihood(data; strata = est.strata)
+    fit = optimize(b -> -loglik(only(b)), [0.0], Newton(); autodiff = AutoForwardDiff())
+    beta = only(Optim.minimizer(fit))
+    information = -ForwardDiff.derivative(b -> ForwardDiff.derivative(loglik, b), beta)
+    return wald(beta, 1 / sqrt(information), level)
+end
+
+estimate_effect(MaximumLikelihoodCox(:site), data)
+```
+
+## Bayesian inference with Turing.jl
+
+The same likelihood enters a [Turing.jl](https://turinglang.org) model through `@addlogprob!`, with a prior on the log hazard ratio. The estimate is the posterior median of the efficacy, with a credible interval from the quantiles of the posterior.
+
+```@example fitting
+using Turing
+
+@model function cox_model(loglik, prior)
+    beta ~ prior
+    Turing.@addlogprob! loglik(beta)
+end
+
+struct BayesianCox{P <: UnivariateDistribution} <: AbstractEstimator
+    strata::Symbol
+    prior::P
+end
+
+function InterventionStudies.estimate_effect(est::BayesianCox, data; level = 0.95)
+    loglik = cox_loglikelihood(data; strata = est.strata)
+    chain = sample(cox_model(loglik, est.prior), NUTS(), 1000; progress = false)
+    efficacy = 1 .- exp.(vec(chain[:beta]))
+    tail = (1 - level) / 2
+    return (effect = median(efficacy), lower = quantile(efficacy, tail), upper = quantile(efficacy, 1 - tail))
+end
+
+estimate_effect(BayesianCox(:site, Normal(0, 1)), data)
+```
+
+## Comparing the fits over many trials
+
+[`operating_characteristics`](@ref) runs each estimator on simulated trials and reports its bias, root mean squared error, interval coverage and power for the true efficacy of 0.6.
+
+```@example fitting
+estimators = [
+    "Survival.jl, no strata" => SurvivalCox(),
+    "Optim.jl, strata" => MaximumLikelihoodCox(:site),
+    "Turing.jl, strata" => BayesianCox(:site, Normal(0, 1)),
+]
+results = DataFrame(
+    [
+        (; fit = name, operating_characteristics(rng -> estimate_effect(est, site_trial(rng)), 100;
+            truth = 0.6, rng = StableRNG(3))...)
+        for (name, est) in estimators
+    ]
+)
+```
+
+The fit without strata is biased towards no effect, and its interval covers the true efficacy less often than the nominal 95%: pooling sites with different baseline hazards attenuates the hazard ratio of a Cox model. Both fits with a baseline hazard for each site recover the efficacy.

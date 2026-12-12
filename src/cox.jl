@@ -53,14 +53,7 @@ function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
 end
 
 function log_ratio_se(est::CoxHazardRatio, data)
-    columns = Tables.columntable(data)
-    x = [string(a) == "intervention" for a in columns.arm]
-    time = Float64.(columns.time)
-    event = collect(Bool, columns.event)
-    entry = est.entry === nothing ? fill(-Inf, length(x)) :
-        Float64.(Tables.getcolumn(columns, est.entry))
-    all(entry .< time) ||
-        throw(ArgumentError("every row must enter the risk set before its time"))
+    columns, x, time, event, entry = _cox_columns(data, est.entry)
     if !any(event .& x) || !any(event .& .!x)
         return (NaN, NaN)
     end
@@ -86,6 +79,45 @@ function log_ratio_se(est::CoxHazardRatio, data)
         length(totals) < 2 ? NaN : sqrt(sum(abs2, values(totals))) / information
     end
     return (beta, se)
+end
+
+"""
+    cox_loglikelihood(data; strata = nothing, entry = nothing)
+
+The log partial likelihood of a Cox proportional hazards model with the arm as
+its only covariate, as a function of the log hazard ratio (intervention over
+control). `data` and the keywords are as for [`CoxHazardRatio`](@ref): the
+columns `arm`, `time` and `event`, with `strata` naming a column within which
+the baseline hazard may differ and `entry` a column of the time each row
+enters the risk set. Tied event times are handled with Breslow's method.
+
+The returned function takes a real number, including the dual numbers of
+automatic differentiation. An optimiser can maximise it and a probabilistic
+programming language can sample from it, as the documentation page
+[Fitting a model to a study](@ref) shows.
+"""
+function cox_loglikelihood(
+        data; strata::Union{Nothing, Symbol} = nothing, entry::Union{Nothing, Symbol} = nothing
+    )
+    columns, x, time, event, entry_time = _cox_columns(data, entry)
+    rows = _strata_rows(_groups(columns, strata, length(x)))
+    sets = reduce(vcat, [_risk_sets(r, x, entry_time, time, event) for r in rows])
+    return beta -> sum(
+        s.events_x * beta - s.events * log(s.at_risk_0 + s.at_risk_1 * exp(beta)) for s in sets;
+        init = zero(beta)
+    )
+end
+
+function _cox_columns(data, entry_name)
+    columns = Tables.columntable(data)
+    x = [string(a) == "intervention" for a in columns.arm]
+    time = Float64.(columns.time)
+    event = collect(Bool, columns.event)
+    entry = entry_name === nothing ? fill(-Inf, length(x)) :
+        Float64.(Tables.getcolumn(columns, entry_name))
+    all(entry .< time) ||
+        throw(ArgumentError("every row must enter the risk set before its time"))
+    return columns, x, time, event, entry
 end
 
 _groups(columns, ::Nothing, n) = fill(1, n)
