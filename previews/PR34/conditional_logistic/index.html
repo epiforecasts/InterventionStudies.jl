@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Conditional logistic regression · InterventionStudies.jl</title><meta name="title" content="Conditional logistic regression · InterventionStudies.jl"/><meta property="og:title" content="Conditional logistic regression · InterventionStudies.jl"/><meta property="twitter:title" content="Conditional logistic regression · InterventionStudies.jl"/><meta name="description" content="Documentation for InterventionStudies.jl."/><meta property="og:description" content="Documentation for InterventionStudies.jl."/><meta property="twitter:description" content="Documentation for InterventionStudies.jl."/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../"><img class="docs-light-only" src="../assets/logo.svg" alt="InterventionStudies.jl logo"/><img class="docs-dark-only" src="../assets/logo-dark.svg" alt="InterventionStudies.jl logo"/></a><div class="docs-package-name"><span class="docs-autofit"><a href="../">InterventionStudies.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li class="is-active"><a class="tocitem" href>Conditional logistic regression</a><ul class="internal"><li><a class="tocitem" href="#Maximum-likelihood-with-Optim.jl"><span>Maximum likelihood with Optim.jl</span></a></li><li><a class="tocitem" href="#Bayesian-fit-with-Turing.jl"><span>Bayesian fit with Turing.jl</span></a></li></ul></li><li><a class="tocitem" href="../extending/">Extending</a></li><li><a class="tocitem" href="../api/">API reference</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Conditional logistic regression</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Conditional logistic regression</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/epiforecasts/InterventionStudies.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/epiforecasts/InterventionStudies.jl/blob/main/docs/src/conditional_logistic.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Conditional-logistic-regression"><a class="docs-heading-anchor" href="#Conditional-logistic-regression">Conditional logistic regression</a><a id="Conditional-logistic-regression-1"></a><a class="docs-heading-anchor-permalink" href="#Conditional-logistic-regression" title="Permalink"></a></h1><p>For test-negative data in strata, such as sites, weeks or age bands, the odds of vaccination among test-positive over test-negative participants can be estimated within strata, with no parameter for the stratum itself. <a href="../api/#InterventionStudies.conditional_loglikelihood-Tuple{Any}"><code>conditional_loglikelihood</code></a> gives the exact conditional log-likelihood, the one that <code>survival::clogit(method = &quot;exact&quot;)</code> maximises in R, as a function of the coefficient vector. Because the package supplies only the likelihood, any optimiser or sampler can use it. Each example below wraps its fit in a small estimator, which works with <a href="../api/#InterventionStudies.operating_characteristics-Tuple{Any, Integer}"><code>operating_characteristics</code></a> like any other.</p><p>The data have one row per tested participant, with the columns <code>vaccinated</code> and <code>test_positive</code>, a stratum column and any covariates. The first coefficient is the log odds ratio of vaccination, followed by one for each covariate, and efficacy is one minus the odds ratio. Because the function accepts any real element type, ForwardDiff.jl can differentiate it.</p><p>The examples use data from a model with a different baseline odds of testing positive in each of 150 strata, a vaccine efficacy of 0.6 and an effect of age.</p><pre><code class="language-julia hljs">using InterventionStudies, DataFrames, Distributions, StableRNGs, Random
+
+function simulate_strata(rng; strata = 150, efficacy = 0.6)
+    rows = DataFrame(stratum = Int[], vaccinated = Bool[], test_positive = Bool[], age = Float64[])
+    for s in 1:strata
+        n = rand(rng, 15:40)
+        age = rand(rng, Normal(50, 15), n)
+        vaccinated = rand(rng, n) .&lt; 0.5
+        baseline = rand(rng, Normal(-0.5, 1))
+        logodds = baseline .+ log(1 - efficacy) .* vaccinated .+ 0.02 .* (age .- 50)
+        positive = rand(rng, n) .&lt; 1 ./ (1 .+ exp.(-logodds))
+        append!(rows, DataFrame(; stratum = fill(s, n), vaccinated, test_positive = positive, age))
+    end
+    return rows
+end
+
+data = simulate_strata(StableRNG(1))</code></pre><h2 id="Maximum-likelihood-with-Optim.jl"><a class="docs-heading-anchor" href="#Maximum-likelihood-with-Optim.jl">Maximum likelihood with Optim.jl</a><a id="Maximum-likelihood-with-Optim.jl-1"></a><a class="docs-heading-anchor-permalink" href="#Maximum-likelihood-with-Optim.jl" title="Permalink"></a></h2><p>The estimator maximises the likelihood with Optim.jl, with gradients from ForwardDiff.jl, and takes the standard error of the log odds ratio from the inverse of the observed information. It returns <code>NaN</code> when the fit does not converge or the information matrix is not positive definite, as when no vaccinated participant tests positive.</p><pre><code class="language-julia hljs">using InterventionStudies, Distributions, LinearAlgebra, Optim, ForwardDiff
+
+struct OptimConditionalLogistic &lt;: AbstractEstimator
+    strata::Symbol
+    covariates::Vector{Symbol}
+end
+
+function InterventionStudies.estimate_effect(est::OptimConditionalLogistic, data; level = 0.95)
+    loglik = conditional_loglikelihood(data; strata = est.strata, covariates = est.covariates)
+    negative(beta) = -loglik(beta)
+    gradient!(g, beta) = ForwardDiff.gradient!(g, negative, beta)
+    fit = optimize(negative, gradient!, zeros(length(est.covariates) + 1), BFGS())
+    beta = Optim.minimizer(fit)
+    information = ForwardDiff.hessian(negative, beta)
+    if !Optim.converged(fit) || !isposdef(Symmetric(information))
+        return (effect = NaN, lower = NaN, upper = NaN)
+    end
+    se = sqrt(inv(Symmetric(information))[1, 1])
+    z = quantile(Normal(), (1 + level) / 2)
+    return (
+        effect = 1 - exp(beta[1]), lower = 1 - exp(beta[1] + z * se),
+        upper = 1 - exp(beta[1] - z * se),
+    )
+end
+
+estimate_effect(OptimConditionalLogistic(:stratum, [:age]), data)</code></pre><p>This gives an efficacy of 0.57 (95% interval 0.50 to 0.63). Over 20 simulated data sets, <code>operating_characteristics</code> shows the estimator recovering the true efficacy of 0.6:</p><pre><code class="language-julia hljs">operating_characteristics(20; truth = 0.6, rng = StableRNG(3)) do rng
+    estimate_effect(OptimConditionalLogistic(:stratum, [:age]), simulate_strata(rng))
+end</code></pre><p>The bias is -0.004, the root mean squared error 0.025 and the coverage 1.0.</p><h2 id="Bayesian-fit-with-Turing.jl"><a class="docs-heading-anchor" href="#Bayesian-fit-with-Turing.jl">Bayesian fit with Turing.jl</a><a id="Bayesian-fit-with-Turing.jl-1"></a><a class="docs-heading-anchor-permalink" href="#Bayesian-fit-with-Turing.jl" title="Permalink"></a></h2><p>The model puts a normal prior with standard deviation 1 on each coefficient and adds the conditional log-likelihood to the log density with <code>@addlogprob!</code>. The estimator reports the posterior median of efficacy with a central credible interval.</p><pre><code class="language-julia hljs">using Turing
+
+@model function clogit_model(loglik, p)
+    beta ~ filldist(Normal(0, 1), p)
+    Turing.@addlogprob! loglik(beta)
+end
+
+struct TuringConditionalLogistic &lt;: AbstractEstimator
+    strata::Symbol
+    covariates::Vector{Symbol}
+    rng::AbstractRNG
+end
+
+function InterventionStudies.estimate_effect(est::TuringConditionalLogistic, data; level = 0.95)
+    loglik = conditional_loglikelihood(data; strata = est.strata, covariates = est.covariates)
+    model = clogit_model(loglik, length(est.covariates) + 1)
+    chain = sample(est.rng, model, NUTS(), 1000; progress = false)
+    efficacy = 1 .- exp.(vec(Array(chain[@varname(beta[1])])))
+    lower, effect, upper = quantile(efficacy, [(1 - level) / 2, 0.5, (1 + level) / 2])
+    return (; effect, lower, upper)
+end
+
+estimate_effect(TuringConditionalLogistic(:stratum, [:age], StableRNG(2)), data)</code></pre><p>This gives a posterior median efficacy of 0.57 (95% credible interval 0.49 to 0.62). It works with <code>operating_characteristics</code> in the same way, at the cost of one sampler run for each simulated data set.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../extending/">Extending »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 12 December 2026 13:22">Saturday 12 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
