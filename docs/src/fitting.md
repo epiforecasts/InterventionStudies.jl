@@ -27,7 +27,7 @@ data = site_trial(StableRNG(1))
 first(data, 3)
 ```
 
-All three estimators below turn a log hazard ratio and its standard error into an efficacy with a Wald interval:
+The two estimators fitted by maximum likelihood turn a log hazard ratio and its standard error into an efficacy with a Wald interval:
 
 ```@example fitting
 function wald(beta, se, level)
