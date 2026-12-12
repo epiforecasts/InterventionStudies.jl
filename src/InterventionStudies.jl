@@ -8,7 +8,7 @@ from any model that can write one.
 module InterventionStudies
 
 using DataFrames: DataFrame, nrow
-using LinearAlgebra: LAPACKException, SingularException, Symmetric, cholesky, issuccess, logdet
+using LinearAlgebra: Symmetric, cholesky, dot, issuccess, logdet
 using SparseArrays: sparse, spdiagm
 using SpecialFunctions: loggamma
 using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
@@ -26,7 +26,7 @@ export InverseVarianceMeta
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
 export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, MantelHaenszelOddsRatio, test_negative_data, case_ascertained_data
 export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
-export ConditionalLogistic
+export conditional_loglikelihood
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
 export site_hazards, site_risk, rank_sites

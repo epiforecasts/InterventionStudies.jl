@@ -1,1 +1,1 @@
-`ConditionalLogistic` estimates efficacy from stratified test-negative data by exact conditional logistic regression, with optional covariates. It gives the conditional maximum likelihood estimate with a Wald interval, as `survival::clogit` does.
+`conditional_loglikelihood` gives the exact conditional log-likelihood of stratified test-negative data as a function of the coefficient vector, which ForwardDiff.jl can differentiate. The documentation fits it by maximum likelihood with Optim.jl and by Bayesian inference with Turing.jl.

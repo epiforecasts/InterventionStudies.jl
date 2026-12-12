@@ -12,6 +12,7 @@ makedocs(;
     format = Documenter.HTML(; prettyurls = get(ENV, "CI", nothing) == "true"),
     pages = [
         "Home" => "index.md",
+        "Conditional logistic regression" => "conditional_logistic.md",
         "Extending" => "extending.md",
         "API reference" => "api.md",
     ]
