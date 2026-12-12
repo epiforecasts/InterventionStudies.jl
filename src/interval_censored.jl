@@ -107,7 +107,7 @@ at risk, as for [`CoxHazardRatio`](@ref): a row starts at risk after its
 time). Without `entry`, every row is at risk from time 0. `crossover` names a
 column with the time at which a row changes from control to intervention, as
 `serology_data` gives for a stepped-wedge trial. The row has the control
-hazard up to it and the intervention hazard after it, and `arm` is not used.
+hazard up to it and the intervention hazard after it. `arm` is not used.
 An interval that spans the crossover splits its likelihood between the two.
 
 The baseline survival is left unspecified, as in a Cox model: the survival
@@ -346,8 +346,8 @@ _mass_violation(h, grad, free) = maximum(j -> abs(grad[j]), free; init = 0.0)
 # outer product of the weights of the masses its interval covers, so the
 # information is dense in the masses. In the cumulative sums of the free masses
 # each group touches only the sums at the ends of its interval and at the
-# crossover, and the information is sparse, solved by sparse Cholesky. A small
-# ridge on the masses, which is tridiagonal in the cumulative sums, keeps it
+# crossover. The information is then sparse and sparse Cholesky solves it. A
+# small ridge on the masses, tridiagonal in the cumulative sums, keeps it
 # positive definite.
 function _newton_step(groups, curvature, grad, free, risk, damping = 0.0)
     m, nfree = length(grad), length(free)
