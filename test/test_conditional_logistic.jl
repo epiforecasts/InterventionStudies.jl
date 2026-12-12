@@ -82,6 +82,17 @@ end
     @test isnan(estimate_effect(est, data).effect)
 end
 
+@testset "ConditionalLogistic Newton iteration limit" begin
+    data = DataFrame(
+        stratum = repeat(1:3; inner = 4), vaccinated = repeat([true, false, true, false], 3),
+        test_positive = repeat([true, true, false, false], 3)
+    )
+    data.vaccinated[[1, 5]] .= false
+    strata = InterventionStudies._clogit_strata(ConditionalLogistic(; strata = :stratum), data)
+    @test InterventionStudies._clogit_newton(strata, [0.0]) !== nothing
+    @test InterventionStudies._clogit_newton(strata, [0.0]; maxiter = 1) === nothing
+end
+
 @testset "ConditionalLogistic input checks" begin
     data = DataFrame(stratum = [1, 1], vaccinated = [true, false], test_positive = [true, true])
     @test_throws ArgumentError estimate_effect(ConditionalLogistic(; strata = :stratum), data; level = 1.5)
