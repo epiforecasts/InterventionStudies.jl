@@ -1,63 +1,22 @@
-"Supertype of the priors on the log odds ratio taken by [`ConditionalLogistic`](@ref)."
-abstract type AbstractLogOddsRatioPrior end
-
 """
-    NormalPrior(sd)
-
-A normal prior with mean zero and standard deviation `sd` on the log odds ratio.
-"""
-struct NormalPrior <: AbstractLogOddsRatioPrior
-    sd::Float64
-    function NormalPrior(sd::Real)
-        sd > 0 && isfinite(sd) || throw(ArgumentError("sd must be positive and finite"))
-        return new(sd)
-    end
-end
-
-"""
-    UniformOddsRatioPrior(lower, upper)
-
-A prior that is uniform on the odds ratio between `lower` and `upper`.
-"""
-struct UniformOddsRatioPrior <: AbstractLogOddsRatioPrior
-    lower::Float64
-    upper::Float64
-    function UniformOddsRatioPrior(lower::Real, upper::Real)
-        0 < lower < upper < Inf || throw(ArgumentError("need 0 < lower < upper < Inf"))
-        return new(lower, upper)
-    end
-end
-
-_prior_range(p::NormalPrior) = (-1, 1) .* min(8 * p.sd, 20.0)
-_prior_range(p::UniformOddsRatioPrior) = (log(p.lower), log(p.upper))
-_log_prior(p::NormalPrior, theta) = -theta^2 / (2 * p.sd^2)
-_log_prior(::UniformOddsRatioPrior, theta) = theta
-
-"""
-    ConditionalLogistic(; strata, covariates = Symbol[], prior = nothing)
+    ConditionalLogistic(; strata, covariates = Symbol[])
 
 Efficacy as one minus the odds ratio of vaccination, from the exact
 conditional likelihood within strata (as `survival::clogit(method = "exact")`).
 Strata with only test-positive or only test-negative people are dropped.
 
 `strata` names the stratum column and `covariates` the columns of further
-variables. Without a `prior`, the estimate is the maximum likelihood estimate
-with a Wald interval. With a [`NormalPrior`](@ref) or
-[`UniformOddsRatioPrior`](@ref), it is the posterior median with an
-equal-tailed credible interval, computed on a grid with the covariates
-profiled out.
+variables. The estimate is the conditional maximum likelihood estimate with a
+Wald interval, and is `NaN` when there is no finite maximum, for example when
+no vaccinated participant tests positive.
 """
-struct ConditionalLogistic{P <: Union{Nothing, AbstractLogOddsRatioPrior}} <: AbstractEstimator
+struct ConditionalLogistic <: AbstractEstimator
     strata::Symbol
     covariates::Vector{Symbol}
-    prior::P
 end
 
-function ConditionalLogistic(;
-        strata::Symbol, covariates = Symbol[],
-        prior::Union{Nothing, AbstractLogOddsRatioPrior} = nothing
-    )
-    return ConditionalLogistic(strata, collect(Symbol, covariates), prior)
+function ConditionalLogistic(; strata::Symbol, covariates = Symbol[])
+    return ConditionalLogistic(strata, collect(Symbol, covariates))
 end
 
 """
@@ -69,14 +28,10 @@ Estimate efficacy from test-negative data with the columns `vaccinated` and
 """
 function estimate_effect(est::ConditionalLogistic, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
-    est.prior === nothing && return _effect_interval(log_ratio_se(est, data)..., level)
-    lo, med, hi = _posterior_quantiles(est, data, ((1 - level) / 2, 0.5, (1 + level) / 2))
-    return (effect = 1 - exp(med), lower = 1 - exp(hi), upper = 1 - exp(lo))
+    return _effect_interval(log_ratio_se(est, data)..., level)
 end
 
 function log_ratio_se(est::ConditionalLogistic, data)
-    est.prior === nothing ||
-        throw(ArgumentError("a ConditionalLogistic with a prior does not give a log ratio and standard error"))
     strata = _clogit_strata(est, data)
     isempty(strata) && return (NaN, NaN)
     p = length(est.covariates) + 1
@@ -180,32 +135,4 @@ function _clogit_newton(strata, beta, free)
         gain < 1.0e-12 && maximum(abs, step) * t < 1.0e-8 && return beta
     end
     return nothing
-end
-
-function _posterior_quantiles(est::ConditionalLogistic, data, probabilities)
-    strata = _clogit_strata(est, data)
-    isempty(strata) && return map(_ -> NaN, probabilities)
-    lower, upper = _prior_range(est.prior)
-    grid = range(lower, upper; length = 401)
-    spacing = Float64(grid[2] - grid[1])
-    p = length(est.covariates) + 1
-    free = trues(p)
-    free[1] = false
-    beta = zeros(p)
-    logpost = zeros(length(grid))
-    for (i, theta) in enumerate(grid)
-        beta[1] = theta
-        fitted = _clogit_newton(strata, beta, free)
-        fitted === nothing || (beta = fitted)
-        logpost[i] = _clogit_derivatives(strata, beta)[1] + _log_prior(est.prior, theta)
-    end
-    density = exp.(logpost .- maximum(logpost))
-    cumulative = [0.0; cumsum((density[1:(end - 1)] .+ density[2:end]) ./ 2 .* spacing)]
-    cumulative ./= cumulative[end]
-    return map(probabilities) do q
-        k = clamp(searchsortedfirst(cumulative, q), 2, length(grid))
-        span = cumulative[k] - cumulative[k - 1]
-        frac = span > 0 ? (q - cumulative[k - 1]) / span : 0.5
-        grid[k - 1] + frac * spacing
-    end
 end

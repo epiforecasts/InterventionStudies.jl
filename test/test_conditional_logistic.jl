@@ -41,7 +41,7 @@ end
     @test r.lower ≈ 1 - 12 / 30 * exp(1.959963984540054 * se)
 end
 
-@testset "ConditionalLogistic with large strata and priors" begin
+@testset "ConditionalLogistic with large strata" begin
     # One stratum with hundreds of cases: the conditional distribution of the
     # number of vaccinated cases is non-central hypergeometric, and at the
     # estimate its mean is the observed number.
@@ -58,33 +58,16 @@ end
     weights = exp.(logw .- maximum(logw))
     @test sum(support .* weights) / sum(weights) ≈ observed rtol = 1.0e-6
 
-    # No vaccinated person tests positive: no maximum likelihood estimate, but
-    # the posterior is finite.
+    # No vaccinated person tests positive: there is no maximum likelihood estimate.
     none = DataFrame(
         stratum = repeat(1:10; inner = 4),
         vaccinated = repeat([true, true, false, false], 10),
         test_positive = repeat([false, false, true, false], 10)
     )
     @test all(isnan, estimate_effect(ConditionalLogistic(; strata = :stratum), none))
-    for prior in (NormalPrior(1.0), UniformOddsRatioPrior(0.01, 100))
-        r = estimate_effect(ConditionalLogistic(; strata = :stratum, prior), none)
-        @test 0 < r.lower < r.effect < r.upper < 1
-    end
-
-    # A wide normal prior leaves the posterior median near the estimate.
-    base = DataFrame(
-        stratum = repeat(1:60; inner = 2),
-        vaccinated = [i % 5 == 0 || i % 4 == 1 for i in 1:120],
-        test_positive = repeat([true, false], 60)
-    )
-    mle = estimate_effect(ConditionalLogistic(; strata = :stratum), base)
-    post = estimate_effect(ConditionalLogistic(; strata = :stratum, prior = NormalPrior(50.0)), base)
-    @test log(1 - post.effect) ≈ log(1 - mle.effect) atol = 0.1
 
     no_information = DataFrame(stratum = [1, 1], vaccinated = [true, false], test_positive = [true, true])
     @test all(isnan, estimate_effect(ConditionalLogistic(; strata = :stratum), no_information))
-    @test_throws ArgumentError NormalPrior(0)
-    @test_throws ArgumentError UniformOddsRatioPrior(2, 1)
 end
 
 @testset "ConditionalLogistic with a covariate collinear with vaccination" begin
@@ -102,8 +85,4 @@ end
 @testset "ConditionalLogistic input checks" begin
     data = DataFrame(stratum = [1, 1], vaccinated = [true, false], test_positive = [true, true])
     @test_throws ArgumentError estimate_effect(ConditionalLogistic(; strata = :stratum), data; level = 1.5)
-    prior_est = ConditionalLogistic(; strata = :stratum, prior = NormalPrior(1.0))
-    @test_throws ArgumentError InterventionStudies.log_ratio_se(prior_est, data)
-    # With no test-negative person in the only stratum, the posterior is NaN.
-    @test all(isnan, estimate_effect(prior_est, data))
 end
