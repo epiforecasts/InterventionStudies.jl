@@ -278,3 +278,37 @@ end
         @test all(isnan, result)
     end
 end
+
+# With crossovers between tests, an infection found at the first test after a
+# crossover may have happened before it. The rows of a person are analysed as
+# one interval with the crossover inside it.
+@testset "interval-censored Cox with crossovers between tests" begin
+    rng = StableRNG(3)
+    n = 8000
+    cluster = [mod1(i, 8) for i in 1:n]
+    crossover = [10.0 * (1 + mod(c, 4)) for c in cluster]
+    t = map(crossover) do s
+        e = randexp(rng) / 0.02
+        e <= s ? e : s + (e - s) / 0.4
+    end
+    table = DataFrame(cluster = cluster, intervention_time = crossover, event_time = t, symptomatic = falses(n))
+    design = SteppedWedge(steps = 4, first_step = 10.0, step_length = 10.0)
+    data = trial_data(table, design; end_of_follow_up = 60.0, columns = (:symptomatic,))
+    tests = [20.0, 40.0, 60.0]
+    rows = serology_data(data, tests; entry = :entry)
+    merged = serology_data(data, tests; entry = :entry, crossover = :crossover, person = :person)
+    @test nrow(merged) == n
+    separate = estimate_effect(IntervalCoxHazardRatio(entry = :entry), rows)
+    fit = estimate_effect(IntervalCoxHazardRatio(entry = :entry, crossover = :crossover), merged)
+    @test separate.lower > 0.6
+    @test fit.lower < 0.6 < fit.upper
+    @test fit.effect ≈ 0.6 atol = 0.05
+
+    # Tests at the crossovers give the same data as before.
+    at_crossovers = serology_data(data, 10.0:10.0:60.0; entry = :entry)
+    merged = serology_data(data, 10.0:10.0:60.0; entry = :entry, crossover = :crossover, person = :person)
+    @test estimate_effect(IntervalCoxHazardRatio(entry = :entry, crossover = :crossover), merged).effect ≈
+        estimate_effect(IntervalCoxHazardRatio(entry = :entry), at_crossovers).effect atol = 1.0e-3
+
+    @test_throws ArgumentError serology_data(data, tests; entry = :entry, crossover = :crossover)
+end

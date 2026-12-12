@@ -189,8 +189,10 @@ end
 The analysis data of a stepped-wedge trial on calendar time, with up to two
 rows per person: one for the time before their cluster crosses over (arm
 `"control"`) and one from `count_from` after crossover (arm
-`"intervention"`). The columns are `arm`, `cluster`, `entry` (when the row
-enters the risk set), `time` (when it leaves) and `event`. A case between
+`"intervention"`). The columns are `arm`, `cluster`, `person` (the position of
+the person in `table`, shared by their rows), `crossover` (the crossover time
+of the person), `entry` (when the row enters the risk set), `time` (when it
+leaves) and `event`. A case between
 crossover and `count_from` after it, while the intervention takes effect,
 counts in neither arm, and the person is not followed further. The keywords
 `crossover` and `cluster` name the columns with the crossover time and the
@@ -206,14 +208,17 @@ function analysis_data(
         analysis_time::Real = Inf, exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
-    _check_columns(columns, (:arm, :cluster, :entry, :time, :event))
+    _check_columns(columns, (:arm, :cluster, :person, :crossover, :entry, :time, :event))
     end_of_follow_up > start ||
         throw(ArgumentError("end_of_follow_up must be after start"))
     end_of_follow_up = min(end_of_follow_up, analysis_time)
     arms, clusters, entries, times, events = String[], Any[], Float64[], Float64[], Bool[]
+    people, crossovers = Int[], Float64[]
     extra = map(_ -> Any[], NamedTuple{Tuple(columns)}(Tuple(columns)))
-    function add!(label, c, from, to, t, row)
+    function add!(label, c, from, to, t, row, person, switch)
         to > from || return
+        push!(people, person)
+        push!(crossovers, switch)
         foreach(name -> push!(extra[name], Tables.getcolumn(row, name)), columns)
         push!(arms, label)
         push!(clusters, c)
@@ -221,7 +226,7 @@ function analysis_data(
         push!(times, min(t, to))
         return push!(events, t <= to)
     end
-    for row in Tables.rows(table)
+    for (person, row) in enumerate(Tables.rows(table))
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
@@ -231,14 +236,14 @@ function analysis_data(
         c = Tables.getcolumn(row, cluster)
         switch = Tables.getcolumn(row, crossover)
         protected = switch + count_from
-        add!("control", c, start, min(switch, end_of_follow_up), t, row)
+        add!("control", c, start, min(switch, end_of_follow_up), t, row, person, switch)
         t > protected &&
-            add!("intervention", c, max(start, protected), end_of_follow_up, t, row)
+            add!("intervention", c, max(start, protected), end_of_follow_up, t, row, person, switch)
     end
     return DataFrame(
         (;
-            arm = arms, cluster = _narrow(clusters), entry = entries, time = times,
-            event = events, map(_narrow, extra)...,
+            arm = arms, cluster = _narrow(clusters), person = people, crossover = crossovers,
+            entry = entries, time = times, event = events, map(_narrow, extra)...,
         )
     )
 end
