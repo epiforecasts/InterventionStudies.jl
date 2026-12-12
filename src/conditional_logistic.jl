@@ -35,7 +35,7 @@ function log_ratio_se(est::ConditionalLogistic, data)
     strata = _clogit_strata(est, data)
     isempty(strata) && return (NaN, NaN)
     p = length(est.covariates) + 1
-    beta = _clogit_newton(strata, zeros(p), trues(p))
+    beta = _clogit_newton(strata, zeros(p))
     beta === nothing && return (NaN, NaN)
     _, _, hessian = _clogit_derivatives(strata, beta)
     information = cholesky(Symmetric(-hessian); check = false)
@@ -107,16 +107,13 @@ function _clogit_derivatives(strata, beta)
     return (loglik, gradient, hessian)
 end
 
-# Newton's method with step halving on the `free` coefficients; `nothing` if
-# there is no finite maximum.
-function _clogit_newton(strata, beta, free)
+# Newton's method with step halving; `nothing` if there is no finite maximum.
+function _clogit_newton(strata, beta)
     beta = copy(beta)
     loglik, gradient, hessian = _clogit_derivatives(strata, beta)
     for _ in 1:100
-        any(free) || return beta
-        step = zeros(length(beta))
-        try
-            step[free] = (-hessian[free, free]) \ gradient[free]
+        step = try
+            (-hessian) \ gradient
         catch err
             err isa SingularException || err isa LAPACKException || rethrow()
             return nothing
