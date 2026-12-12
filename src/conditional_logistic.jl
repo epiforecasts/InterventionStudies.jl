@@ -107,7 +107,7 @@ function _clogit_derivatives(strata, beta)
     return (loglik, gradient, hessian)
 end
 
-# Newton's method with step halving; `nothing` if there is no finite maximum.
+# Newton's method with step halving. Returns `nothing` when the likelihood has no finite maximum.
 function _clogit_newton(strata, beta)
     beta = copy(beta)
     loglik, gradient, hessian = _clogit_derivatives(strata, beta)
