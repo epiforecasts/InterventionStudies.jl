@@ -3,11 +3,23 @@
 
 Supertype of rules for the probability of allocating the next participants of
 an [`AdaptiveTrial`](@ref) to the intervention arm. A new rule subtypes it and adds
-a method of `InterventionStudies.allocation_probability(rule, rng, summary)`,
-where `summary` holds `cases` and `person_time` of each arm so far as named
-tuples `(intervention, control)`.
+a method of `InterventionStudies.allocation_probability(rule, rng, summary)`.
+`summary` holds `cases`, `participants` and `person_time` of each arm so far
+as named tuples `(intervention, control)`, and `day`, the day of the update.
+`participants` counts the people whose cases count by that day. The counts
+need not be whole numbers, since an analysis may weight people.
 """
 abstract type AbstractAllocationRule end
+
+"""
+    allocation_probability(rule, rng, summary)
+
+The probability of allocating the next participants to the intervention arm
+under `rule`, given the `summary` of the trial so far that
+[`AbstractAllocationRule`](@ref) describes. A simulator of an adaptive trial
+calls it at each update of the allocation.
+"""
+function allocation_probability end
 
 """
     FixedAllocation(probability = 0.5)
@@ -25,32 +37,196 @@ end
 
 allocation_probability(rule::FixedAllocation, rng, summary) = rule.probability
 
-"""
-    ThompsonAllocation(; exponent = 0.5, bounds = (0.1, 0.9), draws = 2000)
-
-Response-adaptive allocation by Thompson sampling. The rate of cases in each
-arm has a gamma posterior (shape one plus the cases, rate one plus the
-person-time), and the probability of allocating to the intervention arm is
-`q^c / (q^c + (1 - q)^c)`, with `q` the posterior probability that the
-intervention arm has the lower rate and `c` the `exponent`, kept within `bounds`.
-`q` is estimated from `draws` posterior draws.
-"""
-struct ThompsonAllocation <: AbstractAllocationRule
-    exponent::Float64
-    bounds::Tuple{Float64, Float64}
-    draws::Int
+function _check_bounds(bounds)
+    0 <= bounds[1] < bounds[2] <= 1 ||
+        throw(ArgumentError("bounds must be increasing and between 0 and 1"))
+    return (float(bounds[1]), float(bounds[2]))
 end
 
-ThompsonAllocation(; exponent::Real = 0.5, bounds = (0.1, 0.9), draws::Integer = 2000) =
-    ThompsonAllocation(exponent, (float(bounds[1]), float(bounds[2])), draws)
+# The share of participants of `arm` without a case, or `nothing` for an arm
+# with no participants.
+function _uninfected_share(summary, arm)
+    n, cases = summary.participants[arm], summary.cases[arm]
+    0 <= cases <= n || throw(ArgumentError("cases must be between 0 and the participants"))
+    return n > 0 ? 1 - cases / n : nothing
+end
+
+"""
+    RSIHRAllocation(; bounds = (0.1, 0.9))
+
+Response-adaptive allocation by the rule of Rosenberger, Stallard, Ivanova,
+Harper and Ricks (2001) for a binary outcome, as Johnson et al. (2022) apply it
+to a vaccine trial. With `p` the share of participants of an arm without a case
+so far, the probability of allocating to the intervention arm is
+`sqrt(p_intervention) / (sqrt(p_intervention) + sqrt(p_control))`, kept within
+`bounds`. For a given variance of the test statistic, this allocation gives the
+fewest expected cases. The probability is 0.5 while an arm has no participants
+or no participant of either arm is without a case.
+
+Bounds of 0 and 1 let the rule close an arm for good: an arm in which every
+participant so far is a case gets no further participants, and its share can
+then never change.
+"""
+struct RSIHRAllocation <: AbstractAllocationRule
+    bounds::Tuple{Float64, Float64}
+    RSIHRAllocation(bounds::Tuple) = new(_check_bounds(bounds))
+end
+
+RSIHRAllocation(; bounds = (0.1, 0.9)) = RSIHRAllocation(bounds)
+
+function allocation_probability(rule::RSIHRAllocation, rng, summary)
+    treated = _uninfected_share(summary, :intervention)
+    control = _uninfected_share(summary, :control)
+    (treated === nothing || control === nothing || treated + control == 0) && return 0.5
+    return clamp(sqrt(treated) / (sqrt(treated) + sqrt(control)), rule.bounds...)
+end
+
+"""
+    NeymanAllocation(; bounds = (0.1, 0.9))
+
+Response-adaptive allocation by the Neyman rule for a binary outcome. With `p`
+the share of participants of an arm without a case so far and
+`s = sqrt(p * (1 - p))`, the probability of allocating to the intervention arm
+is `s_intervention / (s_intervention + s_control)`, kept within `bounds`. For a
+given number of participants, this allocation gives the difference between the
+two shares its smallest variance. The probability is 0.5 while an arm has no
+participants, or while everyone or no one in an arm has had a case.
+"""
+struct NeymanAllocation <: AbstractAllocationRule
+    bounds::Tuple{Float64, Float64}
+    NeymanAllocation(bounds::Tuple) = new(_check_bounds(bounds))
+end
+
+NeymanAllocation(; bounds = (0.1, 0.9)) = NeymanAllocation(bounds)
+
+function allocation_probability(rule::NeymanAllocation, rng, summary)
+    treated = _uninfected_share(summary, :intervention)
+    control = _uninfected_share(summary, :control)
+    (treated === nothing || control === nothing) && return 0.5
+    s_treated = sqrt(treated * (1 - treated))
+    s_control = sqrt(control * (1 - control))
+    (s_treated == 0 || s_control == 0) && return 0.5
+    return clamp(s_treated / (s_treated + s_control), rule.bounds...)
+end
+
+"""
+    AbstractOutcomeModel
+
+Supertype of the models of the cases in each arm from which
+[`probability_of_superiority`](@ref) and [`ThompsonAllocation`](@ref) take a
+posterior. A new model subtypes it and adds a method of
+`InterventionStudies.arm_posterior(outcome, summary, arm)`.
+"""
+abstract type AbstractOutcomeModel end
+
+"""
+    arm_posterior(outcome, summary, arm)
+
+The posterior distribution of the risk of a case in `arm` (`:intervention` or
+`:control`) under the `outcome` model, given the `summary` of the trial so far
+that [`AbstractAllocationRule`](@ref) describes. The measure of risk is for the
+model to choose, as long as a lower value is better.
+"""
+function arm_posterior end
+
+"""
+    RateOutcome()
+
+Cases as events over person-time. The rate of cases in an arm has a gamma
+posterior, with shape one plus the cases and rate one plus the person-time.
+"""
+struct RateOutcome <: AbstractOutcomeModel end
+
+arm_posterior(::RateOutcome, summary, arm) =
+    Gamma(1 + summary.cases[arm], 1 / (1 + summary.person_time[arm]))
+
+"""
+    BinaryOutcome()
+
+Each participant either becomes a case or does not. The probability of a case
+in an arm has a beta posterior from a uniform prior: `Beta(1 + cases, 1 + n -
+cases)`, with `n` the participants of the arm.
+"""
+struct BinaryOutcome <: AbstractOutcomeModel end
+
+function arm_posterior(::BinaryOutcome, summary, arm)
+    n, cases = summary.participants[arm], summary.cases[arm]
+    0 <= cases <= n || throw(ArgumentError("cases must be between 0 and the participants"))
+    return Beta(1 + cases, 1 + n - cases)
+end
+
+"""
+    probability_of_superiority(rng, summary; outcome = RateOutcome(), draws = 2000)
+
+The posterior probability that the risk of a case is lower in the intervention
+arm than in the control arm, under the `outcome` model
+([`RateOutcome`](@ref) or [`BinaryOutcome`](@ref)) and estimated from `draws`
+posterior draws. A trial can stop for efficacy once it passes a threshold.
+`summary` is as for an [`AbstractAllocationRule`](@ref).
+"""
+function probability_of_superiority(
+        rng::AbstractRNG, summary;
+        outcome::AbstractOutcomeModel = RateOutcome(), draws::Integer = 2000
+    )
+    draws >= 1 || throw(ArgumentError("draws must be at least 1"))
+    treated = rand(rng, arm_posterior(outcome, summary, :intervention), draws)
+    control = rand(rng, arm_posterior(outcome, summary, :control), draws)
+    return mean(treated .< control)
+end
+
+"""
+    ThompsonAllocation(; outcome = RateOutcome(), exponent = 0.5,
+                       bounds = (0.1, 0.9), draws = 2000)
+
+Response-adaptive allocation by Thompson sampling, in the form of Thall and
+Wathen (2007). The probability of allocating to the intervention arm is
+`q^c / (q^c + (1 - q)^c)`, kept within `bounds`. `q` is the
+[`probability_of_superiority`](@ref) of the intervention under the `outcome`
+model, estimated from `draws` posterior draws, and `c` is the `exponent`. An
+exponent of 0 gives equal allocation, and an exponent of 1 allocates with
+probability `q`.
+
+The exponent can also be a function of the `summary` that
+[`AbstractAllocationRule`](@ref) describes, for an exponent that grows over the
+trial. Allocation then stays near 0.5 early on, when the posterior rests on few
+cases. Thall and Wathen use the participants so far over twice the planned
+number, `s -> sum(s.participants) / (2 * 500)` for a trial of 500 participants.
+Johnson et al. (2022) use the day of the update over the expected length of the
+trial, `s -> min(s.day / 100, 1)` for a trial of 100 days.
+"""
+struct ThompsonAllocation{O <: AbstractOutcomeModel, E} <: AbstractAllocationRule
+    outcome::O
+    exponent::E
+    bounds::Tuple{Float64, Float64}
+    draws::Int
+    function ThompsonAllocation(
+            outcome::AbstractOutcomeModel, exponent, bounds::Tuple, draws::Integer
+        )
+        exponent isa Real && _check_exponent(exponent)
+        draws >= 1 || throw(ArgumentError("draws must be at least 1"))
+        return new{typeof(outcome), typeof(exponent)}(
+            outcome, exponent, _check_bounds(bounds), draws
+        )
+    end
+end
+
+ThompsonAllocation(;
+    outcome::AbstractOutcomeModel = RateOutcome(), exponent = 0.5,
+    bounds = (0.1, 0.9), draws::Integer = 2000
+) = ThompsonAllocation(outcome, exponent, bounds, draws)
+
+function _check_exponent(exponent)
+    exponent >= 0 || throw(ArgumentError("exponent must not be negative"))
+    return exponent
+end
+
+_exponent(exponent::Real, summary) = exponent
+_exponent(exponent, summary) = _check_exponent(exponent(summary))
 
 function allocation_probability(rule::ThompsonAllocation, rng, summary)
-    posterior(arm) = Gamma(1 + summary.cases[arm], 1 / (1 + summary.person_time[arm]))
-    treated = rand(rng, posterior(:intervention), rule.draws)
-    control = rand(rng, posterior(:control), rule.draws)
-    q = mean(treated .< control)
-    p = q^rule.exponent / (q^rule.exponent + (1 - q)^rule.exponent)
-    return clamp(p, rule.bounds...)
+    q = probability_of_superiority(rng, summary; outcome = rule.outcome, draws = rule.draws)
+    c = _exponent(rule.exponent, summary)
+    return clamp(q^c / (q^c + (1 - q)^c), rule.bounds...)
 end
 
 """
@@ -110,21 +286,28 @@ probability of allocation to the intervention arm in force on each day from day
 """
 function simulate_trial end
 
-_empty_summary() = (cases = (intervention = 0, control = 0), person_time = (intervention = 0.0, control = 0.0))
+_empty_summary() = (
+    cases = (intervention = 0, control = 0), participants = (intervention = 0, control = 0),
+    person_time = (intervention = 0.0, control = 0.0), day = 0,
+)
 
 function _summary(treated, enrolment, case_day, day, count_from)
     cases = Dict(true => 0, false => 0)
+    people = Dict(true => 0, false => 0)
     time = Dict(true => 0.0, false => 0.0)
     for i in eachindex(treated)
         start = enrolment[i] + count_from
         stop = min(case_day[i], day)
         stop > start || continue
+        people[treated[i]] += 1
         time[treated[i]] += stop - start
         cases[treated[i]] += case_day[i] <= day
     end
     return (
         cases = (intervention = cases[true], control = cases[false]),
+        participants = (intervention = people[true], control = people[false]),
         person_time = (intervention = time[true], control = time[false]),
+        day = day,
     )
 end
 

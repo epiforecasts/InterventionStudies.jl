@@ -11,7 +11,7 @@ using DataFrames: DataFrame, nrow
 using LinearAlgebra: Symmetric, cholesky, dot, issuccess, logdet
 using SparseArrays: sparse, spdiagm
 using SpecialFunctions: loggamma
-using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
+using Distributions: Beta, Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, randexp, shuffle
 using Statistics: mean, var
 using Tables: Tables
@@ -30,7 +30,9 @@ export affordable_households, study_cost
 export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
 export conditional_loglikelihood
 export estimate_effect, operating_characteristics
-export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
+export AbstractAllocationRule, FixedAllocation, RSIHRAllocation, NeymanAllocation,
+    ThompsonAllocation, AbstractOutcomeModel, RateOutcome, BinaryOutcome,
+    probability_of_superiority, AdaptiveTrial, simulate_trial, infection_hazard
 export site_hazards, site_risk, rank_sites
 export intracluster_correlation, cluster_sample_size, permutation_test
 export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, crossing_probability, z_statistic, group_sequential
