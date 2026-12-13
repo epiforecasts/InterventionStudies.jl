@@ -1,7 +1,8 @@
 module InterventionStudiesEpiBranchExt
 
 using EpiBranch: EpiBranch, AbstractIntervention, ModelSpec, SimulationState,
-    individuals, is_infected, is_traced, is_vaccinated, group_attribute, simulate
+    individuals, is_infected, is_traced, is_vaccinated, group_attribute, realise!,
+    simulate
 using DataFrames: DataFrame
 using Distributions: Poisson
 using Random: AbstractRNG
@@ -115,7 +116,9 @@ function InterventionStudies.person_table(
         state::SimulationState, design = nothing; event::Symbol = :infection,
         columns = ()
     )
-    people = individuals(state)
+    # A network model creates a person only once the outbreak reaches them.
+    # The study table has a row for everyone, with their allocation.
+    people = individuals(realise!(state))
     table = DataFrame(
         id = [ind.id for ind in people],
         index = [_is_index(ind) for ind in people],
