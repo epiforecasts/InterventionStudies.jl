@@ -167,7 +167,7 @@ function InterventionStudies.simulate_trial(
     end_of_follow_up > design.enrolment_end || throw(
         ArgumentError("end_of_follow_up must be after enrolment ends")
     )
-    state = simulate(model; max_time = 0.0, rng, kwargs...)
+    state = realise!(simulate(model; max_time = 0.0, rng, kwargs...))
     current = model
     participants = Dict{Int, Tuple{Bool, Float64}}()
     allocation = Float64[]
