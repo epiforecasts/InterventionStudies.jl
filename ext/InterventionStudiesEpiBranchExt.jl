@@ -1,7 +1,8 @@
 module InterventionStudiesEpiBranchExt
 
 using EpiBranch: EpiBranch, AbstractIntervention, ModelSpec, SimulationState,
-    individuals, is_infected, is_traced, is_vaccinated, group_attribute, simulate
+    individuals, is_infected, is_traced, is_vaccinated, group_attribute, realise!,
+    simulate
 using DataFrames: DataFrame
 using Distributions: Poisson
 using Random: AbstractRNG
@@ -115,7 +116,11 @@ function InterventionStudies.person_table(
         state::SimulationState, design = nothing; event::Symbol = :infection,
         columns = ()
     )
-    people = individuals(state)
+    # A network model creates a person only once the outbreak reaches them.
+    # The study table has a row for everyone, with their allocation. They are
+    # created in `state` itself, where a copy would give them allocations that
+    # the run, once continued, draws differently.
+    people = individuals(realise!(state))
     table = DataFrame(
         id = [ind.id for ind in people],
         index = [_is_index(ind) for ind in people],
@@ -164,7 +169,7 @@ function InterventionStudies.simulate_trial(
     end_of_follow_up > design.enrolment_end || throw(
         ArgumentError("end_of_follow_up must be after enrolment ends")
     )
-    state = simulate(model; max_time = 0.0, rng, kwargs...)
+    state = realise!(simulate(model; max_time = 0.0, rng, kwargs...))
     current = model
     participants = Dict{Int, Tuple{Bool, Float64}}()
     allocation = Float64[]
