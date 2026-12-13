@@ -2,4 +2,5 @@
 # package: public, but called qualified (`InterventionStudies.assign`) so that
 # `using InterventionStudies` does not bring these generic names into scope.
 public allocation_unit, assign, receives_intervention, analysis_data, fit_frailty,
-    other_illness_count, log_ratio_se, find_case, scheduled_visits
+    other_illness_count, log_ratio_se, find_case, scheduled_visits,
+    allocation_probability, arm_posterior

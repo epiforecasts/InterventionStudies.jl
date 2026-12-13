@@ -13,6 +13,7 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "Fitting a model to a study" => "fitting.md",
+        "Conditional logistic regression" => "conditional_logistic.md",
         "Extending" => "extending.md",
         "API reference" => "api.md",
     ]
