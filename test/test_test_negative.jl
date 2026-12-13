@@ -21,11 +21,11 @@ struct VaccineReducedIllness <: AbstractOtherIllness
     relative_rate::Float64
 end
 
-function InterventionStudies.other_illness_count(
+function InterventionStudies.other_illness_times(
         illness::VaccineReducedIllness, rng, person, vaccinated, start, stop
     )
     rate = illness.rate * (vaccinated ? illness.relative_rate : 1.0)
-    return rand(rng, Poisson(rate * (stop - start)))
+    return start .+ (stop - start) .* sort!(rand(rng, rand(rng, Poisson(rate * (stop - start)))))
 end
 
 @testset "illness from other causes" begin
@@ -66,6 +66,41 @@ end
     )
     @test count(data.vaccinated) / count(other.vax) ≈ 0.5 atol = 0.02
     @test count(.!data.vaccinated) / count(.!other.vax) ≈ 1.0 atol = 0.02
+end
+
+@testset "test time and further columns" begin
+    rng = StableRNG(3)
+    n = 20_000
+    table = DataFrame(
+        vaccinated = rand(rng, n) .< 0.5, event_time = fill(NaN, n),
+        cluster = rand(rng, 1:5, n), contact = rand(rng, n) .< 0.3
+    )
+    table.event_time[1:100] .= 25.0
+    data = test_negative_data(
+        rng, table; start = 10.0, stop = 50.0, other_illness = 0.01,
+        columns = (:cluster,),
+        care_seeking = (v, positive, row) -> row.contact ? 0.9 : 0.1
+    )
+    @test names(data) == ["person", "time", "vaccinated", "test_positive", "cluster"]
+    @test all(10.0 .<= data.time .<= 50.0)
+    @test all(==(25.0), data.time[data.test_positive])
+    @test data.cluster == table.cluster[data.person]
+    @test data.vaccinated == table.vaccinated[data.person]
+    @test count(table.contact[data.person][.!data.test_positive]) /
+        count(.!data.test_positive) ≈ 0.3 * 0.9 / (0.3 * 0.9 + 0.7 * 0.1) atol = 0.02
+    # The times follow the hazard of each day: no illness after day 2.
+    daily = test_negative_data(
+        rng, table; stop = 10.0, other_illness = RecurrentIllness([0.0, 0.2])
+    )
+    @test all(1.0 .<= daily.time[.!daily.test_positive] .<= 2.0)
+    # Kept names may not replace a column of the result or be missing from the table.
+    clash = hcat(table, DataFrame(time = zeros(n)))
+    @test_throws ArgumentError test_negative_data(
+        rng, clash; stop = 10.0, other_illness = 0.01, columns = (:time,)
+    )
+    @test_throws ArgumentError test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.01, columns = (:missing_column,)
+    )
 end
 
 # Lewnard, Tedijanto, Cowling and Lipsitch (2018) give the test-negative
@@ -145,6 +180,76 @@ end
     expected = 1 - 2 * odds_ratio
     @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.03
     @test count(data.test_positive) < nrow(data)
+end
+
+@testset "sample_participants" begin
+    rng = StableRNG(1)
+    data = DataFrame(id = 1:100, test_positive = vcat(fill(true, 30), fill(false, 70)))
+    s = sample_participants(rng, data; n_positive = 10, n_negative = 20)
+    @test count(s.test_positive) == 10
+    @test count(.!s.test_positive) == 20
+    @test allunique(s.id)
+    @test issorted(s.id)
+    all_rows = sample_participants(rng, data; n_positive = 50, n_negative = 0)
+    @test nrow(all_rows) == 30
+    @test_throws ArgumentError sample_participants(rng, data; n_positive = -1, n_negative = 0)
+end
+
+@testset "match_test_negatives" begin
+    rng = StableRNG(2)
+    data = DataFrame(
+        test_positive = [true, true, true, false, false, false, false, false],
+        age = ["a", "a", "b", "a", "a", "a", "b", "c"],
+    )
+    m = match_test_negatives(rng, data; stratum = :age, ratio = 2)
+    # The case of stratum "b" has one test-negative, the two cases of "a" have three
+    # to share, and "c" has no case.
+    for g in groupby(m, :matched_set)
+        @test count(g.test_positive) == 1
+        @test g.test_positive[1]
+        @test length(unique(g.age)) == 1
+    end
+    @test nrow(m) == 7
+    @test length(unique(m.matched_set)) == 3
+
+    # Cases without a test-negative of their stratum are dropped.
+    lone = DataFrame(test_positive = [true, false], age = ["a", "b"])
+    @test nrow(match_test_negatives(rng, lone; stratum = :age)) == 0
+
+    # Each test-negative is used once.
+    many = DataFrame(test_positive = vcat(fill(true, 5), fill(false, 3)), s = 1)
+    m = match_test_negatives(rng, many; stratum = :s)
+    @test count(m.test_positive) == 3
+    @test count(.!m.test_positive) == 3
+
+    @test_throws ArgumentError match_test_negatives(rng, many; stratum = :s, ratio = 0)
+    @test_throws ArgumentError match_test_negatives(rng, many; stratum = :s, person = :s)
+end
+
+@testset "match_test_negatives never pairs a negative with a later positive of the person" begin
+    rng = StableRNG(3)
+    # Person 1 tests negative at time 1 and positive at time 2; person 2
+    # tests negative at time 3.
+    data = DataFrame(
+        test_positive = [true, false, false], person = [1, 1, 2],
+        time = [2.0, 1.0, 3.0], s = 1,
+    )
+    for _ in 1:20
+        m = match_test_negatives(rng, data; stratum = :s, person = :person, time = :time)
+        @test m.person == [1, 2]
+    end
+    # An earlier positive test can be paired with a later negative one.
+    data.time = [1.0, 2.0, 3.0]
+    seen = Set{Int}()
+    for _ in 1:50
+        m = match_test_negatives(rng, data; stratum = :s, person = :person, time = :time)
+        push!(seen, m.person[2])
+    end
+    @test seen == Set([1, 2])
+    # With only the person's own earlier negative available, no match remains.
+    only = data[1:2, :]
+    only.time = [2.0, 1.0]
+    @test nrow(match_test_negatives(rng, only; stratum = :s, person = :person, time = :time)) == 0
 end
 
 @testset "MantelHaenszelOddsRatio against mantelhaen.test" begin
