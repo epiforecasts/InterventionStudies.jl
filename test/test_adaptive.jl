@@ -45,6 +45,9 @@ using StableRNGs
     @test probability(RosenbergerAllocation(), summary((0, 1), (5, 1))) == 0.9
     @test probability(RosenbergerAllocation(bounds = (0, 1)), lost) == 0.0
     @test probability(NeymanAllocation(), summary((1, 50), (1000, 100))) == 0.1
+    for rule in (RosenbergerAllocation(), NeymanAllocation(), BinaryThompsonAllocation())
+        @test_throws ArgumentError probability(rule, summary((3, 0), (2, 5)))
+    end
     @test_throws ArgumentError RosenbergerAllocation(bounds = (0.6, 0.4))
     @test_throws ArgumentError NeymanAllocation(bounds = (-0.1, 0.4))
 

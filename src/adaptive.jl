@@ -73,10 +73,11 @@ function _check_bounds(bounds)
 end
 
 # The share of participants of `arm` without a case, or `nothing` for an arm
-# with no participants or more cases than participants.
+# with no participants.
 function _uninfected_share(summary, arm)
     n, cases = summary.participants[arm], summary.cases[arm]
-    return n > 0 && 0 <= cases <= n ? 1 - cases / n : nothing
+    0 <= cases <= n || throw(ArgumentError("cases must be between 0 and the participants"))
+    return n > 0 ? 1 - cases / n : nothing
 end
 
 """
