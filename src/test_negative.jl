@@ -147,6 +147,13 @@ function test_negative_data(
     illness = _other_illness(other_illness)
     seeks_care = _care_seeking(care_seeking)
     kept = Symbol.(collect(columns))
+    for name in kept
+        name in (:person, :time, :vaccinated, :test_positive) && throw(
+            ArgumentError("columns cannot keep `$name`: it is a column of the result")
+        )
+        name in Tables.columnnames(table) ||
+            throw(ArgumentError("columns names `$name`, which is not a column of table"))
+    end
     person_out, time_out, vaccinated_out, positive = Int[], Float64[], Bool[], Bool[]
     rows = Any[]
     function add!(i, row, t, v, is_positive)
