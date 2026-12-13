@@ -13,6 +13,7 @@ using Test
     include("test_meta_analysis.jl")
     include("test_sequential.jl")
     include("test_group_sequential.jl")
+    include("test_score_boundaries.jl")
     include("test_stepped_wedge.jl")
     include("test_adaptive.jl")
     include("test_sites.jl")
