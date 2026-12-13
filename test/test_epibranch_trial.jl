@@ -111,3 +111,42 @@ end
     @test count(!isnan, differences) >= 8
     @test mean(filter(!isnan, differences)) ≈ 0 atol = 0.02
 end
+
+# A network model creates a person only once the outbreak reaches them. The
+# study table still has a row for everyone.
+@testset "EpiBranch network model with people the outbreak never reaches" begin
+    n = 200
+    contacts = [[mod1(i - 1, n), mod1(i + 1, n)] for i in 1:n]
+    outbreak = ModelSpec(
+        NetworkProcess(contacts, Exponential(20.0));
+        progression = [Transition(:recovered; from = :infection, delay = 5.0, terminal = true)],
+        attributes = clinical_presentation(; incubation_period = 2.0),
+        interventions = [
+            ContactTracing(;
+                probability = 1.0, delay = 1.0, eligibility = OnSymptomOnset(), action = FlagOnly()
+            ),
+        ]
+    )
+    # Traced contacts in the intervention arm are vaccinated when traced.
+    design = IndividuallyRandomised(; participation = 0.5)
+    vaccine = when -> RingVaccination(; efficacy = 0.5, dose_delay = when)
+    state = simulate(add_design(outbreak, design, vaccine); n_initial = 1, rng = StableRNG(3))
+    @test state.cumulative_cases < n / 2
+    table = person_table(state, design; columns = (:traced,))
+    @test table.id == 1:n
+    @test count(==("not_enrolled"), table.arm) / n ≈ 0.5 atol = 0.1
+    traced = coalesce.(table.traced, false)
+    @test 0 < count(traced) < n / 2
+    @test table.vaccinated == (traced .& (table.arm .== "intervention"))
+
+    # A table built from a paused run holds the allocations the run goes on
+    # with.
+    model = add_design(outbreak, design, vaccine)
+    paused = simulate(model; n_initial = 20, rng = StableRNG(3), max_time = 6.0)
+    interim = person_table(paused, design)
+    @test interim.id == 1:n
+    simulate(model, paused; max_time = 200.0)
+    final = person_table(paused, design)
+    @test final.arm == interim.arm
+    @test count(!isnan, final.event_time) > count(!isnan, interim.event_time)
+end

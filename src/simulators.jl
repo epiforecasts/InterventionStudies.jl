@@ -60,5 +60,12 @@ and with a `design`
 
 `columns` lists further attributes of the simulated people to add. A column
 the table already has is kept as built.
+
+A simulator that creates people only as the outbreak reaches them, as an
+EpiBranch network model does, creates everyone else when the table is built,
+to give each person an allocation. Those people stay in `simulation`. A table
+built from a paused run agrees with the run once continued, and that run can
+differ from the one continued without the table, unless the people are drawn
+with common random numbers.
 """
 function person_table end
