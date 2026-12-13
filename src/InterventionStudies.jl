@@ -29,8 +29,9 @@ export AbstractCaseFinding, SymptomReports, HomeVisits, TriggeredVisits, find_ca
 export affordable_households, study_cost
 export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
 export estimate_effect, operating_characteristics
-export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, RosenbergerAllocation, NeymanAllocation,
-    BinaryThompsonAllocation, TunedThompsonAllocation, probability_intervention_better, AdaptiveTrial, simulate_trial, infection_hazard
+export AbstractAllocationRule, FixedAllocation, RSIHRAllocation, NeymanAllocation,
+    ThompsonAllocation, AbstractOutcomeModel, RateOutcome, BinaryOutcome,
+    probability_of_superiority, AdaptiveTrial, simulate_trial, infection_hazard
 export site_hazards, site_risk, rank_sites
 export intracluster_correlation, cluster_sample_size, permutation_test
 export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, crossing_probability, z_statistic, group_sequential
