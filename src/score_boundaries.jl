@@ -132,7 +132,7 @@ function _grid_size(grid, width, v, look)
     needed = intervals + isodd(intervals) + 1
     needed <= _MAX_GRID || throw(
         ArgumentError(
-            "the looks around an information of \$(v[look]) are too close for the " *
+            "the looks around an information of $(v[look]) are too close for the " *
                 "numerical integration; merge them into one look"
         )
     )

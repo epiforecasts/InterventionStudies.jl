@@ -181,5 +181,11 @@ end
     end
     @test power(stopping_distribution(boundary, information)) ≈ stopped / n atol = 0.001
     # Looks too close for the integration to resolve are refused.
-    @test_throws ArgumentError stopping_distribution(boundary, [10.0, 10.0 + 1.0e-9, 20.0])
+    refused = try
+        stopping_distribution(boundary, [10.0, 10.0 + 1.0e-9, 20.0])
+    catch err
+        err
+    end
+    @test refused isa ArgumentError
+    @test occursin("an information of 10.0 ", refused.msg)
 end
