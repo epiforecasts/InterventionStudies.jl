@@ -1,6 +1,7 @@
 using DataFrames
 using DelimitedFiles
 using Distributions
+using ForwardDiff
 using StableRNGs
 
 # Exponential event times with a known hazard ratio, censored at a fixed time:
@@ -72,4 +73,37 @@ end
     bad = copy(data)
     bad.entry[1] = bad.time[1]
     @test_throws ArgumentError estimate_effect(CoxHazardRatio(entry = :entry), bad)
+end
+
+@testset "Cox log partial likelihood against R's survival package" begin
+    reference_dir = joinpath(@__DIR__, "reference")
+    read_reference(file) = Dict(
+        replace(string(r[1]), "\"" => "") => (coef = Float64(r[2]), se = Float64(r[3]))
+            for r in eachrow(readdlm(joinpath(reference_dir, file), ',', Any; header = true)[1])
+    )
+    data = DataFrame(readdlm(joinpath(reference_dir, "cox_data.csv"), ',', Any; header = true)[1], [:arm, :time, :event, :stratum, :cluster])
+    entry_data = DataFrame(readdlm(joinpath(reference_dir, "cox_entry_data.csv"), ',', Any; header = true)[1], [:entry, :time, :event, :arm, :cluster, :stratum])
+    for d in (data, entry_data)
+        d.arm = replace.(string.(d.arm), "\"" => "")
+        d.event = d.event .== 1
+    end
+    reference = read_reference("cox_reference.csv")
+    entry_reference = read_reference("cox_entry_reference.csv")
+    # At R's estimate the score is zero and the observed information is the
+    # inverse of R's model-based variance.
+    for (ll, ref) in (
+            cox_loglikelihood(data) => reference["plain"],
+            cox_loglikelihood(data; strata = :stratum) => reference["strata"],
+            cox_loglikelihood(entry_data; entry = :entry) => entry_reference["plain"],
+            cox_loglikelihood(entry_data; entry = :entry, strata = :stratum) => entry_reference["strata"],
+        )
+        score = ForwardDiff.derivative(ll, ref.coef)
+        information = -ForwardDiff.derivative(b -> ForwardDiff.derivative(ll, b), ref.coef)
+        @test abs(score / information) < 1.0e-6
+        @test information ≈ 1 / ref.se^2 rtol = 1.0e-5
+    end
+    @test cox_loglikelihood(data)(0.2) isa Float64
+    bad = copy(entry_data)
+    bad.entry[1] = bad.time[1]
+    @test_throws ArgumentError cox_loglikelihood(bad; entry = :entry)
 end
