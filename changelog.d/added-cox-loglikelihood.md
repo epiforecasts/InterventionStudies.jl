@@ -1,0 +1,1 @@
+`cox_loglikelihood` returns the log partial likelihood of the Cox model, with strata and delayed entry, as a function of the log hazard ratio. The new documentation page "Fitting a model to a study" fits it by maximum likelihood with Optim.jl and by Bayesian inference with Turing.jl, and fits the plain model with Survival.jl, each wrapped as an estimator.

@@ -19,6 +19,7 @@ using Test
     include("test_sites.jl")
     include("test_test_negative.jl")
     include("test_case_ascertained.jl")
+    include("test_case_finding.jl")
     include("test_epibranch_final_size.jl")
     include("test_epibranch_trial.jl")
     include("test_epibranch_cluster.jl")
