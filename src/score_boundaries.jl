@@ -134,11 +134,32 @@ Returns a `DataFrame` with the columns `look`, `information`, `conclusion`
 (`:lower` or `:upper`) and `probability`, and a last row with the conclusion
 `:continue` for trials that pass the last look without stopping. The
 probabilities add to one. The power of a test is the sum over the rows with
-the conclusion `:upper`.
+the conclusion `:upper`. Two looks with almost no information between them need a finer
+integration, and looks too close for it throw an `ArgumentError`.
 
 The probabilities are computed by numerical integration over the distribution
 of the score statistic at each look (Armitage, McPherson and Rowe).
 """
+# The most nodes a look may take. Two looks closer than this resolves are refused.
+const _MAX_GRID = 20_001
+
+# The number of nodes at `look`, an odd number of at least `grid`. Simpson's
+# rule needs a spacing well below the standard deviation of the increment the
+# density was formed with and of the increment it is next integrated against.
+function _grid_size(grid, width, v, look)
+    step = v[look] - (look == 1 ? 0.0 : v[look - 1])
+    look < length(v) && (step = min(step, v[look + 1] - v[look]))
+    intervals = ceil(Int, min(3 * width / sqrt(step), 2.0 * _MAX_GRID))
+    needed = intervals + isodd(intervals) + 1
+    needed <= _MAX_GRID || throw(
+        ArgumentError(
+            "the looks around an information of \$(v[look]) are too close for the " *
+                "numerical integration; merge them into one look"
+        )
+    )
+    return max(grid, needed)
+end
+
 function stopping_distribution(
         boundary::AbstractScoreBoundary, information::AbstractVector{<:Real};
         effect::Real = 0, grid::Integer = 2001
@@ -150,7 +171,6 @@ function stopping_distribution(
     out = DataFrame(
         look = Int[], information = Float64[], conclusion = Symbol[], probability = Float64[]
     )
-    weights = _simpson_weights(grid)
     # The density of the score statistic among trials that have not stopped,
     # at `nodes`. Before the first look all trials are at zero.
     nodes, weighted = [0.0], [1.0]
@@ -168,13 +188,14 @@ function stopping_distribution(
         centre, spread = effect * v[look], 10 * sqrt(v[look])
         from, to = max(lower, centre - spread), min(upper, centre + spread)
         if from < to
-            new_nodes = collect(range(from, to; length = grid))
+            new_nodes = collect(range(from, to; length = _grid_size(grid, to - from, v, look)))
             density = [
                 sum(w * pdf(increment, y - x) for (x, w) in zip(nodes, weighted))
                     for y in new_nodes
             ]
             nodes = new_nodes
-            weighted = (to - from) / (grid - 1) / 3 .* weights .* density
+            weighted = (to - from) / (length(nodes) - 1) / 3 .*
+                _simpson_weights(length(nodes)) .* density
         else
             nodes, weighted = [0.0], [0.0]
         end

@@ -149,3 +149,37 @@ end
         @test stats.v ≈ Float64(v) rtol = 1.0e-12
     end
 end
+
+@testset "Looks with almost no information between them" begin
+    boundary = OneSidedRepeatedTest(0.025)
+    # A second look that adds almost no information changes the test little,
+    # so the result stays within a narrow band above the test without it.
+    without = stopping_distribution(boundary, [10.0, 20.0])
+    power(d) = sum(d.probability[d.conclusion .== :upper])
+    for gap in (1.0e-3, 1.0e-4)
+        close = stopping_distribution(boundary, [10.0, 10.0 + gap, 20.0])
+        @test sum(close.probability) ≈ 1 atol = 1.0e-6
+        @test all(>=(0), close.probability)
+        @test power(without) <= power(close) <= power(without) + 0.002
+    end
+    # Against simulated Brownian paths at the three looks.
+    rng = StableRNG(11)
+    information = [10.0, 10.0001, 20.0]
+    n = 400_000
+    stopped = 0
+    for _ in 1:n
+        z = 0.0
+        previous = 0.0
+        for v in information
+            z += sqrt(v - previous) * randn(rng)
+            previous = v
+            if z >= quantile(Normal(), 0.975) * sqrt(v)
+                stopped += 1
+                break
+            end
+        end
+    end
+    @test power(stopping_distribution(boundary, information)) ≈ stopped / n atol = 0.001
+    # Looks too close for the integration to resolve are refused.
+    @test_throws ArgumentError stopping_distribution(boundary, [10.0, 10.0 + 1.0e-9, 20.0])
+end
