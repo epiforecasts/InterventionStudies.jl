@@ -16,7 +16,9 @@ reads. `household` names the column with the household of each person,
 `event_time` the time of illness (`missing` or `NaN` for none) and `arm` the
 group each person is compared in: a `Bool`, such as whether they are
 vaccinated (`true` for `"intervention"`), or a label `"intervention"` or
-`"control"`. Contacts in neither group are left out.
+`"control"`. Contacts in neither group are left out. With `arm = nothing` the
+study compares no groups, as when it estimates the secondary attack
+proportion: every contact is kept and the result has no `arm` column.
 
 The first case in a household is its index case. If it falls between
 `start` and `stop`, it brings the household into the study with probability
@@ -27,7 +29,8 @@ and a contact ill in that time is a secondary case. Rows whose `exclude`
 column is `true` are left out of the households.
 """
 function case_ascertained_data(
-        rng::AbstractRNG, table; household::Symbol = :household, arm::Symbol = :arm,
+        rng::AbstractRNG, table; household::Symbol = :household,
+        arm::Union{Nothing, Symbol} = :arm,
         event_time::Symbol = :event_time, ascertainment::Real = 1.0, start::Real = 0.0,
         stop::Real = Inf, coprimary_window::Real = 0.0, follow_up::Real,
         exclude::Union{Nothing, Symbol} = nothing
@@ -46,7 +49,7 @@ function case_ascertained_data(
         t = ismissing(t) ? NaN : Float64(t)
         push!(
             get!(() -> Tuple{Float64, Any}[], members, Tables.getcolumn(row, household)),
-            (t, Tables.getcolumn(row, arm))
+            (t, arm === nothing ? "control" : Tables.getcolumn(row, arm))
         )
     end
     arms, clusters, times, events = String[], Any[], Float64[], Bool[]
@@ -72,7 +75,8 @@ function case_ascertained_data(
             push!(events, event)
         end
     end
-    return DataFrame(arm = arms, cluster = _narrow(clusters), time = times, event = events)
+    data = DataFrame(arm = arms, cluster = _narrow(clusters), time = times, event = events)
+    return arm === nothing ? data[:, [:cluster, :time, :event]] : data
 end
 
 _group_label(group::Bool) = group ? "intervention" : "control"
