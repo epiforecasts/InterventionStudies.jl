@@ -46,6 +46,9 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         @test find_cases(StableRNG(1), data, HomeVisits([2.0, 4.0]; detection = shedding)).event ==
             data.event
         @test find_cases(StableRNG(1), data, HomeVisits([4.0]; detection = 1.0)).event == data.event
+        # A visit on day 2 is before the onset on day 3 and after that on day 1.
+        @test find_cases(StableRNG(1), data, HomeVisits([2.0]; detection = 1.0)).event ==
+            [false, false, true, false]
         @test find_cases(StableRNG(1), data, HomeVisits([4.0]; detection = 0.0, specificity = 0.0)).event ==
             .!data.event
         @test InterventionStudies.scheduled_visits(HomeVisits([2.0, 4.0]; detection = 1.0)) == 2

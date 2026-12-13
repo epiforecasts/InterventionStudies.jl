@@ -28,8 +28,9 @@ function scheduled_visits(::AbstractCaseFinding)
     return 0
 end
 
-# A probability given as a number, or as a function of a time.
-_probability_at(p::Real) = (0 <= p <= 1) ? (_ -> Float64(p)) :
+# A probability given as a function of the time since onset, or as a number,
+# which holds from onset and is zero before it.
+_probability_at(p::Real) = (0 <= p <= 1) ? (t -> t >= 0 ? Float64(p) : 0.0) :
     throw(ArgumentError("a probability must be between 0 and 1"))
 _probability_at(f) = f
 
@@ -67,8 +68,10 @@ Every household is visited at each of the times `days` after the start of
 follow-up. Every contact gives a specimen at each visit, and a contact with a
 positive specimen is a case. `detection` is the probability that the specimen
 of an infected contact is positive: a number, or a function of the time from
-the onset of their illness to the specimen. That time is negative for a
-specimen taken before onset. The specimen of a contact who is not infected is
+the onset of their illness to the specimen. A number holds for a specimen
+taken at or after onset, and a specimen taken before onset is then negative.
+A function is called with a negative time for a specimen taken before onset.
+The specimen of a contact who is not infected is
 positive with probability `1 - specificity`. Specimens are independent of each
 other.
 """
