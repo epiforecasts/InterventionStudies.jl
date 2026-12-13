@@ -93,7 +93,7 @@ end
         rng, table; stop = 10.0, other_illness = RecurrentIllness([0.0, 0.2])
     )
     @test all(1.0 .<= daily.time[.!daily.test_positive] .<= 2.0)
-    # Kept names may not replace the result's own columns or be absent.
+    # Kept names may not replace a column of the result or be missing from the table.
     clash = hcat(table, DataFrame(time = zeros(n)))
     @test_throws ArgumentError test_negative_data(
         rng, clash; stop = 10.0, other_illness = 0.01, columns = (:time,)
