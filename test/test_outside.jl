@@ -80,7 +80,7 @@ end
     design = OutsideScope.CoverageTrial(:community, high, low, 0.0)
     model = add_design(
         outbreak, design,
-        when -> MassVaccination(; eligibility_time = when, response = efficacy, protection = 1.0)
+        when -> MassVaccination(; eligibility_time = when, all_or_nothing_efficacy = efficacy, leaky_efficacy = 1.0)
     )
     attack = Dict("intervention" => Float64[], "control" => Float64[])
     for seed in 1:8

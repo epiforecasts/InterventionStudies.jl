@@ -32,8 +32,8 @@ end
         # An all-or-nothing vaccine protects a share `efficacy` fully; a leaky one
         # reduces the hazard of everyone vaccinated by `efficacy`.
         vaccine = all_or_nothing ?
-            (when -> MassVaccination(; eligibility_time = when, response = efficacy, protection = 1.0)) :
-            (when -> MassVaccination(; eligibility_time = when, protection = efficacy, mode = LeakyMode()))
+            (when -> MassVaccination(; eligibility_time = when, all_or_nothing_efficacy = efficacy, leaky_efficacy = 1.0)) :
+            (when -> MassVaccination(; eligibility_time = when, leaky_efficacy = efficacy))
         model = add_design(base, design, vaccine)
         ratio, hazard = Float64[], Float64[]
         for seed in 1:80
