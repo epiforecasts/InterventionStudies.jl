@@ -102,4 +102,29 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         @test_throws ArgumentError HomeVisits([1.0]; detection = 1.0, specificity = -0.1)
         @test_throws ArgumentError TriggeredVisits(SymptomReports(sensitivity = 1, specificity = 1); specificity = 2)
     end
+
+    @testset "the cost of a study" begin
+        # Klick, Leung and Cowling (2012): US$360 to recruit a household and
+        # US$120 for a home visit.
+        @test affordable_households(100_000; enrolment_cost = 360) == 277
+        @test affordable_households(100_000; enrolment_cost = 360, visit_cost = 120, visits = 1) == 208
+        @test affordable_households(100_000; enrolment_cost = 360, visit_cost = 120, visits = 3) == 138
+        @test affordable_households(100_000; enrolment_cost = 360, visit_cost = 120, visits = 0.5) == 238
+        @test affordable_households(100; enrolment_cost = 360) == 0
+        @test_throws ArgumentError affordable_households(100; enrolment_cost = 0)
+        @test_throws ArgumentError affordable_households(100; enrolment_cost = 360, visits = -1)
+
+        costs = (enrolment_cost = 360, visit_cost = 120)
+        reports = SymptomReports(sensitivity = 1, specificity = 1)
+        @test study_cost(find_cases(StableRNG(1), data, reports), reports; costs...) == 2 * 360
+        visits = HomeVisits([5.0, 7.0]; detection = 1.0)
+        @test study_cost(find_cases(StableRNG(1), data, visits), visits; costs...) == 2 * (360 + 2 * 120)
+        # One visit for each of the two contacts who report.
+        triggered = TriggeredVisits(reports)
+        @test study_cost(find_cases(StableRNG(1), data, triggered), triggered; costs...) == 2 * 360 + 2 * 120
+        @test study_cost(find_cases(StableRNG(1), data, Serology()), Serology(); costs...) == 2 * (360 + 120)
+        # A study kept within its budget costs no more than the budget.
+        n = affordable_households(5_000; visits = 2, costs...)
+        @test n * (360 + 2 * 120) <= 5_000 < (n + 1) * (360 + 2 * 120)
+    end
 end

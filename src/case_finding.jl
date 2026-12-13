@@ -168,3 +168,40 @@ function _find_cases(rng, method, times, events)
     end
     return found, visits
 end
+
+"""
+    affordable_households(budget; enrolment_cost, visit_cost = 0.0, visits = 0.0)
+
+The number of households a case-ascertained study can enrol within `budget`,
+when each household costs `enrolment_cost` to recruit and receives `visits`
+home visits at `visit_cost` each: `budget / (enrolment_cost + visits *
+visit_cost)`, rounded down (Klick, Leung and Cowling 2012). `visits` is the
+number of scheduled visits, or the expected number for each household when
+visits follow reports of illness.
+"""
+function affordable_households(
+        budget::Real; enrolment_cost::Real, visit_cost::Real = 0.0, visits::Real = 0.0
+    )
+    budget >= 0 || throw(ArgumentError("budget must not be negative"))
+    enrolment_cost > 0 || throw(ArgumentError("enrolment_cost must be positive"))
+    (visit_cost >= 0 && visits >= 0) ||
+        throw(ArgumentError("visit_cost and visits must not be negative"))
+    return floor(Int, budget / (enrolment_cost + visits * visit_cost))
+end
+
+"""
+    study_cost(data, method::AbstractCaseFinding; enrolment_cost, visit_cost)
+
+The cost of the fieldwork of a case-ascertained household study: `enrolment_cost`
+for each household in `data`, the result of [`find_cases`](@ref) with `method`,
+and `visit_cost` for each home visit. The visits are those `method` makes to
+every household and those in the `visits` column of `data`.
+"""
+function study_cost(
+        data, method::AbstractCaseFinding; enrolment_cost::Real, visit_cost::Real
+    )
+    columns = Tables.columntable(data)
+    households = length(unique(columns.cluster))
+    visits = households * scheduled_visits(method) + sum(columns.visits; init = 0)
+    return households * enrolment_cost + visits * visit_cost
+end

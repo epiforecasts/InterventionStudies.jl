@@ -1,0 +1,1 @@
+`affordable_households` gives the number of households a case-ascertained study can enrol within a budget, given the costs of recruiting a household and of a home visit, and `study_cost` gives the cost of the fieldwork of a study from the cases it found.

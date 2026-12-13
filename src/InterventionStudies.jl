@@ -26,6 +26,7 @@ export InverseVarianceMeta
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
 export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, MantelHaenszelOddsRatio, test_negative_data, case_ascertained_data
 export AbstractCaseFinding, SymptomReports, HomeVisits, TriggeredVisits, find_cases
+export affordable_households, study_cost
 export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
