@@ -8,7 +8,7 @@ from any model that can write one.
 module InterventionStudies
 
 using DataFrames: DataFrame, nrow
-using LinearAlgebra: Symmetric, cholesky, issuccess, logdet
+using LinearAlgebra: Symmetric, cholesky, dot, issuccess, logdet
 using SparseArrays: sparse, spdiagm
 using SpecialFunctions: loggamma
 using Distributions: Binomial, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
@@ -28,6 +28,7 @@ export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, Man
 export AbstractCaseFinding, SymptomReports, HomeVisits, TriggeredVisits, find_cases
 export affordable_households, study_cost
 export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
+export conditional_loglikelihood
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
 export site_hazards, site_risk, rank_sites
@@ -49,6 +50,7 @@ include("operating_characteristics.jl")
 include("sequential.jl")
 include("group_sequential.jl")
 include("test_negative.jl")
+include("conditional_logistic.jl")
 include("case_ascertained.jl")
 include("case_finding.jl")
 include("sample_size.jl")
