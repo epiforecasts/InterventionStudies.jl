@@ -88,6 +88,9 @@ function score_bounds(test::OneSidedRepeatedTest, v)
 end
 
 function conclusion(boundary::AbstractScoreBoundary, z::Real, v::Real)
+    # A boundary that passes through zero would stop a trial that has no
+    # information yet, where the score statistic is zero by construction.
+    v > 0 || return :continue
     lower, upper = score_bounds(boundary, v)
     return z <= lower ? :lower : z >= upper ? :upper : :continue
 end

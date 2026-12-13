@@ -123,3 +123,15 @@ end
     @test_throws ArgumentError monitor(test, [0.0], [1.0, 2.0])
     @test_throws ArgumentError TriangularTest(-1, 0.2)
 end
+
+@testset "A look with no information does not stop a trial" begin
+    none = score_statistics(ArmCounts(0, 50, 0, 50))
+    @test none == (z = 0.0, v = 0.0)
+    later = score_statistics(ArmCounts(1, 100, 12, 100))
+    for boundary in (OneSidedRepeatedTest(0.025), TriangularTest(6.399, 0.2105))
+        result = monitor(boundary, [none.z, later.z], [none.v, later.v])
+        @test result.look == 2
+    end
+    @test monitor(OneSidedRepeatedTest(0.025), [0.0], [0.0]) ==
+        (look = 1, conclusion = :continue)
+end
