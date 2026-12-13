@@ -128,6 +128,21 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         triggered = TriggeredVisits(reports)
         @test study_cost(find_cases(StableRNG(1), data, triggered), triggered; costs...) == 2 * 360 + 2 * 120
         @test study_cost(find_cases(StableRNG(1), data, Serology()), Serology(); costs...) == 2 * (360 + 120)
+
+        # Household 2 is recruited, but its only other member is a co-primary
+        # case, which leaves it out of the contacts followed.
+        raw = DataFrame(
+            household = [1, 1, 1, 2, 2, 3, 3, 3],
+            event_time = [1.0, 1.5, NaN, 2.0, 2.2, 1.0, NaN, 4.0],
+        )
+        followed = case_ascertained_data(
+            StableRNG(1), raw; arm = nothing, coprimary_window = 1.0, follow_up = 10.0
+        )
+        @test sort(unique(followed.cluster)) == [1, 3]
+        found = find_cases(StableRNG(1), followed, visits)
+        @test study_cost(found, visits; costs...) == 2 * (360 + 2 * 120)
+        @test study_cost(found, visits; households = 3, costs...) == 3 * (360 + 2 * 120)
+        @test_throws ArgumentError study_cost(found, visits; households = 1, costs...)
         # A study kept within its budget costs no more than the budget.
         n = affordable_households(5_000; visits = 2, costs...)
         @test n * (360 + 2 * 120) <= 5_000 < (n + 1) * (360 + 2 * 120)

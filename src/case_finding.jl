@@ -193,18 +193,30 @@ function affordable_households(
 end
 
 """
-    study_cost(data, method::AbstractCaseFinding; enrolment_cost, visit_cost)
+    study_cost(data, method::AbstractCaseFinding; enrolment_cost, visit_cost,
+        households = <those in data>)
 
 The cost of the fieldwork of a case-ascertained household study: `enrolment_cost`
-for each household in `data`, the result of [`find_cases`](@ref) with `method`,
-and `visit_cost` for each home visit. The visits are those `method` makes to
-every household and those in the `visits` column of `data`.
+for each of the `households` recruited and `visit_cost` for each home visit.
+The visits are those `method` makes to every household and those in the
+`visits` column of `data`, the result of [`find_cases`](@ref) with `method`.
+
+`households` defaults to the number of households in `data`.
+[`case_ascertained_data`](@ref) leaves out a household with no contact to
+follow, such as one whose other members are all co-primary cases. A study
+that recruited such households gives their number, with the others, as
+`households`.
 """
 function study_cost(
-        data, method::AbstractCaseFinding; enrolment_cost::Real, visit_cost::Real
+        data, method::AbstractCaseFinding; enrolment_cost::Real, visit_cost::Real,
+        households::Union{Nothing, Integer} = nothing
     )
     columns = Tables.columntable(data)
-    households = length(unique(columns.cluster))
-    visits = households * scheduled_visits(method) + sum(columns.visits; init = 0)
-    return households * enrolment_cost + visits * visit_cost
+    followed = length(unique(columns.cluster))
+    recruited = something(households, followed)
+    recruited >= followed || throw(
+        ArgumentError("households must be at least the $followed households in the data")
+    )
+    visits = recruited * scheduled_visits(method) + sum(columns.visits; init = 0)
+    return recruited * enrolment_cost + visits * visit_cost
 end
