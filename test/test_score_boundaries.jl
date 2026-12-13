@@ -135,3 +135,17 @@ end
     @test monitor(OneSidedRepeatedTest(0.025), [0.0], [0.0]) ==
         (look = 1, conclusion = :continue)
 end
+
+@testset "Score statistics of a large trial" begin
+    # Exact values in arbitrary precision: the integer products pass the
+    # range of Int64 at these sizes.
+    for (ci, cc, per_arm) in ((2000, 3000, 100_000), (20_000, 30_000, 100_000), (3, 7, 5_000_000))
+        n_i, n_c, n = big(per_arm), big(per_arm), big(2 * per_arm)
+        cases = big(ci + cc)
+        z = (n_i * cc - n_c * ci) / n
+        v = n_i * n_c * cases * (n - cases) / n^3
+        stats = score_statistics(ArmCounts(ci, per_arm, cc, per_arm))
+        @test stats.z ≈ Float64(z) rtol = 1.0e-12
+        @test stats.v ≈ Float64(v) rtol = 1.0e-12
+    end
+end

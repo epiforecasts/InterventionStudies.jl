@@ -15,12 +15,14 @@ Returns a named tuple `(z, v)`. A sequential test on the score scale, such as
 a [`TriangularTest`](@ref), compares `z` with boundaries that depend on `v`.
 """
 function score_statistics(counts::ArmCounts)
-    n_i, n_c = counts.n_intervention, counts.n_control
+    # In floating point: the integer products pass the range of `Int64` in a
+    # large trial.
+    n_i, n_c = float(counts.n_intervention), float(counts.n_control)
     n = n_i + n_c
     n > 0 || throw(ArgumentError("there are no participants"))
     cases = counts.cases_intervention + counts.cases_control
     z = (n_i * counts.cases_control - n_c * counts.cases_intervention) / n
-    v = n_i * n_c * cases * (n - cases) / n^3
+    v = (n_i / n) * (n_c / n) * cases * ((n - cases) / n)
     return (z = z, v = v)
 end
 
