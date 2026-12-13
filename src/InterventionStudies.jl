@@ -20,11 +20,13 @@ export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, Ste
 export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
-export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio
+export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio, cox_loglikelihood
 export IntervalCoxHazardRatio, serology_data
 export InverseVarianceMeta
 export AbstractFrailty, LogNormalFrailty, GammaFrailty
-export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, test_negative_data, case_ascertained_data
+export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, MantelHaenszelOddsRatio, test_negative_data, case_ascertained_data
+export AbstractCaseFinding, SymptomReports, HomeVisits, TriggeredVisits, find_cases
+export affordable_households, study_cost
 export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, ThompsonAllocation, AdaptiveTrial, simulate_trial, infection_hazard
@@ -48,6 +50,7 @@ include("sequential.jl")
 include("group_sequential.jl")
 include("test_negative.jl")
 include("case_ascertained.jl")
+include("case_finding.jl")
 include("sample_size.jl")
 include("permutation.jl")
 include("adaptive.jl")

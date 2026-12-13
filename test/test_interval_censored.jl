@@ -151,6 +151,19 @@ end
     @test !(InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), flat)[2] <= 10)
 end
 
+# The profile likelihood has two local maxima, at about 0.62 and 0.864, and the
+# slope jumps upwards between them. I found the maximum by evaluating the
+# profile over a fine grid of log hazard ratios.
+@testset "interval-censored Cox with two local maxima of the profile" begin
+    two_maxima = DataFrame(
+        arm = ["intervention", "control", "intervention", "intervention", "control", "control", "intervention", "control", "intervention", "intervention", "control", "control", "control", "control"],
+        entry = [3.8, 0.0, 0.0, 10.9, 0.0, 8.2, 0.0, 0.0, 5.6, 0.0, 8.6, 0.0, 0.5, 0.0],
+        lower = [12.9, 13.2, 1.4, 18.8, 9.0, 21.6, 2.8, 11.7, 18.7, 10.8, 18.8, 10.1, 4.1, 1.6],
+        upper = [17.1, 23.2, 7.7, 27.3, 12.8, 29.6, 9.9, 19.7, 28.6, 14.8, 22.4, Inf, 7.0, Inf],
+    )
+    @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), two_maxima)[1] ≈ 0.864 atol = 2.0e-3
+end
+
 @testset "interval-censored Cox with exact times" begin
     rng = StableRNG(7)
     arm = [isodd(i) ? "intervention" : "control" for i in 1:2000]
@@ -250,4 +263,52 @@ end
     @test oc.n_analysed >= 30
     @test abs(oc.bias) < 0.03
     @test oc.coverage >= 0.85
+end
+
+# An event in an interval where no row of the other arm is at risk.
+@testset "interval-censored Cox with no finite maximum" begin
+    rows = [(arm = "intervention", lower = 4.0, upper = 5.0)]
+    append!(rows, fill((arm = "intervention", lower = 3.0, upper = Inf), 13))
+    append!(rows, fill((arm = "control", lower = 0.0, upper = 1.0), 4))
+    append!(rows, fill((arm = "control", lower = 1.0, upper = 2.0), 4))
+    append!(rows, fill((arm = "control", lower = 3.0, upper = Inf), 6))
+    data = DataFrame(rows)
+    for data in (data, transform(data, :arm => ByRow(a -> a == "control" ? "intervention" : "control") => :arm))
+        result = estimate_effect(IntervalCoxHazardRatio(), data)
+        @test all(isnan, result)
+    end
+end
+
+# With crossovers between tests, an infection found at the first test after a
+# crossover may have happened before it. The rows of a person are analysed as
+# one interval with the crossover inside it.
+@testset "interval-censored Cox with crossovers between tests" begin
+    rng = StableRNG(3)
+    n = 8000
+    cluster = [mod1(i, 8) for i in 1:n]
+    crossover = [10.0 * (1 + mod(c, 4)) for c in cluster]
+    t = map(crossover) do s
+        e = randexp(rng) / 0.02
+        e <= s ? e : s + (e - s) / 0.4
+    end
+    table = DataFrame(cluster = cluster, intervention_time = crossover, event_time = t, symptomatic = falses(n))
+    design = SteppedWedge(steps = 4, first_step = 10.0, step_length = 10.0)
+    data = trial_data(table, design; end_of_follow_up = 60.0, columns = (:symptomatic,))
+    tests = [20.0, 40.0, 60.0]
+    rows = serology_data(data, tests; entry = :entry)
+    merged = serology_data(data, tests; entry = :entry, crossover = :crossover, person = :person)
+    @test nrow(merged) == n
+    separate = estimate_effect(IntervalCoxHazardRatio(entry = :entry), rows)
+    fit = estimate_effect(IntervalCoxHazardRatio(entry = :entry, crossover = :crossover), merged)
+    @test separate.lower > 0.6
+    @test fit.lower < 0.6 < fit.upper
+    @test fit.effect ≈ 0.6 atol = 0.05
+
+    # Tests at the crossovers give the same data as before.
+    at_crossovers = serology_data(data, 10.0:10.0:60.0; entry = :entry)
+    merged = serology_data(data, 10.0:10.0:60.0; entry = :entry, crossover = :crossover, person = :person)
+    @test estimate_effect(IntervalCoxHazardRatio(entry = :entry, crossover = :crossover), merged).effect ≈
+        estimate_effect(IntervalCoxHazardRatio(entry = :entry), at_crossovers).effect atol = 1.0e-3
+
+    @test_throws ArgumentError serology_data(data, tests; entry = :entry, crossover = :crossover)
 end
