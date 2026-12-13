@@ -138,6 +138,7 @@ InterventionStudies.scheduled_visits(::Serology) = 1
 
         costs = (enrolment_cost = 360, visit_cost = 120)
         reports = SymptomReports(sensitivity = 1, specificity = 1)
+        @test InterventionStudies.scheduled_visits(reports) == 0
         @test study_cost(find_cases(StableRNG(1), data, reports), reports; costs...) == 2 * 360
         visits = HomeVisits([5.0, 7.0]; detection = 1.0)
         @test study_cost(find_cases(StableRNG(1), data, visits), visits; costs...) == 2 * (360 + 2 * 120)
