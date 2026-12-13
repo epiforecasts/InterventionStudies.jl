@@ -20,7 +20,12 @@ InterventionStudies.scheduled_visits(::Serology) = 1
     @testset "symptom reports" begin
         perfect = find_cases(StableRNG(1), data, SymptomReports(sensitivity = 1, specificity = 1))
         @test perfect.event == data.event
-        @test perfect.infected == data.event
+        @test perfect.truly_infected == data.event
+        # The infections are not under the name `arm_counts` reads by default.
+        missed = find_cases(StableRNG(1), data, SymptomReports(sensitivity = 0, specificity = 1))
+        @test_throws Exception arm_counts(missed)
+        @test arm_counts(missed; outcome = :event).cases_intervention == 0
+        @test arm_counts(missed; outcome = :event).cases_control == 0
         @test perfect.visits == zeros(Int, 4)
         @test perfect.arm == data.arm
         @test perfect.cluster == data.cluster
@@ -35,7 +40,7 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         shedding(t) = 0 <= t <= 2 ? 1.0 : 0.0
         day4 = find_cases(StableRNG(1), data, HomeVisits([4.0]; detection = shedding))
         @test day4.event == [true, false, false, false]
-        @test day4.infected == data.event
+        @test day4.truly_infected == data.event
         @test day4.visits == zeros(Int, 4)
         @test find_cases(StableRNG(1), data, HomeVisits([0.5]; detection = shedding)).event == falses(4)
         @test find_cases(StableRNG(1), data, HomeVisits([2.0, 4.0]; detection = shedding)).event ==
@@ -84,7 +89,7 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         found = find_cases(StableRNG(4), large, TriggeredVisits(reports; detection = 0.8))
         expected = risk * 0.68 * 0.8
         @test mean(found.event) ≈ expected atol = 4 * sqrt(expected * (1 - expected) / n)
-        @test !any(found.event .& .!found.infected)
+        @test !any(found.event .& .!found.truly_infected)
         visits = risk * 0.68 + (1 - risk) * 0.14
         @test mean(found.visits) ≈ visits atol = 4 * sqrt(visits * (1 - visits) / n)
     end

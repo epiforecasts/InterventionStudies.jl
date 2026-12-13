@@ -142,7 +142,7 @@ The methods are [`SymptomReports`](@ref), [`HomeVisits`](@ref) and
 [`TriggeredVisits`](@ref).
 
 Returns the data with `event` now `true` for the contacts counted as cases,
-the infections of the input in a column `infected`, and a column `visits` with
+the infections of the input in a column `truly_infected`, and a column `visits` with
 the home visits made because of each contact. The visits that
 [`HomeVisits`](@ref) makes to every household are not in that column;
 [`study_cost`](@ref) counts both. The result has no `time` column: a contact
@@ -154,7 +154,10 @@ function find_cases(rng::AbstractRNG, data, method::AbstractCaseFinding)
     found, visits = _find_cases(rng, method, columns.time, columns.event)
     kept = (; (k => columns[k] for k in keys(columns) if k ∉ (:time, :event))...)
     return DataFrame(
-        (; kept..., event = found, infected = collect(Bool, columns.event), visits = visits)
+        (;
+            kept..., event = found, truly_infected = collect(Bool, columns.event),
+            visits = visits,
+        )
     )
 end
 
