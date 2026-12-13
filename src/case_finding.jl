@@ -24,7 +24,9 @@ function find_case end
 The number of home visits `method` makes to every household, whatever its
 contacts report. The default is zero.
 """
-scheduled_visits(::AbstractCaseFinding) = 0
+function scheduled_visits(::AbstractCaseFinding)
+    return 0
+end
 
 # A probability given as a number, or as a function of a time.
 _probability_at(p::Real) = (0 <= p <= 1) ? (_ -> Float64(p)) :
