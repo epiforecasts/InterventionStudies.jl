@@ -15,6 +15,7 @@ using Test
     include("test_group_sequential.jl")
     include("test_score_boundaries.jl")
     include("test_single_arm_rules.jl")
+    include("test_posterior_superiority.jl")
     include("test_stepped_wedge.jl")
     include("test_adaptive.jl")
     include("test_sites.jl")
