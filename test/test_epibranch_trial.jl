@@ -138,4 +138,15 @@ end
     traced = coalesce.(table.traced, false)
     @test 0 < count(traced) < n / 2
     @test table.vaccinated == (traced .& (table.arm .== "intervention"))
+
+    # A table built from a paused run holds the allocations the run goes on
+    # with.
+    model = add_design(outbreak, design, vaccine)
+    paused = simulate(model; n_initial = 20, rng = StableRNG(3), max_time = 6.0)
+    interim = person_table(paused, design)
+    @test interim.id == 1:n
+    simulate(model, paused; max_time = 200.0)
+    final = person_table(paused, design)
+    @test final.arm == interim.arm
+    @test count(!isnan, final.event_time) > count(!isnan, interim.event_time)
 end

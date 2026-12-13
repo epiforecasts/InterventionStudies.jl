@@ -117,7 +117,9 @@ function InterventionStudies.person_table(
         columns = ()
     )
     # A network model creates a person only once the outbreak reaches them.
-    # The study table has a row for everyone, with their allocation.
+    # The study table has a row for everyone, with their allocation. They are
+    # created in `state` itself, where a copy would give them allocations that
+    # the run, once continued, draws differently.
     people = individuals(realise!(state))
     table = DataFrame(
         id = [ind.id for ind in people],
