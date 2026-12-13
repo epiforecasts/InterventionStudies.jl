@@ -1,0 +1,170 @@
+"""
+    AbstractCaseFinding
+
+Supertype of the ways a household study finds the secondary cases among the
+contacts it follows, for [`find_cases`](@ref). A new way subtypes it and adds a
+method of [`find_case`](@ref), and of [`scheduled_visits`](@ref) if it visits
+every household.
+"""
+abstract type AbstractCaseFinding end
+
+"""
+    find_case(method, rng, onset) -> (; case, visits)
+
+Draw whether `method` counts one contact as a case, and the number of home
+visits made because of that contact. `onset` is the time of their illness
+since the start of follow-up, or `NaN` for a contact who is not infected.
+Every [`AbstractCaseFinding`](@ref) defines this method.
+"""
+function find_case end
+
+"""
+    scheduled_visits(method) -> Integer
+
+The number of home visits `method` makes to every household, whatever its
+contacts report. The default is zero.
+"""
+scheduled_visits(::AbstractCaseFinding) = 0
+
+# A probability given as a number, or as a function of a time.
+_probability_at(p::Real) = (0 <= p <= 1) ? (_ -> Float64(p)) :
+    throw(ArgumentError("a probability must be between 0 and 1"))
+_probability_at(f) = f
+
+"""
+    SymptomReports(; sensitivity, specificity)
+
+Contacts report their symptoms. A contact who meets a clinical case definition
+is a case, with no laboratory confirmation. An infected contact meets the
+definition with probability `sensitivity`. A contact who is not infected meets
+it with probability `1 - specificity`.
+"""
+struct SymptomReports <: AbstractCaseFinding
+    sensitivity::Float64
+    specificity::Float64
+    function SymptomReports(sensitivity::Real, specificity::Real)
+        (0 <= sensitivity <= 1 && 0 <= specificity <= 1) ||
+            throw(ArgumentError("sensitivity and specificity must be between 0 and 1"))
+        return new(sensitivity, specificity)
+    end
+end
+
+SymptomReports(; sensitivity::Real, specificity::Real) =
+    SymptomReports(sensitivity, specificity)
+
+_reports(m::SymptomReports, rng, onset) =
+    rand(rng) < (isnan(onset) ? 1 - m.specificity : m.sensitivity)
+
+find_case(m::SymptomReports, rng::AbstractRNG, onset::Real) =
+    (case = _reports(m, rng, onset), visits = 0)
+
+"""
+    HomeVisits(days; detection, specificity = 1.0)
+
+Every household is visited at each of the times `days` after the start of
+follow-up. Every contact gives a specimen at each visit, and a contact with a
+positive specimen is a case. `detection` is the probability that the specimen
+of an infected contact is positive: a number, or a function of the time from
+the onset of their illness to the specimen. That time is negative for a
+specimen taken before onset. The specimen of a contact who is not infected is
+positive with probability `1 - specificity`. Specimens are independent of each
+other.
+"""
+struct HomeVisits{D} <: AbstractCaseFinding
+    days::Vector{Float64}
+    detection::D
+    specificity::Float64
+    function HomeVisits(days, detection::D, specificity::Real) where {D}
+        isempty(days) && throw(ArgumentError("at least one visit is needed"))
+        0 <= specificity <= 1 ||
+            throw(ArgumentError("specificity must be between 0 and 1"))
+        return new{D}(collect(Float64, days), detection, specificity)
+    end
+end
+
+HomeVisits(days; detection, specificity::Real = 1.0) =
+    HomeVisits(days, _probability_at(detection), specificity)
+
+scheduled_visits(m::HomeVisits) = length(m.days)
+
+function find_case(m::HomeVisits, rng::AbstractRNG, onset::Real)
+    case = false
+    for day in m.days
+        p = isnan(onset) ? 1 - m.specificity : m.detection(day - onset)
+        # Every specimen is drawn, so that the random numbers a contact uses
+        # do not depend on the results.
+        case |= rand(rng) < p
+    end
+    return (case = case, visits = 0)
+end
+
+"""
+    TriggeredVisits(reports::SymptomReports; detection = 1.0, delay = 0.0,
+                    specificity = 1.0)
+
+A contact who meets the case definition of `reports` is visited at home once,
+`delay` after the onset of their illness, and gives a specimen. Only a contact
+with a positive specimen is a case. `detection` and `specificity` are those of the specimen, as for
+[`HomeVisits`](@ref). Each contact who reports costs one visit, infected or
+not.
+"""
+struct TriggeredVisits{D} <: AbstractCaseFinding
+    reports::SymptomReports
+    detection::D
+    delay::Float64
+    specificity::Float64
+    function TriggeredVisits(
+            reports::SymptomReports, detection::D, delay::Real, specificity::Real
+        ) where {D}
+        0 <= specificity <= 1 ||
+            throw(ArgumentError("specificity must be between 0 and 1"))
+        return new{D}(reports, detection, delay, specificity)
+    end
+end
+
+TriggeredVisits(
+    reports::SymptomReports; detection = 1.0, delay::Real = 0.0, specificity::Real = 1.0
+) = TriggeredVisits(reports, _probability_at(detection), delay, specificity)
+
+function find_case(m::TriggeredVisits, rng::AbstractRNG, onset::Real)
+    _reports(m.reports, rng, onset) || return (case = false, visits = 0)
+    p = isnan(onset) ? 1 - m.specificity : m.detection(m.delay)
+    return (case = rand(rng) < p, visits = 1)
+end
+
+"""
+    find_cases(rng, data, method::AbstractCaseFinding)
+
+The secondary cases a household study finds with `method` among the contacts
+in `data`, the result of [`case_ascertained_data`](@ref): one row per contact,
+with `time` since the start of follow-up and `event` for those who fell ill.
+The methods are [`SymptomReports`](@ref), [`HomeVisits`](@ref) and
+[`TriggeredVisits`](@ref).
+
+Returns the data with `event` now `true` for the contacts counted as cases,
+the infections of the input in a column `infected`, and a column `visits` with
+the home visits made because of each contact. The visits that
+[`HomeVisits`](@ref) makes to every household are not in that column;
+[`study_cost`](@ref) counts both. The result has no `time` column: a contact
+wrongly counted as a case has no time of illness. It suits the estimators of a
+risk, such as [`AttackRateRatio`](@ref) or [`ClusterRiskRatio`](@ref).
+"""
+function find_cases(rng::AbstractRNG, data, method::AbstractCaseFinding)
+    columns = Tables.columntable(data)
+    found, visits = _find_cases(rng, method, columns.time, columns.event)
+    kept = (; (k => columns[k] for k in keys(columns) if k ∉ (:time, :event))...)
+    return DataFrame(
+        (; kept..., event = found, infected = collect(Bool, columns.event), visits = visits)
+    )
+end
+
+# A function barrier: the column types of a table are known only once it is
+# read.
+function _find_cases(rng, method, times, events)
+    found, visits = Vector{Bool}(undef, length(events)), Vector{Int}(undef, length(events))
+    for (i, (time, event)) in enumerate(zip(times, events))
+        result = find_case(method, rng, event ? Float64(time) : NaN)
+        found[i], visits[i] = result.case, result.visits
+    end
+    return found, visits
+end

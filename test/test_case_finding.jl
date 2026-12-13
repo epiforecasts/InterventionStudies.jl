@@ -1,0 +1,105 @@
+using DataFrames
+using StableRNGs
+using Statistics
+
+# Serology at the end of follow-up, as a way of finding cases written outside
+# the package would be: every infection is found, at one visit to each
+# household.
+struct Serology <: AbstractCaseFinding end
+InterventionStudies.find_case(::Serology, rng, onset) = (case = !isnan(onset), visits = 0)
+InterventionStudies.scheduled_visits(::Serology) = 1
+
+@testset "finding cases in a household study" begin
+    data = DataFrame(
+        arm = ["control", "control", "intervention", "intervention"],
+        cluster = [1, 1, 2, 2],
+        time = [3.0, 10.0, 1.0, 10.0],
+        event = [true, false, true, false],
+    )
+
+    @testset "symptom reports" begin
+        perfect = find_cases(StableRNG(1), data, SymptomReports(sensitivity = 1, specificity = 1))
+        @test perfect.event == data.event
+        @test perfect.infected == data.event
+        @test perfect.visits == zeros(Int, 4)
+        @test perfect.arm == data.arm
+        @test perfect.cluster == data.cluster
+        @test !hasproperty(perfect, :time)
+        @test !any(find_cases(StableRNG(1), data, SymptomReports(sensitivity = 0, specificity = 1)).event)
+        @test find_cases(StableRNG(1), data, SymptomReports(sensitivity = 0, specificity = 0)).event ==
+            .!data.event
+    end
+
+    @testset "home visits" begin
+        # Specimens are positive from onset until two days later.
+        shedding(t) = 0 <= t <= 2 ? 1.0 : 0.0
+        day4 = find_cases(StableRNG(1), data, HomeVisits([4.0]; detection = shedding))
+        @test day4.event == [true, false, false, false]
+        @test day4.infected == data.event
+        @test day4.visits == zeros(Int, 4)
+        @test find_cases(StableRNG(1), data, HomeVisits([0.5]; detection = shedding)).event == falses(4)
+        @test find_cases(StableRNG(1), data, HomeVisits([2.0, 4.0]; detection = shedding)).event ==
+            data.event
+        @test find_cases(StableRNG(1), data, HomeVisits([4.0]; detection = 1.0)).event == data.event
+        @test find_cases(StableRNG(1), data, HomeVisits([4.0]; detection = 0.0, specificity = 0.0)).event ==
+            .!data.event
+        @test InterventionStudies.scheduled_visits(HomeVisits([2.0, 4.0]; detection = 1.0)) == 2
+    end
+
+    @testset "triggered visits" begin
+        everyone = SymptomReports(sensitivity = 1, specificity = 0)
+        visited = find_cases(StableRNG(1), data, TriggeredVisits(everyone))
+        @test visited.event == data.event
+        @test visited.visits == ones(Int, 4)
+        nobody = SymptomReports(sensitivity = 0, specificity = 1)
+        @test find_cases(StableRNG(1), data, TriggeredVisits(nobody)).visits == zeros(Int, 4)
+        # The specimen is taken `delay` after onset.
+        early(t) = t <= 1 ? 1.0 : 0.0
+        @test find_cases(StableRNG(1), data, TriggeredVisits(everyone; detection = early, delay = 1.0)).event ==
+            data.event
+        @test !any(find_cases(StableRNG(1), data, TriggeredVisits(everyone; detection = early, delay = 2.0)).event)
+        @test InterventionStudies.scheduled_visits(TriggeredVisits(everyone)) == 0
+    end
+
+    @testset "the share of contacts counted as cases" begin
+        n = 40_000
+        infected = repeat([true, false, false, false]; outer = n ÷ 4)
+        large = DataFrame(
+            cluster = repeat(1:(n ÷ 4); inner = 4),
+            time = ifelse.(infected, 3.0, 10.0), event = infected
+        )
+        risk = 0.25
+        reports = SymptomReports(sensitivity = 0.68, specificity = 0.86)
+        found = find_cases(StableRNG(2), large, reports)
+        expected = risk * 0.68 + (1 - risk) * 0.14
+        @test mean(found.event) ≈ expected atol = 4 * sqrt(expected * (1 - expected) / n)
+
+        # Two specimens of an infected contact, positive with probability 0.5
+        # one day after onset and 0.2 three days after.
+        detection(t) = t < 2 ? 0.5 : 0.2
+        found = find_cases(StableRNG(3), large, HomeVisits([4.0, 6.0]; detection, specificity = 0.9))
+        expected = risk * (1 - 0.5 * 0.8) + (1 - risk) * (1 - 0.9^2)
+        @test mean(found.event) ≈ expected atol = 4 * sqrt(expected * (1 - expected) / n)
+
+        found = find_cases(StableRNG(4), large, TriggeredVisits(reports; detection = 0.8))
+        expected = risk * 0.68 * 0.8
+        @test mean(found.event) ≈ expected atol = 4 * sqrt(expected * (1 - expected) / n)
+        @test !any(found.event .& .!found.infected)
+        visits = risk * 0.68 + (1 - risk) * 0.14
+        @test mean(found.visits) ≈ visits atol = 4 * sqrt(visits * (1 - visits) / n)
+    end
+
+    @testset "a way of finding cases written outside the package" begin
+        found = find_cases(StableRNG(1), data, Serology())
+        @test found.event == data.event
+        @test InterventionStudies.scheduled_visits(Serology()) == 1
+    end
+
+    @testset "arguments" begin
+        @test_throws ArgumentError SymptomReports(sensitivity = 1.2, specificity = 1)
+        @test_throws ArgumentError HomeVisits(Float64[]; detection = 1.0)
+        @test_throws ArgumentError HomeVisits([1.0]; detection = 1.5)
+        @test_throws ArgumentError HomeVisits([1.0]; detection = 1.0, specificity = -0.1)
+        @test_throws ArgumentError TriggeredVisits(SymptomReports(sensitivity = 1, specificity = 1); specificity = 2)
+    end
+end
