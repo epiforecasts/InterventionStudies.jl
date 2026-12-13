@@ -39,6 +39,12 @@ using StableRNGs
     end
     @test probability(NeymanAllocation(), summary((0, 3), (10, 10))) == 0.5
     @test probability(RosenbergerAllocation(), summary((10, 10), (10, 10))) == 0.5
+    # An arm in which every participant so far is a case stays open by default.
+    lost = summary((2, 0), (2, 5))
+    @test probability(RosenbergerAllocation(), lost) == 0.1
+    @test probability(RosenbergerAllocation(), summary((0, 1), (5, 1))) == 0.9
+    @test probability(RosenbergerAllocation(bounds = (0, 1)), lost) == 0.0
+    @test probability(NeymanAllocation(), summary((1, 50), (1000, 100))) == 0.1
     @test_throws ArgumentError RosenbergerAllocation(bounds = (0.6, 0.4))
     @test_throws ArgumentError NeymanAllocation(bounds = (-0.1, 0.4))
 

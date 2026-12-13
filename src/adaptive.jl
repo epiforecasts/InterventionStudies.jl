@@ -80,7 +80,7 @@ function _uninfected_share(summary, arm)
 end
 
 """
-    RosenbergerAllocation(; bounds = (0.0, 1.0))
+    RosenbergerAllocation(; bounds = (0.1, 0.9))
 
 Response-adaptive allocation by the rule of Rosenberger et al. (2001) for a
 binary outcome. With `p` the share of participants of an arm without a case so
@@ -89,13 +89,17 @@ far, the probability of allocating to the intervention arm is
 `bounds`. For a given power of the comparison of the two shares, this
 allocation gives the fewest expected cases. The probability is 0.5 while an
 arm has no participants or no participant of either arm is without a case.
+
+Bounds of 0 and 1 let the rule close an arm for good: an arm in which every
+participant so far is a case gets no further participants, and its share can
+then never change.
 """
 struct RosenbergerAllocation <: AbstractAllocationRule
     bounds::Tuple{Float64, Float64}
     RosenbergerAllocation(bounds::Tuple) = new(_check_bounds(bounds))
 end
 
-RosenbergerAllocation(; bounds = (0.0, 1.0)) = RosenbergerAllocation(bounds)
+RosenbergerAllocation(; bounds = (0.1, 0.9)) = RosenbergerAllocation(bounds)
 
 function allocation_probability(rule::RosenbergerAllocation, rng, summary)
     treated = _uninfected_share(summary, :intervention)
@@ -105,7 +109,7 @@ function allocation_probability(rule::RosenbergerAllocation, rng, summary)
 end
 
 """
-    NeymanAllocation(; bounds = (0.0, 1.0))
+    NeymanAllocation(; bounds = (0.1, 0.9))
 
 Response-adaptive allocation by the Neyman rule for a binary outcome. With `p`
 the share of participants of an arm without a case so far and
@@ -120,7 +124,7 @@ struct NeymanAllocation <: AbstractAllocationRule
     NeymanAllocation(bounds::Tuple) = new(_check_bounds(bounds))
 end
 
-NeymanAllocation(; bounds = (0.0, 1.0)) = NeymanAllocation(bounds)
+NeymanAllocation(; bounds = (0.1, 0.9)) = NeymanAllocation(bounds)
 
 function allocation_probability(rule::NeymanAllocation, rng, summary)
     treated = _uninfected_share(summary, :intervention)
