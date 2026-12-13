@@ -143,7 +143,7 @@ end
             Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
         ]
     )
-    vaccine(efficacy) = when -> MassVaccination(; eligibility_time = when, efficacy, mode = LeakyMode())
+    vaccine(efficacy) = when -> MassVaccination(; eligibility_time = when, leaky_efficacy = efficacy)
     design = AdaptiveTrial(; enrolment_rate = 100, enrolment_end = 20)
     run(rng, efficacy) = simulate_trial(
         rng, outbreak, design, vaccine(efficacy); end_of_follow_up = 150, n_initial = 40

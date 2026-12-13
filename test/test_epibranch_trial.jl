@@ -129,7 +129,7 @@ end
     )
     # Traced contacts in the intervention arm are vaccinated when traced.
     design = IndividuallyRandomised(; participation = 0.5)
-    vaccine = when -> RingVaccination(; efficacy = 0.5, dose_delay = when)
+    vaccine = when -> RingVaccination(; leaky_efficacy = 0.5, dose_delay = when)
     state = simulate(add_design(outbreak, design, vaccine); n_initial = 1, rng = StableRNG(3))
     @test state.cumulative_cases < n / 2
     table = person_table(state, design; columns = (:traced,))
