@@ -74,16 +74,17 @@ struct HomeVisits{D} <: AbstractCaseFinding
     days::Vector{Float64}
     detection::D
     specificity::Float64
-    function HomeVisits(days, detection::D, specificity::Real) where {D}
+    function HomeVisits(days, detection, specificity::Real)
         isempty(days) && throw(ArgumentError("at least one visit is needed"))
         0 <= specificity <= 1 ||
             throw(ArgumentError("specificity must be between 0 and 1"))
-        return new{D}(collect(Float64, days), detection, specificity)
+        at = _probability_at(detection)
+        return new{typeof(at)}(collect(Float64, days), at, specificity)
     end
 end
 
 HomeVisits(days; detection, specificity::Real = 1.0) =
-    HomeVisits(days, _probability_at(detection), specificity)
+    HomeVisits(days, detection, specificity)
 
 scheduled_visits(m::HomeVisits) = length(m.days)
 
@@ -114,17 +115,18 @@ struct TriggeredVisits{D} <: AbstractCaseFinding
     delay::Float64
     specificity::Float64
     function TriggeredVisits(
-            reports::SymptomReports, detection::D, delay::Real, specificity::Real
-        ) where {D}
+            reports::SymptomReports, detection, delay::Real, specificity::Real
+        )
         0 <= specificity <= 1 ||
             throw(ArgumentError("specificity must be between 0 and 1"))
-        return new{D}(reports, detection, delay, specificity)
+        at = _probability_at(detection)
+        return new{typeof(at)}(reports, at, delay, specificity)
     end
 end
 
 TriggeredVisits(
     reports::SymptomReports; detection = 1.0, delay::Real = 0.0, specificity::Real = 1.0
-) = TriggeredVisits(reports, _probability_at(detection), delay, specificity)
+) = TriggeredVisits(reports, detection, delay, specificity)
 
 function find_case(m::TriggeredVisits, rng::AbstractRNG, onset::Real)
     _reports(m.reports, rng, onset) || return (case = false, visits = 0)
