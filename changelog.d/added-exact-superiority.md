@@ -1,0 +1,1 @@
+`probability_of_superiority` has a method for an `ArmCounts`. It gives the posterior probability that the risk is lower in the intervention arm than in the control arm exactly, with independent beta priors on the two risks.

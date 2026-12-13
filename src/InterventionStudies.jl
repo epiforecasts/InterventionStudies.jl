@@ -38,7 +38,6 @@ export intracluster_correlation, cluster_sample_size, permutation_test
 export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_boundaries, crossing_probability, z_statistic, group_sequential
 export AbstractScoreBoundary, TriangularTest, OneSidedRepeatedTest, score_statistics, monitor, stopping_distribution
 export AbstractSingleArmRule, StoppingLine, SingleArmFutility, ThreeConclusionRule
-export posterior_superiority
 
 include("interface.jl")
 include("designs.jl")
@@ -56,7 +55,7 @@ include("sequential.jl")
 include("group_sequential.jl")
 include("score_boundaries.jl")
 include("single_arm_rules.jl")
-include("posterior_superiority.jl")
+include("exact_superiority.jl")
 include("test_negative.jl")
 include("conditional_logistic.jl")
 include("case_ascertained.jl")
