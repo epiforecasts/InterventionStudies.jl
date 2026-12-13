@@ -128,3 +128,38 @@ end
     @test infection_hazard(table; exclude = :index) ≈ [-log(1 - 1 / 3), -log(1 - 1 / 2)]
     @test_throws ArgumentError infection_hazard(DataFrame(event_time = [-1.0]))
 end
+
+# A network model creates a person only once the outbreak reaches them.
+# Enrolment draws from everyone, reached or not.
+@testset "Adaptive trial in a network model" begin
+    n = 4000
+    # Twenty contacts each with a low chance of transmission on each, so that
+    # few people are exposed more than once and the hazard ratio stays near
+    # one minus the efficacy.
+    contacts = [[mod1(i + k, n) for k in vcat(-150:15:-15, 15:15:150)] for i in 1:n]
+    outbreak = ModelSpec(
+        NetworkProcess(contacts, Exponential(50.0));
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    vaccine(efficacy) = when -> MassVaccination(; eligibility_time = when, efficacy, mode = LeakyMode())
+    design = AdaptiveTrial(; enrolment_rate = 100, enrolment_end = 20)
+    run(rng, efficacy) = simulate_trial(
+        rng, outbreak, design, vaccine(efficacy); end_of_follow_up = 150, n_initial = 40
+    )
+
+    trial = run(StableRNG(19), 0.6)
+    people = individuals(trial.state)
+    @test [p.id for p in people] == 1:n
+    data = trial.data
+    @test 0.9 * 2000 < nrow(data) <= 2000
+    @test count(==("intervention"), data.arm) / nrow(data) ≈ 0.5 atol = 0.05
+    @test 0 < count(is_vaccinated, people) <= 2000
+    @test estimate_effect(CoxHazardRatio(entry = :entry), data).effect ≈ 0.6 atol = 0.1
+
+    # A vaccine that protects fully leaves no case in the intervention arm.
+    data = run(StableRNG(20), 1.0).data
+    @test sum(data.event[data.arm .== "intervention"]) == 0
+    @test sum(data.event[data.arm .== "control"]) > 20
+end
