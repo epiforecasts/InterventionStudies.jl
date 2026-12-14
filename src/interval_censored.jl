@@ -117,11 +117,11 @@ baseline may differ.
 The baseline is left unspecified, as in a Cox model: the survival of the
 intervention arm is that of the control arm raised to the power of the hazard
 ratio. Its cumulative hazard rises only in the innermost intervals of Turnbull,
-by a non-negative mass in each. The parameters are the log hazard ratio and
-`ℓ.n_masses` masses, stratum by stratum, where `ℓ` is the returned likelihood.
+split at any entry or crossover inside them, by a non-negative mass in each. The parameters are the log hazard ratio and
+`ℓ.n_masses` masses, stratum by stratum, for the returned likelihood `ℓ`.
 `ℓ(beta, masses)` returns the log-likelihood, and `-Inf` when a mass is
-negative or an interval with an event has no mass. Automatic differentiation can give its
-derivatives, since it accepts any real element type. [`InterventionStudies.loglikelihood_gradient!`](@ref)
+negative or an interval with an event has no mass. It accepts any real element type, and
+automatic differentiation can give its derivatives. [`InterventionStudies.loglikelihood_gradient!`](@ref)
 gives the gradient directly, which is much faster when there are many masses.
 Its maximum over all the parameters is the estimate of `ic_sp` in the R
 package icenReg; the
@@ -163,12 +163,13 @@ end
 
 The log-likelihood that [`interval_cox_loglikelihood`](@ref) returns. Call it
 as `ℓ(beta, masses)`. `ℓ.n_masses` is the number of baseline masses. For each
-mass, in the order `ℓ` takes them, `ℓ.stratum` gives its stratum and
-`ℓ.lower` and `ℓ.upper` give the innermost interval of Turnbull that holds it:
-the cumulative baseline hazard of the stratum rises by the mass somewhere after
-`lower` and up to `upper`, or at `upper` when the two are equal. Strata come in the order in which they first appear
-in the data, and the masses of a stratum in time order. Without `strata`, every
-mass is in stratum `1`.
+mass, in the order `ℓ` takes them, `ℓ.stratum` gives its stratum, and
+`ℓ.lower` and `ℓ.upper` give the interval in which the cumulative baseline
+hazard of the stratum rises by the mass: after `lower` and up to `upper`, or at
+`upper` when the two are equal. These are the innermost intervals of Turnbull,
+split at any entry or crossover inside them. Strata come in the order in which
+they first appear in the data, and the masses of a stratum in time order.
+Without `strata`, every mass is in stratum `1`.
 """
 struct IntervalCoxLikelihood{G, K}
     strata::Vector{G}
