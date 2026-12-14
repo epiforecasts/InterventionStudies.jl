@@ -129,3 +129,47 @@ results = DataFrame(
 ```
 
 The fit without strata is biased towards no effect, and its interval covers the true efficacy less often than the nominal 95%: pooling sites with different baseline hazards attenuates the hazard ratio of a Cox model. Both fits with a baseline hazard for each site recover the efficacy.
+
+## Infections found by serology
+
+When most infections are found at a blood test some time after they happen, each infection time is known only to lie between two tests. [`serology_data`](@ref) turns trial data into such intervals, and [`interval_cox_loglikelihood`](@ref) gives the likelihood of a Cox model for them. Besides the log hazard ratio, that likelihood has a non-negative mass for each step in the baseline cumulative hazard, here one for each test interval at each site. Below, every infection in the trial above is found at the next of three tests, ten days apart.
+
+```@example fitting
+data.symptomatic .= false
+serology = serology_data(data, [10.0, 20.0, 30.0])
+loglik = interval_cox_loglikelihood(serology; strata = :site)
+loglik.n_masses
+```
+
+In Turing.jl the masses get a prior of their own, here exponential with mean one, which is wide for the cumulative hazard of a ten-day interval.
+
+```@example fitting
+@model function interval_cox_model(loglik, prior)
+    beta ~ prior
+    masses ~ filldist(Exponential(1), loglik.n_masses)
+    Turing.@addlogprob! loglik(beta, masses)
+end
+
+struct BayesianIntervalCox{P <: UnivariateDistribution} <: AbstractEstimator
+    strata::Symbol
+    prior::P
+end
+
+function InterventionStudies.estimate_effect(est::BayesianIntervalCox, data; level = 0.95)
+    loglik = interval_cox_loglikelihood(data; strata = est.strata)
+    chain = sample(interval_cox_model(loglik, est.prior), NUTS(), 1000; progress = false)
+    efficacy = 1 .- exp.(vec(chain[:beta]))
+    tail = (1 - level) / 2
+    return (effect = median(efficacy), lower = quantile(efficacy, tail), upper = quantile(efficacy, 1 - tail))
+end
+
+estimate_effect(BayesianIntervalCox(:site, Normal(0, 1)), serology)
+```
+
+With the infection times known only to ten days, the estimate and its interval are close to those of the fit with exact times, `BayesianCox` above.
+
+```@example fitting
+estimate_effect(BayesianCox(:site, Normal(0, 1)), data)
+```
+
+For a trial with many masses, as when each person has their own test times, [`InterventionStudies.loglikelihood_gradient!`](@ref) gives the gradient far faster than automatic differentiation can.
