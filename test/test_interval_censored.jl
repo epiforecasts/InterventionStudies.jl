@@ -239,6 +239,25 @@ end
 # The profile likelihood has two local maxima, at about 0.62 and 0.864, and the
 # slope jumps upwards between them. I found the maximum by evaluating the
 # profile over a fine grid of log hazard ratios.
+# Each mass belongs to one stratum and sits in one innermost interval: in
+# stratum "b", (0, 2] and (1, 3] share (1, 2], and the exact time 5 lies inside
+# (4, 6]; in stratum "a", (0, 3] and the row censored at 2 share (2, 3].
+@testset "interval-censored Cox masses by stratum and interval" begin
+    data = DataFrame(
+        site = ["a", "a", "b", "b", "b", "b"],
+        arm = ["control", "intervention", "control", "intervention", "control", "control"],
+        lower = [2.0, 0.0, 0.0, 1.0, 4.0, 5.0], upper = [Inf, 3.0, 2.0, 3.0, 6.0, 5.0],
+    )
+    ℓ = interval_cox_loglikelihood(data; strata = :site)
+    @test ℓ.stratum == ["a", "b", "b"]
+    @test ℓ.lower == [2.0, 1.0, 5.0]
+    @test ℓ.upper == [3.0, 2.0, 5.0]
+    pooled = interval_cox_loglikelihood(data)
+    @test pooled.stratum == [1, 1, 1]
+    @test pooled.lower == [1.0, 2.0, 5.0]
+    @test pooled.upper == [2.0, 3.0, 5.0]
+end
+
 @testset "interval-censored Cox with two local maxima of the profile" begin
     two_maxima = DataFrame(
         arm = ["intervention", "control", "intervention", "intervention", "control", "control", "intervention", "control", "intervention", "intervention", "control", "control", "control", "control"],

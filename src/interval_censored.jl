@@ -144,22 +144,38 @@ function interval_cox_loglikelihood(
         Float64.(Tables.getcolumn(columns, entry))
     all(@. entry_time < lo || (entry_time == lo && lo < hi)) ||
         throw(ArgumentError("every row must enter the risk set by its lower, and before an event at a known time"))
+    keys = _groups(columns, strata, n)
+    order = unique(keys)
     stratum_groups = [
-        _interval_groups(rows, cross, lo, hi, entry_time)
-            for rows in _strata_rows(_groups(columns, strata, n))
+        _interval_groups(findall(isequal(key), keys), cross, lo, hi, entry_time) for key in order
     ]
-    return IntervalCoxLikelihood(stratum_groups, sum(s.masses for s in stratum_groups; init = 0))
+    return IntervalCoxLikelihood(
+        stratum_groups,
+        sum(s.masses for s in stratum_groups; init = 0),
+        reduce(vcat, [fill(key, s.masses) for (key, s) in zip(order, stratum_groups)]; init = eltype(keys)[]),
+        reduce(vcat, [s.lower for s in stratum_groups]; init = Float64[]),
+        reduce(vcat, [s.upper for s in stratum_groups]; init = Float64[]),
+    )
 end
 
 """
     IntervalCoxLikelihood
 
 The log-likelihood that [`interval_cox_loglikelihood`](@ref) returns. Call it
-as `ℓ(beta, masses)`; `ℓ.n_masses` is the number of baseline masses.
+as `ℓ(beta, masses)`. `ℓ.n_masses` is the number of baseline masses. For each
+mass, in the order `ℓ` takes them, `ℓ.stratum` gives its stratum and
+`ℓ.lower` and `ℓ.upper` give the innermost interval of Turnbull that holds it:
+the cumulative baseline hazard of the stratum rises by the mass somewhere after
+`lower` and up to `upper`, or at `upper` when the two are equal. Strata come in the order in which they first appear
+in the data, and the masses of a stratum in time order. Without `strata`, every
+mass is in stratum `1`.
 """
-struct IntervalCoxLikelihood{G}
+struct IntervalCoxLikelihood{G, K}
     strata::Vector{G}
     n_masses::Int
+    stratum::Vector{K}
+    lower::Vector{Float64}
+    upper::Vector{Float64}
 end
 
 function (ℓ::IntervalCoxLikelihood)(beta::Real, masses::AbstractVector{<:Real})
@@ -241,13 +257,19 @@ function _interval_groups(rows, cross, lo, hi, entry)
         end
     end
     sort!(endpoints)
-    support = Float64[]
+    # Each innermost interval runs from an opening endpoint to the closing one
+    # after it. Of intervals that close at the same time, the innermost opens
+    # last.
+    innermost = Dict{Float64, Float64}()
     for k in 1:(length(endpoints) - 1)
-        last(endpoints[k]) != 1 && last(endpoints[k + 1]) == 1 && push!(support, first(endpoints[k + 1]))
+        if last(endpoints[k]) != 1 && last(endpoints[k + 1]) == 1
+            right = first(endpoints[k + 1])
+            innermost[right] = max(get(innermost, right, -Inf), first(endpoints[k]))
+        end
     end
-    unique!(support)
     earliest = minimum(entry[i] for i in rows)
-    filter!(>(earliest), support)
+    support = sort!(filter!(>(earliest), collect(keys(innermost))))
+    left = [innermost[t] for t in support]
     counts = Dict{Tuple{Int, Int, Int, Int}, Int}()
     for i in rows
         a = lo[i] == hi[i] ? searchsortedfirst(support, lo[i]) - 1 : searchsortedlast(support, lo[i])
@@ -258,6 +280,8 @@ function _interval_groups(rows, cross, lo, hi, entry)
     end
     return (
         masses = length(support),
+        lower = left,
+        upper = support,
         groups = [(s = k[1], a = k[2], b = k[3], c = k[4], n = v) for (k, v) in counts],
     )
 end
