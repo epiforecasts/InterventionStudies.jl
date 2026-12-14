@@ -238,9 +238,6 @@ end
     @test !(InterventionStudies.log_ratio_se(FittedIntervalCox(entry = :entry), flat)[2] <= 10)
 end
 
-# The profile likelihood has two local maxima, at about 0.62 and 0.864, and the
-# slope jumps upwards between them. I found the maximum by evaluating the
-# profile over a fine grid of log hazard ratios.
 # Each mass belongs to one stratum and sits in one innermost interval: in
 # stratum "b", (0, 2] and (1, 3] share (1, 2], and the exact time 5 lies inside
 # (4, 6]; in stratum "a", (0, 3] and the row censored at 2 share (2, 3].
@@ -260,6 +257,9 @@ end
     @test pooled.upper == [2.0, 3.0, 5.0]
 end
 
+# The profile likelihood has two local maxima, at about 0.62 and 0.864, and the
+# slope jumps upwards between them. I found the maximum by evaluating the
+# profile over a fine grid of log hazard ratios.
 @testset "interval-censored Cox with two local maxima of the profile" begin
     two_maxima = DataFrame(
         arm = ["intervention", "control", "intervention", "intervention", "control", "control", "intervention", "control", "intervention", "intervention", "control", "control", "control", "control"],
