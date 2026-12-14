@@ -56,7 +56,7 @@ end
     design = IndividuallyRandomised(participation = 0.5)
     trial = add_design(
         model, design,
-        when -> MassVaccination(; eligibility_time = when, efficacy, mode = LeakyMode())
+        when -> MassVaccination(; eligibility_time = when, leaky_efficacy = efficacy)
     )
     runs = map(1:4) do seed
         data = trial_data(simulate(trial; rng = StableRNG(seed)), design; end_of_follow_up = follow_up)

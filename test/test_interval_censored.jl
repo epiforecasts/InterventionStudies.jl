@@ -2,9 +2,74 @@ using DataFrames
 using Distributions
 using EpiBranch
 using DelimitedFiles
+using ForwardDiff
+using LinearAlgebra
+using Optim
 using Random: randexp
 using StableRNGs
 using Statistics
+
+# A maximum likelihood fit of `interval_cox_loglikelihood`, written outside the
+# package as a user would write it. LBFGS keeps the masses non-negative, so
+# masses can end at zero. The standard error is from the observed information
+# of the log hazard ratio and the positive masses. Masses that are covered by
+# the same intervals trade off against each other without changing the
+# likelihood, so the pseudo-inverse is taken; that direction does not involve
+# the log hazard ratio. A mass can run off to large values where everyone at
+# risk has an event in its interval. A log hazard ratio that runs off
+# means the likelihood has no finite maximum, and one with no curvature that the
+# data do not inform it.
+function fit_interval_cox(ℓ; starts = (0.0,))
+    n = ℓ.n_masses
+    f(x) = -ℓ(x[1], view(x, 2:(n + 1)))
+    function g!(G, x)
+        InterventionStudies.loglikelihood_gradient!(G, ℓ, x[1], view(x, 2:(n + 1)))
+        return G .*= -1
+    end
+    lower = [-Inf; zeros(n)]
+    upper = fill(Inf, n + 1)
+    fits = map(starts) do b
+        optimize(
+            f, g!, lower, upper, [b; fill(0.5 / n, n)], Fminbox(LBFGS()),
+            Optim.Options(g_tol = 1.0e-10, outer_iterations = 50)
+        )
+    end
+    x = Optim.minimizer(fits[argmin(Optim.minimum.(fits))])
+    abs(x[1]) > 10 && return (NaN, NaN)
+    masses = view(x, 2:(n + 1))
+    # Masses within rounding of zero are at their bound. Masses that run off
+    # leave a survival that rounds to zero, and the likelihood no longer
+    # depends on them.
+    free = [1; 1 .+ findall(h -> 1.0e-6 < h < 50, masses)]
+    gradient = zeros(n + 1)
+    information = zeros(length(free), length(free))
+    for (j, k) in enumerate(free)
+        # Steps relative to each mass keep it positive.
+        step = k == 1 ? 1.0e-6 : 1.0e-4 * x[k]
+        y = copy(x)
+        y[k] += step
+        InterventionStudies.loglikelihood_gradient!(gradient, ℓ, y[1], view(y, 2:(n + 1)))
+        up = gradient[free]
+        y[k] -= 2step
+        InterventionStudies.loglikelihood_gradient!(gradient, ℓ, y[1], view(y, 2:(n + 1)))
+        information[:, j] = -(up - gradient[free]) / 2step
+    end
+    variance = pinv(Symmetric(information); rtol = 1.0e-10)[1, 1]
+    variance > 0 || return (NaN, NaN)
+    return (x[1], sqrt(variance))
+end
+
+struct FittedIntervalCox{K} <: AbstractEstimator
+    keywords::K
+end
+FittedIntervalCox(; keywords...) = FittedIntervalCox(NamedTuple(keywords))
+InterventionStudies.log_ratio_se(est::FittedIntervalCox, data) =
+    fit_interval_cox(interval_cox_loglikelihood(data; est.keywords...))
+function InterventionStudies.estimate_effect(est::FittedIntervalCox, data; level = 0.95)
+    beta, se = InterventionStudies.log_ratio_se(est, data)
+    z = quantile(Normal(), (1 + level) / 2)
+    return (effect = 1 - exp(beta), lower = 1 - exp(beta + z * se), upper = 1 - exp(beta - z * se))
+end
 
 @testset "serology_data" begin
     data = DataFrame(
@@ -65,7 +130,7 @@ end
         upper = [u isa Real ? Float64(u) : Inf for u in raw[:, 3]],
     )
     coef = only(readdlm(joinpath(reference_dir, "interval_cox_reference.csv"), ',', Float64; header = true)[1])
-    r = estimate_effect(IntervalCoxHazardRatio(), data)
+    r = estimate_effect(FittedIntervalCox(), data)
     @test log(1 - r.effect) ≈ coef atol = 1.0e-4
     @test r.lower < r.effect < r.upper
 
@@ -77,16 +142,16 @@ end
         upper = [u isa Real ? Float64(u) : Inf for u in raw[:, 3]],
     )
     individual_coef = only(readdlm(joinpath(reference_dir, "interval_cox_individual_reference.csv"), ',', Float64; header = true)[1])
-    @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(), individual)[1] ≈ individual_coef atol = 1.0e-4
+    @test InterventionStudies.log_ratio_se(FittedIntervalCox(), individual)[1] ≈ individual_coef atol = 1.0e-4
 
     # A stratum shared by every row changes nothing.
     data.stratum .= 1
-    @test estimate_effect(IntervalCoxHazardRatio(strata = :stratum), data).effect ≈ r.effect atol = 1.0e-8
+    @test estimate_effect(FittedIntervalCox(strata = :stratum), data).effect ≈ r.effect atol = 1.0e-8
 
     no_cases = DataFrame(arm = ["intervention", "control"], lower = [1.0, 0.0], upper = [Inf, 2.0])
-    @test all(isnan, estimate_effect(IntervalCoxHazardRatio(), no_cases))
+    @test all(isnan, estimate_effect(FittedIntervalCox(), no_cases))
     @test_throws ArgumentError estimate_effect(
-        IntervalCoxHazardRatio(), DataFrame(arm = ["control"], lower = [2.0], upper = [1.0])
+        FittedIntervalCox(), DataFrame(arm = ["control"], lower = [2.0], upper = [1.0])
     )
 end
 
@@ -100,14 +165,14 @@ end
         lower = Float64.(raw[:, 3]), upper = [u isa Real ? Float64(u) : Inf for u in raw[:, 4]],
     )
     coef, se = vec(readdlm(joinpath(reference_dir, "interval_cox_grouped_reference.csv"), ',', Float64; header = true)[1])
-    fit = InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), data)
+    fit = InterventionStudies.log_ratio_se(FittedIntervalCox(entry = :entry), data)
     @test fit[1] ≈ coef atol = 1.0e-6
     @test fit[2] ≈ se rtol = 0.01
     # Ignoring the entries charges the late entrants for the first interval.
-    @test abs(InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(), data)[1] - coef) > 0.01
+    @test abs(InterventionStudies.log_ratio_se(FittedIntervalCox(), data)[1] - coef) > 0.01
 
     @test_throws ArgumentError estimate_effect(
-        IntervalCoxHazardRatio(entry = :entry),
+        FittedIntervalCox(entry = :entry),
         DataFrame(arm = ["intervention", "control"], entry = [5.0, 0.0], lower = [5.0, 1.0], upper = [5.0, Inf]),
     )
 end
@@ -122,8 +187,30 @@ end
         arm = replace.(string.(raw[:, 1]), "\"" => ""), entry = Float64.(raw[:, 2]),
         lower = Float64.(raw[:, 3]), upper = [u isa Real ? Float64(u) : Inf for u in raw[:, 4]],
     )
-    coef = vec(readdlm(joinpath(reference_dir, "interval_cox_entry_reference.csv"), ',', Float64; header = true)[1])[1]
-    @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), data)[1] ≈ coef atol = 1.0e-4
+    coef, loglik = vec(readdlm(joinpath(reference_dir, "interval_cox_entry_reference.csv"), ',', Float64; header = true)[1])
+    @test InterventionStudies.log_ratio_se(FittedIntervalCox(entry = :entry), data)[1] ≈ coef atol = 1.0e-4
+
+    # The likelihood at its maximum is the one icenReg reports, which stops a
+    # little short of it.
+    ℓ = interval_cox_loglikelihood(data; entry = :entry)
+    n = ℓ.n_masses
+    fit = optimize(
+        x -> -ℓ(x[1], view(x, 2:(n + 1))),
+        (G, x) -> ForwardDiff.gradient!(G, y -> -ℓ(y[1], view(y, 2:(n + 1))), x),
+        [-Inf; zeros(n)], fill(Inf, n + 1), [0.0; fill(0.5 / n, n)], Fminbox(LBFGS()), Optim.Options(g_tol = 1.0e-10)
+    )
+    @test loglik <= -Optim.minimum(fit) <= loglik + 1.0e-5
+
+    # The gradient agrees with automatic differentiation, and the likelihood
+    # rules out negative masses.
+    x = [-0.4; fill(0.3, n)]
+    gradient = zeros(n + 1)
+    value = InterventionStudies.loglikelihood_gradient!(gradient, ℓ, x[1], x[2:end])
+    @test value ≈ ℓ(x[1], x[2:end])
+    @test gradient ≈ ForwardDiff.gradient(y -> ℓ(y[1], y[2:end]), x) rtol = 1.0e-10
+    @test ℓ(0.0, [-0.1; fill(0.3, n - 1)]) == -Inf
+    @test_throws DimensionMismatch ℓ(0.0, zeros(n + 1))
+    @test_throws DimensionMismatch InterventionStudies.loglikelihood_gradient!(zeros(n), ℓ, 0.0, fill(0.3, n))
 
     # People with their own test times and late entries, several inside the
     # innermost intervals.
@@ -135,7 +222,7 @@ end
             arm = string.(raw[rows, 2]), entry = Float64.(raw[rows, 3]),
             lower = Float64.(raw[rows, 4]), upper = [u isa Real ? Float64(u) : Inf for u in raw[rows, 5]],
         )
-        @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), late)[1] ≈ coef atol = 1.0e-4
+        @test InterventionStudies.log_ratio_se(FittedIntervalCox(entry = :entry), late)[1] ≈ coef atol = 1.0e-4
     end
 
     # A small data set with an almost flat profile: the standard error comes
@@ -148,7 +235,26 @@ end
         lower = [8.4, 1.6, 8.8, 4.5, 14.0, 6.1, 5.1, 11.5, 18.7, 10.7, 23.0, 13.7, 17.7, 7.2, 2.4],
         upper = [16.8, 10.4, 12.3, 10.2, 19.5, 10.7, 10.7, 17.5, 22.5, 14.8, 31.1, 19.4, 26.6, 15.2, 10.4],
     )
-    @test !(InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), flat)[2] <= 10)
+    @test !(InterventionStudies.log_ratio_se(FittedIntervalCox(entry = :entry), flat)[2] <= 10)
+end
+
+# Each mass belongs to one stratum and sits in one innermost interval: in
+# stratum "b", (0, 2] and (1, 3] share (1, 2], and the exact time 5 lies inside
+# (4, 6]; in stratum "a", (0, 3] and the row censored at 2 share (2, 3].
+@testset "interval-censored Cox masses by stratum and interval" begin
+    data = DataFrame(
+        site = ["a", "a", "b", "b", "b", "b"],
+        arm = ["control", "intervention", "control", "intervention", "control", "control"],
+        lower = [2.0, 0.0, 0.0, 1.0, 4.0, 5.0], upper = [Inf, 3.0, 2.0, 3.0, 6.0, 5.0],
+    )
+    ℓ = interval_cox_loglikelihood(data; strata = :site)
+    @test ℓ.stratum == ["a", "b", "b"]
+    @test ℓ.lower == [2.0, 1.0, 5.0]
+    @test ℓ.upper == [3.0, 2.0, 5.0]
+    pooled = interval_cox_loglikelihood(data)
+    @test pooled.stratum == [1, 1, 1]
+    @test pooled.lower == [1.0, 2.0, 5.0]
+    @test pooled.upper == [2.0, 3.0, 5.0]
 end
 
 # The profile likelihood has two local maxima, at about 0.62 and 0.864, and the
@@ -161,7 +267,8 @@ end
         lower = [12.9, 13.2, 1.4, 18.8, 9.0, 21.6, 2.8, 11.7, 18.7, 10.8, 18.8, 10.1, 4.1, 1.6],
         upper = [17.1, 23.2, 7.7, 27.3, 12.8, 29.6, 9.9, 19.7, 28.6, 14.8, 22.4, Inf, 7.0, Inf],
     )
-    @test InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(entry = :entry), two_maxima)[1] ≈ 0.864 atol = 2.0e-3
+    ℓ = interval_cox_loglikelihood(two_maxima; entry = :entry)
+    @test fit_interval_cox(ℓ; starts = (-2.0, 0.0, 2.0))[1] ≈ 0.864 atol = 2.0e-3
 end
 
 @testset "interval-censored Cox with exact times" begin
@@ -172,7 +279,7 @@ end
     data.lower = data.time
     data.upper = ifelse.(data.event, data.time, Inf)
     cox = estimate_effect(CoxHazardRatio(), data)
-    interval = estimate_effect(IntervalCoxHazardRatio(), data)
+    interval = estimate_effect(FittedIntervalCox(), data)
     @test interval.effect ≈ cox.effect atol = 0.005
     @test interval.upper - interval.lower ≈ cox.upper - cox.lower rtol = 0.02
 
@@ -181,7 +288,7 @@ end
     keep = data.time .> data.entry
     late = data[keep, :]
     cox = estimate_effect(CoxHazardRatio(entry = :entry), late)
-    interval = estimate_effect(IntervalCoxHazardRatio(entry = :entry), late)
+    interval = estimate_effect(FittedIntervalCox(entry = :entry), late)
     @test interval.effect ≈ cox.effect atol = 0.005
     @test interval.upper - interval.lower ≈ cox.upper - cox.lower rtol = 0.02
 end
@@ -203,7 +310,7 @@ end
     data = trial_data(table, design; end_of_follow_up = 60.0, columns = (:symptomatic,))
     cox = estimate_effect(CoxHazardRatio(entry = :entry), data)
     s = serology_data(data, 10.0:10.0:60.0; entry = :entry)
-    interval = estimate_effect(IntervalCoxHazardRatio(entry = :entry), s)
+    interval = estimate_effect(FittedIntervalCox(entry = :entry), s)
     @test interval.lower < 0.6 < interval.upper
     @test interval.effect ≈ cox.effect atol = 0.03
 end
@@ -222,16 +329,16 @@ end
     data.lower = data.time
     data.upper = ifelse.(data.event, data.time, Inf)
     cox = estimate_effect(CoxHazardRatio(strata = :stratum), data)
-    interval = estimate_effect(IntervalCoxHazardRatio(strata = :stratum), data)
+    interval = estimate_effect(FittedIntervalCox(strata = :stratum), data)
     @test interval.effect ≈ cox.effect atol = 0.005
     @test interval.upper - interval.lower ≈ cox.upper - cox.lower rtol = 0.02
-    @test abs(estimate_effect(IntervalCoxHazardRatio(), data).effect - cox.effect) > 0.05
+    @test abs(estimate_effect(FittedIntervalCox(), data).effect - cox.effect) > 0.05
 
     # Pooled across the strata, each stratum weighs by its inverse variance.
-    fits = [InterventionStudies.log_ratio_se(IntervalCoxHazardRatio(), data[data.stratum .== s, :]) for s in ("low", "high")]
+    fits = [InterventionStudies.log_ratio_se(FittedIntervalCox(), data[data.stratum .== s, :]) for s in ("low", "high")]
     weights = [1 / se^2 for (_, se) in fits]
     log_ratio = sum(w * b for (w, (b, _)) in zip(weights, fits)) / sum(weights)
-    pooled = estimate_effect(InverseVarianceMeta(IntervalCoxHazardRatio(); strata = :stratum), data)
+    pooled = estimate_effect(InverseVarianceMeta(FittedIntervalCox(); strata = :stratum), data)
     @test pooled.effect ≈ 1 - exp(log_ratio)
     @test pooled.upper - pooled.lower > 0
     @test pooled.effect ≈ cox.effect atol = 0.05
@@ -250,14 +357,14 @@ end
         ]
     )
     model = add_design(
-        outbreak, design, when -> MassVaccination(; eligibility_time = when, efficacy = 0.6, mode = LeakyMode())
+        outbreak, design, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6)
     )
     run = rng -> begin
         state = simulate(model; n_initial = 10, rng)
         table = person_table(state, design; columns = (:symptomatic,))
         data = trial_data(table, design; end_of_follow_up = 150.0, exclude = :index, columns = (:symptomatic,))
         count(data.event) < 100 && return nothing
-        estimate_effect(IntervalCoxHazardRatio(), serology_data(data, [50.0, 100.0, 150.0]))
+        estimate_effect(FittedIntervalCox(), serology_data(data, [50.0, 100.0, 150.0]))
     end
     oc = operating_characteristics(run, 40; truth = 0.6, rng = StableRNG(11))
     @test oc.n_analysed >= 30
@@ -274,7 +381,7 @@ end
     append!(rows, fill((arm = "control", lower = 3.0, upper = Inf), 6))
     data = DataFrame(rows)
     for data in (data, transform(data, :arm => ByRow(a -> a == "control" ? "intervention" : "control") => :arm))
-        result = estimate_effect(IntervalCoxHazardRatio(), data)
+        result = estimate_effect(FittedIntervalCox(), data)
         @test all(isnan, result)
     end
 end
@@ -298,8 +405,8 @@ end
     rows = serology_data(data, tests; entry = :entry)
     merged = serology_data(data, tests; entry = :entry, crossover = :crossover, person = :person)
     @test nrow(merged) == n
-    separate = estimate_effect(IntervalCoxHazardRatio(entry = :entry), rows)
-    fit = estimate_effect(IntervalCoxHazardRatio(entry = :entry, crossover = :crossover), merged)
+    separate = estimate_effect(FittedIntervalCox(entry = :entry), rows)
+    fit = estimate_effect(FittedIntervalCox(entry = :entry, crossover = :crossover), merged)
     @test separate.lower > 0.6
     @test fit.lower < 0.6 < fit.upper
     @test fit.effect ≈ 0.6 atol = 0.05
@@ -307,8 +414,8 @@ end
     # Tests at the crossovers give the same data as before.
     at_crossovers = serology_data(data, 10.0:10.0:60.0; entry = :entry)
     merged = serology_data(data, 10.0:10.0:60.0; entry = :entry, crossover = :crossover, person = :person)
-    @test estimate_effect(IntervalCoxHazardRatio(entry = :entry, crossover = :crossover), merged).effect ≈
-        estimate_effect(IntervalCoxHazardRatio(entry = :entry), at_crossovers).effect atol = 1.0e-3
+    @test estimate_effect(FittedIntervalCox(entry = :entry, crossover = :crossover), merged).effect ≈
+        estimate_effect(FittedIntervalCox(entry = :entry), at_crossovers).effect atol = 1.0e-3
 
     @test_throws ArgumentError serology_data(data, tests; entry = :entry, crossover = :crossover)
 end

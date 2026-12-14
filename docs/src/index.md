@@ -27,7 +27,7 @@ outbreak = ModelSpec(HomogeneousProcess(; transmission_rate = 2.0, population_si
     progression = [Transition(:recovered; from = :infection,
         delay = Exponential(1.0), terminal = true)])
 design = IndividuallyRandomised()
-vaccine = when -> MassVaccination(; eligibility_time = when, efficacy = 0.6, mode = LeakyMode())
+vaccine = when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6)
 model = add_design(outbreak, design, vaccine)
 
 state = simulate(model; n_initial = 10, rng = StableRNG(2))

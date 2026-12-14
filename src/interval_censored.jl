@@ -5,7 +5,7 @@
 Interval-censored analysis data from trial data in which some infections, such
 as symptomatic ones, are seen when they happen. The others are found by
 serological tests. The result has the columns of `data` and two more,
-`lower` and `upper`, for [`IntervalCoxHazardRatio`](@ref).
+`lower` and `upper`, for [`interval_cox_loglikelihood`](@ref).
 
 `data` is trial data with the columns `arm`, `time` and `event`, as
 [`trial_data`](@ref) returns, and a column named by `observed` that is `true`
@@ -19,13 +19,13 @@ of `time`.
 [`trial_data`](@ref) gives for a stepped-wedge trial. A row is taken to be
 known uninfected at its entry, as after a test at enrolment, so its intervals
 start no earlier than its entry. Data with an entry column are analysed with
-`IntervalCoxHazardRatio(entry = :entry)`.
+`interval_cox_loglikelihood(data; entry = :entry)`.
 
 `crossover` and `person` name the columns with the crossover time and the
 identity of the person, as [`analysis_data`](@ref) gives them. The rows of a
 person are merged into one, from the first entry to the end of the last row,
 with the `crossover` column kept, for
-`IntervalCoxHazardRatio(entry = :entry, crossover = :crossover)`. The rows of
+`interval_cox_loglikelihood(data; entry = :entry, crossover = :crossover)`. The rows of
 a person must follow on from each other, so `count_from` of
 [`analysis_data`](@ref) must be zero.
 
@@ -93,80 +93,147 @@ function serology_data(
 end
 
 """
-    IntervalCoxHazardRatio(; lower = :lower, upper = :upper, entry = nothing, crossover = nothing, strata = nothing)
+    interval_cox_loglikelihood(data; lower = :lower, upper = :upper, entry = nothing,
+                               crossover = nothing, strata = nothing) -> IntervalCoxLikelihood
 
-Efficacy as one minus the hazard ratio (intervention over control) from a
-proportional hazards model for interval-censored event times, with a Wald
-interval on the log scale. Each row of the data has an event between the
-columns named by `lower` and `upper`: at `lower` when the two are equal, in
-the interval after `lower` up to `upper` when `upper` is larger, and after
-`lower` (right-censored) when `upper` is `Inf`. [`serology_data`](@ref) gives
-data of this kind. `entry` names a column with the time from which each row is
-at risk, as for [`CoxHazardRatio`](@ref): a row starts at risk after its
-`entry`, which is at or before its `lower` (before it, for an event at a known
-time). Without `entry`, every row is at risk from time 0. `crossover` names a
-column with the time at which a row changes from control to intervention, as
-`serology_data` gives for a stepped-wedge trial. The row has the control
-hazard up to it and the intervention hazard after it. `arm` is not used.
-An interval that spans the crossover splits its likelihood between the two.
+The log-likelihood of a proportional hazards model for interval-censored event
+times, as a function of the log hazard ratio (intervention over control) and
+the baseline. Each row of `data` has an event between the columns named by
+`lower` and `upper`: at `lower` when the two are equal, in the interval after
+`lower` up to `upper` when `upper` is larger, and after `lower`
+(right-censored) when `upper` is `Inf`. [`serology_data`](@ref) gives data of
+this kind.
 
-The baseline survival is left unspecified, as in a Cox model: the survival
-of the intervention arm is that of the control arm raised to the power of the
-hazard ratio. The baseline drops only in the innermost intervals of Turnbull.
-The model is fitted by maximum likelihood over the log hazard ratio and these
-drops, as `ic_sp` of the R package icenReg fits it. The standard error is from
-the curvature of the profile likelihood of the log hazard ratio. With every
-event time known exactly, the estimate is close to that of
-[`CoxHazardRatio`](@ref). `strata` names a column within which the baseline
-may differ, as for [`CoxHazardRatio`](@ref). The estimate can be pooled across
-strata with [`InverseVarianceMeta`](@ref).
+`entry` names a column with the time from which each row is at risk, as for
+[`CoxHazardRatio`](@ref): a row starts at risk after its `entry`, which is at
+or before its `lower` (before it, for an event at a known time). Without
+`entry`, every row is at risk from time 0. `crossover` names a column with the
+time at which a row changes from control to intervention, as `serology_data`
+gives for a stepped-wedge trial: the row has the control hazard up to it and
+the intervention hazard after it, and `arm` is not used. Without `crossover`,
+the column `arm` gives the arm. `strata` names a column within which the
+baseline may differ.
+
+The baseline is left unspecified, as in a Cox model: the survival of the
+intervention arm is that of the control arm raised to the power of the hazard
+ratio. Its cumulative hazard rises only in the innermost intervals of Turnbull,
+split at any entry or crossover inside them, by a non-negative mass in each. The parameters are the log hazard ratio and
+`ℓ.n_masses` masses, stratum by stratum, for the returned likelihood `ℓ`.
+`ℓ(beta, masses)` returns the log-likelihood, and `-Inf` when a mass is
+negative or an interval with an event has no mass. It accepts any real element type, and
+automatic differentiation can give its derivatives. [`InterventionStudies.loglikelihood_gradient!`](@ref)
+gives the gradient directly, which is much faster when there are many masses.
+Its maximum over all the parameters is the estimate of `ic_sp` in the R
+package icenReg; the
+documentation page [Fitting a model to a study](@ref) shows a fit.
 """
-struct IntervalCoxHazardRatio <: AbstractEstimator
-    lower::Symbol
-    upper::Symbol
-    entry::Union{Nothing, Symbol}
-    crossover::Union{Nothing, Symbol}
-    strata::Union{Nothing, Symbol}
-end
-
-IntervalCoxHazardRatio(;
-    lower::Symbol = :lower, upper::Symbol = :upper, entry::Union{Nothing, Symbol} = nothing,
-    crossover::Union{Nothing, Symbol} = nothing, strata::Union{Nothing, Symbol} = nothing
-) = IntervalCoxHazardRatio(lower, upper, entry, crossover, strata)
-
-"""
-    estimate_effect(estimator::IntervalCoxHazardRatio, data; level = 0.95)
-
-Estimate efficacy from data with the columns `arm` and those named by the
-estimator. Returns a named tuple `(effect, lower, upper)`, all `NaN` when
-either arm has no events, when the profile likelihood has no finite maximum
-(as with very few events in an arm), or when the search does not converge.
-"""
-function estimate_effect(est::IntervalCoxHazardRatio, data; level::Real = 0.95)
-    0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
-    return _effect_interval(log_ratio_se(est, data)..., level)
-end
-
-function log_ratio_se(est::IntervalCoxHazardRatio, data)
+function interval_cox_loglikelihood(
+        data; lower::Symbol = :lower, upper::Symbol = :upper, entry::Union{Nothing, Symbol} = nothing,
+        crossover::Union{Nothing, Symbol} = nothing, strata::Union{Nothing, Symbol} = nothing
+    )
     columns = Tables.columntable(data)
-    n = length(columns.arm)
-    cross = est.crossover === nothing ?
+    n = length(Tables.getcolumn(columns, lower))
+    cross = crossover === nothing ?
         [string(a) == "intervention" ? -Inf : Inf for a in columns.arm] :
-        Float64.(Tables.getcolumn(columns, est.crossover))
-    lo = Float64.(Tables.getcolumn(columns, est.lower))
-    hi = Float64.(Tables.getcolumn(columns, est.upper))
+        Float64.(Tables.getcolumn(columns, crossover))
+    lo = Float64.(Tables.getcolumn(columns, lower))
+    hi = Float64.(Tables.getcolumn(columns, upper))
     all(lo .<= hi) || throw(ArgumentError("lower must not be above upper"))
     all(isfinite, lo) || throw(ArgumentError("lower must be finite"))
-    entry = est.entry === nothing ? fill(-Inf, n) :
-        Float64.(Tables.getcolumn(columns, est.entry))
-    all(@. entry < lo || (entry == lo && lo < hi)) ||
+    entry_time = entry === nothing ? fill(-Inf, n) :
+        Float64.(Tables.getcolumn(columns, entry))
+    all(@. entry_time < lo || (entry_time == lo && lo < hi)) ||
         throw(ArgumentError("every row must enter the risk set by its lower, and before an event at a known time"))
-    event = isfinite.(hi)
-    if !any(event .& (hi .> cross)) || !any(event .& ((lo .< cross) .| (hi .<= cross)))
-        return (NaN, NaN)
+    keys = _groups(columns, strata, n)
+    order = unique(keys)
+    stratum_groups = [
+        _interval_groups(findall(isequal(key), keys), cross, lo, hi, entry_time) for key in order
+    ]
+    return IntervalCoxLikelihood(
+        stratum_groups,
+        sum(s.masses for s in stratum_groups; init = 0),
+        reduce(vcat, [fill(key, s.masses) for (key, s) in zip(order, stratum_groups)]; init = eltype(keys)[]),
+        reduce(vcat, [s.lower for s in stratum_groups]; init = Float64[]),
+        reduce(vcat, [s.upper for s in stratum_groups]; init = Float64[]),
+    )
+end
+
+"""
+    IntervalCoxLikelihood
+
+The log-likelihood that [`interval_cox_loglikelihood`](@ref) returns. Call it
+as `ℓ(beta, masses)`. `ℓ.n_masses` is the number of baseline masses. For each
+mass, in the order `ℓ` takes them, `ℓ.stratum` gives its stratum, and
+`ℓ.lower` and `ℓ.upper` give the interval in which the cumulative baseline
+hazard of the stratum rises by the mass: after `lower` and up to `upper`, or at
+`upper` when the two are equal. These are the innermost intervals of Turnbull,
+split at any entry or crossover inside them. Strata come in the order in which
+they first appear in the data, and the masses of a stratum in time order.
+Without `strata`, every mass is in stratum `1`.
+"""
+struct IntervalCoxLikelihood{G, K}
+    strata::Vector{G}
+    n_masses::Int
+    stratum::Vector{K}
+    lower::Vector{Float64}
+    upper::Vector{Float64}
+end
+
+function (ℓ::IntervalCoxLikelihood)(beta::Real, masses::AbstractVector{<:Real})
+    length(masses) == ℓ.n_masses ||
+        throw(DimensionMismatch("expected $(ℓ.n_masses) masses, got $(length(masses))"))
+    T = float(promote_type(typeof(beta), eltype(masses)))
+    any(<(0), masses) && return T(-Inf)
+    risk = exp(beta)
+    ll = zero(T)
+    offset = 0
+    for s in ℓ.strata
+        h = view(masses, (offset + 1):(offset + s.masses))
+        offset += s.masses
+        cumulative = [zero(T); cumsum(h)]
+        for g in s.groups
+            ll -= g.n * _hazard(cumulative, g.c, g.a, g.s, risk)
+            g.b > 0 || continue
+            delta = _hazard(cumulative, g.a, g.b, g.s, risk)
+            delta > 0 || return T(-Inf)
+            ll += g.n * log(-expm1(-delta))
+        end
     end
-    groups = [_interval_groups(rows, cross, lo, hi, entry) for rows in _strata_rows(_groups(columns, est.strata, n))]
-    return _interval_cox_fit(groups)
+    return ll
+end
+
+"""
+    InterventionStudies.loglikelihood_gradient!(gradient, ℓ::IntervalCoxLikelihood, beta, masses)
+
+The log-likelihood `ℓ(beta, masses)`, with its gradient written into
+`gradient`: the derivative in `beta` first, then those in the masses. The cost
+is linear in the number of rows and masses, where automatic differentiation in
+forward mode grows with their product.
+"""
+function loglikelihood_gradient!(gradient::AbstractVector, ℓ::IntervalCoxLikelihood, beta::Real, masses::AbstractVector{<:Real})
+    length(gradient) == ℓ.n_masses + 1 ||
+        throw(DimensionMismatch("gradient must have length $(ℓ.n_masses + 1)"))
+    ll = ℓ(beta, masses)
+    isfinite(ll) || (fill!(gradient, NaN); return ll)
+    risk = exp(beta)
+    slope = 0.0
+    offset = 0
+    for s in ℓ.strata
+        range = (offset + 1):(offset + s.masses)
+        offset += s.masses
+        h = collect(Float64, view(masses, range))
+        _, grad = _mass_derivatives(h, s.groups, risk)
+        gradient[range .+ 1] .= grad
+        cumulative = [0.0; cumsum(h)]
+        for g in s.groups
+            slope -= g.n * risk * _treated(cumulative, g.c, g.a, g.s)
+            g.b > 0 || continue
+            delta = _hazard(cumulative, g.a, g.b, g.s, risk)
+            slope += g.n * risk * _treated(cumulative, g.a, g.b, g.s) / expm1(delta)
+        end
+    end
+    gradient[1] = slope
+    return ll
 end
 
 # The observations of one stratum, grouped by the first `s` masses of the
@@ -191,13 +258,19 @@ function _interval_groups(rows, cross, lo, hi, entry)
         end
     end
     sort!(endpoints)
-    support = Float64[]
+    # Each innermost interval runs from an opening endpoint to the closing one
+    # after it. Of intervals that close at the same time, the innermost opens
+    # last.
+    innermost = Dict{Float64, Float64}()
     for k in 1:(length(endpoints) - 1)
-        last(endpoints[k]) != 1 && last(endpoints[k + 1]) == 1 && push!(support, first(endpoints[k + 1]))
+        if last(endpoints[k]) != 1 && last(endpoints[k + 1]) == 1
+            right = first(endpoints[k + 1])
+            innermost[right] = max(get(innermost, right, -Inf), first(endpoints[k]))
+        end
     end
-    unique!(support)
     earliest = minimum(entry[i] for i in rows)
-    filter!(>(earliest), support)
+    support = sort!(filter!(>(earliest), collect(keys(innermost))))
+    left = [innermost[t] for t in support]
     counts = Dict{Tuple{Int, Int, Int, Int}, Int}()
     for i in rows
         a = lo[i] == hi[i] ? searchsortedfirst(support, lo[i]) - 1 : searchsortedlast(support, lo[i])
@@ -208,77 +281,10 @@ function _interval_groups(rows, cross, lo, hi, entry)
     end
     return (
         masses = length(support),
+        lower = left,
+        upper = support,
         groups = [(s = k[1], a = k[2], b = k[3], c = k[4], n = v) for (k, v) in counts],
     )
-end
-
-# The log hazard ratio maximises the profile likelihood. Its slope is the
-# partial derivative of the likelihood at the maximising baseline. Because the
-# slope can jump upwards where a mass reaches zero, the profile can have several
-# local maxima. Newton's method on the slope runs from 0 and from each grid
-# bracket where the slope turns from positive to negative, bisecting a sign
-# bracket when a step leaves it. The highest profile likelihood is returned.
-function _interval_cox_fit(strata)
-    masses = [_initial_masses(s) for s in strata]
-    slope(beta) = sum(_profile_slope!(h, s, beta) for (h, s) in zip(masses, strata))
-    loglik(beta) = isfinite(slope(beta)) ?
-        sum(_mass_loglik(h, s.groups, exp(beta)) for (h, s) in zip(masses, strata)) : NaN
-    step = 1.0e-4
-    function search(beta, below, above)
-        converged = false
-        for _ in 1:100
-            g = slope(beta)
-            isfinite(g) || return NaN
-            g > 0 ? (below = beta) : (above = beta)
-            curvature = (slope(beta + step) - slope(beta - step)) / (2 * step)
-            next = curvature < 0 ? beta + clamp(-g / curvature, -1.0, 1.0) : beta + sign(g)
-            if isfinite(below) && isfinite(above) && !(below < next < above)
-                next = (below + above) / 2
-            end
-            change = next - beta
-            beta = next
-            if abs(change) < 1.0e-8 || above - below < 1.0e-8
-                converged = true
-                break
-            end
-        end
-        return converged ? beta : NaN
-    end
-    grid = -5.0:0.25:5.0
-    slopes = [slope(b) for b in grid]
-    starts = [(0.0, -Inf, Inf)]
-    for k in 1:(length(grid) - 1)
-        slopes[k] > 0 && slopes[k + 1] <= 0 && push!(starts, ((grid[k] + grid[k + 1]) / 2, grid[k], grid[k + 1]))
-    end
-    candidates = filter(isfinite, [search(s...) for s in starts])
-    isempty(candidates) && return NaN, NaN
-    beta = candidates[argmax(loglik.(candidates))]
-    curvature = (slope(beta + step) - slope(beta - step)) / (2 * step)
-    return beta, curvature < 0 ? 1 / sqrt(-curvature) : NaN
-end
-
-function _initial_masses(stratum)
-    events = sum(g.n for g in stratum.groups if g.b > 0; init = 0)
-    total = sum(g.n for g in stratum.groups)
-    return fill(events / total / max(stratum.masses, 1), stratum.masses)
-end
-
-# Maximises the likelihood of one stratum over its baseline masses `h` (in
-# place) at the log hazard ratio `beta`, and returns the partial derivative in
-# `beta` there, or `NaN` when the masses do not reach the maximum.
-function _profile_slope!(h, stratum, beta)
-    _maximise_masses!(h, stratum.groups, exp(beta)) || return NaN
-    cumulative = [0.0; cumsum(h)]
-    slope = 0.0
-    r = exp(beta)
-    for g in stratum.groups
-        slope -= g.n * r * _treated(cumulative, g.c, g.a, g.s)
-        if g.b > 0
-            delta = _hazard(cumulative, g.a, g.b, g.s, r)
-            slope += g.n * r * _treated(cumulative, g.a, g.b, g.s) / expm1(delta)
-        end
-    end
-    return slope
 end
 
 # Sum of the intervention-hazard masses (after the first `s`) in `lo`..`hi`.
@@ -288,136 +294,14 @@ _treated(cumulative, lo, hi, s) = cumulative[max(hi, s) + 1] - cumulative[max(lo
 _hazard(cumulative, lo, hi, s, r) =
     cumulative[min(hi, s) + 1] - cumulative[min(lo, s) + 1] + r * _treated(cumulative, lo, hi, s)
 
-# The likelihood is concave in the masses. Masses cannot be negative: Newton
-# steps run on the masses that are positive or would grow. A step is projected
-# back onto non-negative masses and halved until the likelihood rises. Late
-# entry can leave directions in the masses without curvature, along which the
-# likelihood is linear and a Newton step has no useful length. When no Newton
-# step improves the likelihood, the step is damped with a growing ridge, which
-# tends to a step along the gradient. Damped steps are tried only while the
-# gradient is above `tolerance`. Below it, Newton steps still run until their
-# gain falls to 1e-12 of the likelihood with the gradient still below it: the curvature of the profile comes
-# from differences of slopes at nearby log hazard ratios, which need the
-# masses re-maximised at each. Returns whether the masses satisfy the conditions for a
-# maximum to `tolerance`: no gradient in the positive masses and none upwards
-# in the masses at zero.
-function _maximise_masses!(h, groups, risk)
-    tolerance = 1.0e-6 * min(1.0, risk) * sum(g.n for g in groups; init = 0)
-    ll, grad, curvature = _mass_derivatives(h, groups, risk)
-    for _ in 1:1000
-        free = findall(j -> h[j] > 0 || grad[j] > 0, eachindex(h))
-        violation = _mass_violation(h, grad, free)
-        violation == 0 && return true
-        improved = false
-        for damping in (0.0, 1.0e-6, 1.0e-3, 1.0, 1.0e3, 1.0e6)
-            damping > 0 && violation < tolerance && break
-            step = zeros(length(h))
-            step[free] = _newton_step(groups, curvature, grad, free, risk, damping)
-            scale = 1.0
-            # Steps below the rounding of the masses cannot change them.
-            smallest = eps() * maximum(h; init = 0.0) / maximum(abs, step; init = 0.0)
-            trial = max.(h .+ step, 0.0)
-            new_ll = _mass_loglik(trial, groups, risk)
-            while !(new_ll > ll) && scale > max(1.0e-10, smallest)
-                scale /= 2
-                trial = max.(h .+ scale .* step, 0.0)
-                new_ll = _mass_loglik(trial, groups, risk)
-            end
-            if new_ll > ll
-                h .= trial
-                improved = true
-                break
-            end
-        end
-        improved || break
-        ll_old = ll
-        ll, grad, curvature = _mass_derivatives(h, groups, risk)
-        ll - ll_old <= 1.0e-12 * abs(ll) || continue
-        free = findall(j -> h[j] > 0 || grad[j] > 0, eachindex(h))
-        _mass_violation(h, grad, free) < tolerance && break
-    end
-    free = findall(j -> h[j] > 0 || grad[j] > 0, eachindex(h))
-    return _mass_violation(h, grad, free) < tolerance
-end
-
-_mass_violation(h, grad, free) = maximum(j -> abs(grad[j]), free; init = 0.0)
-
-# The Newton step in the free masses. A group adds its curvature times the
-# outer product of the weights of the masses its interval covers, so the
-# information is dense in the masses. In the cumulative sums of the free masses
-# each group touches only the sums at the ends of its interval and at the
-# crossover. The information is then sparse and sparse Cholesky solves it. A
-# small ridge on the masses, tridiagonal in the cumulative sums, keeps it
-# positive definite.
-function _newton_step(groups, curvature, grad, free, risk, damping = 0.0)
-    m, nfree = length(grad), length(free)
-    # node[j + 1] counts the free masses among the first j.
-    node = zeros(Int, m + 1)
-    for j in free
-        node[j + 1] = 1
-    end
-    cumsum!(node, node)
-    rows, cols, values = Int[], Int[], Float64[]
-    covered = zeros(m + 1)
-    for (g, c) in zip(groups, curvature)
-        g.b > 0 || continue
-        mid = clamp(g.s, g.a, g.b)
-        covered[g.a + 1] += c
-        covered[mid + 1] += c * (risk^2 - 1)
-        covered[g.b + 1] -= c * risk^2
-        nodes = (node[g.a + 1], node[mid + 1], node[g.b + 1])
-        weights = (-1.0, 1 - risk, risk)
-        for (p, u) in zip(nodes, weights), (q, v) in zip(nodes, weights)
-            if p > 0 && q > 0
-                push!(rows, p), push!(cols, q), push!(values, c * u * v)
-            end
-        end
-    end
-    information = sparse(rows, cols, values, nfree, nfree)
-    differences = spdiagm(0 => [fill(2.0, nfree - 1); 1.0], 1 => fill(-1.0, nfree - 1), -1 => fill(-1.0, nfree - 1))
-    # The largest entry of the information in the masses is on its diagonal.
-    ridge = max(1.0e-12, damping) * maximum(view(cumsum(covered), free))
-    factor = cholesky(Symmetric(information + ridge * differences); check = false)
-    while !issuccess(factor)
-        ridge = 10 * max(ridge, 1.0e-12)
-        factor = cholesky(Symmetric(information + ridge * differences); check = false)
-    end
-    g = grad[free]
-    cumulative_step = factor \ (g .- [g[2:end]; 0.0])
-    return diff([0.0; cumulative_step])
-end
-
-# The log likelihood of one stratum in the baseline masses. A group with `a`
-# masses before its interval and `b` up to its end has survival exp(-r A) at
-# the start and exp(-r B) at the end, with r the hazard ratio of its arm and A
-# and B the sums of those masses. Both are conditional on survival to its
-# entry, exp(-r C) for the first `c` masses.
-function _mass_loglik(h, groups, risk)
-    cumulative = [0.0; cumsum(h)]
-    ll = 0.0
-    for g in groups
-        ll -= g.n * _hazard(cumulative, g.c, g.a, g.s, risk)
-        g.b > 0 || continue
-        # A trial step can leave no mass in an interval with an event. Rounding
-        # in the cumulative sums can then make its mass slightly negative.
-        covered = cumulative[g.b + 1] - cumulative[g.a + 1]
-        covered > 0 || return -Inf
-        ll += g.n * log(-expm1(-_hazard(cumulative, g.a, g.b, g.s, risk)))
-    end
-    return ll
-end
-
-# The log likelihood of one stratum with its gradient in the baseline masses
-# and, for each group, the curvature of its term in the sum of the masses its
-# interval covers. The gradient adds a constant over a range of masses for each
-# group, with the hazard ratio on those after the crossover, accumulated as
-# differences.
+# The log likelihood of one stratum with its gradient in the baseline masses.
+# The gradient adds a constant over a range of masses for each group, with the
+# hazard ratio on those after the crossover, accumulated as differences.
 function _mass_derivatives(h, groups, risk)
     m = length(h)
     cumulative = [0.0; cumsum(h)]
     ll = 0.0
     change = zeros(m + 1)
-    curvature = zeros(length(groups))
     # Adds `value` to the masses after the first `lo` and up to the first `hi`
     # that have the control hazard, and `risk * value` to those that do not.
     function add!(lo, hi, s, value)
@@ -426,14 +310,13 @@ function _mass_derivatives(h, groups, risk)
         change[max(lo, s) + 1] += risk * value
         return change[max(hi, s) + 1] -= risk * value
     end
-    for (i, g) in enumerate(groups)
+    for g in groups
         ll -= g.n * _hazard(cumulative, g.c, g.a, g.s, risk)
         add!(g.c, g.a, g.s, -g.n)
         g.b > 0 || continue
         delta = _hazard(cumulative, g.a, g.b, g.s, risk)
         ll += g.n * log(-expm1(-delta))
         add!(g.a, g.b, g.s, g.n / expm1(delta))
-        curvature[i] = g.n * exp(-delta) / expm1(-delta)^2
     end
-    return ll, cumsum(change)[1:m], curvature
+    return ll, cumsum(change)[1:m]
 end
