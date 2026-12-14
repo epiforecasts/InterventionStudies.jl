@@ -8,8 +8,7 @@ from any model that can write one.
 module InterventionStudies
 
 using DataFrames: DataFrame, nrow
-using LinearAlgebra: Symmetric, cholesky, dot, issuccess, logdet
-using SparseArrays: sparse, spdiagm
+using LinearAlgebra: Symmetric, dot, logdet
 using SpecialFunctions: loggamma
 using Distributions: Beta, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, randexp, randperm, shuffle
