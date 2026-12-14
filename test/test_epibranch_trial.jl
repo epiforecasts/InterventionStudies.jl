@@ -3,19 +3,19 @@ using Distributions
 using StableRNGs
 using Statistics
 
-function homogeneous_trial(design; efficacy, mode, n = 3000, r0 = 2.0)
+function homogeneous_trial(design; efficacy, n = 3000, r0 = 2.0)
     base = ModelSpec(
         HomogeneousProcess(; transmission_rate = r0, population_size = n);
         progression = [
             Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
         ]
     )
-    return add_design(base, design, when -> MassVaccination(; eligibility_time = when, efficacy, mode))
+    return add_design(base, design, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = efficacy))
 end
 
 @testset "EpiBranch trial with a Cox analysis" begin
     design = IndividuallyRandomised()
-    model = homogeneous_trial(design; efficacy = 0.6, mode = LeakyMode())
+    model = homogeneous_trial(design; efficacy = 0.6)
     state = simulate(model; n_initial = 10, rng = StableRNG(2))
     data = trial_data(state, design; end_of_follow_up = 100.0)
     @test nrow(data) == 3000 - 10
@@ -31,7 +31,7 @@ end
                 Transition(:symptomatic; from = :infection, delay = 0.0, probability = 0.5),
             ]
         ),
-        design, when -> MassVaccination(; eligibility_time = when, efficacy = 0.6, mode = LeakyMode())
+        design, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6)
     )
     s = simulate(symptomatic; n_initial = 5, rng = StableRNG(3))
     kept = trial_data(s, design; end_of_follow_up = 100.0, columns = (:symptomatic,))
@@ -62,7 +62,7 @@ end
     # Deferred vaccination of the control arm ends follow-up for both arms.
     deferred = IndividuallyRandomised(control_intervention_time = 3.0)
     state = simulate(
-        homogeneous_trial(deferred; efficacy = 0.6, mode = LeakyMode());
+        homogeneous_trial(deferred; efficacy = 0.6);
         n_initial = 10, rng = StableRNG(2)
     )
     data = trial_data(state, deferred; end_of_follow_up = 100.0)
@@ -72,7 +72,7 @@ end
     @test_throws ArgumentError IndividuallyRandomised(participation = 0)
     partial = IndividuallyRandomised(participation = 0.2)
     state = simulate(
-        homogeneous_trial(partial; efficacy = 0.6, mode = LeakyMode());
+        homogeneous_trial(partial; efficacy = 0.6);
         n_initial = 10, rng = StableRNG(2)
     )
     table = person_table(state, partial)
@@ -90,7 +90,7 @@ end
 @testset "EpiBranch outbreak with a test-negative study" begin
     theta = 0.5
     design = IndividuallyRandomised()
-    model = homogeneous_trial(design; efficacy = 1 - theta, mode = LeakyMode(), n = 20_000, r0 = 1.5)
+    model = homogeneous_trial(design; efficacy = 1 - theta, n = 20_000, r0 = 1.5)
     differences = map(1:12) do seed
         rng = StableRNG(seed)
         state = simulate(model; n_initial = 20, rng)
@@ -129,7 +129,7 @@ end
     )
     # Traced contacts in the intervention arm are vaccinated when traced.
     design = IndividuallyRandomised(; participation = 0.5)
-    vaccine = when -> RingVaccination(; efficacy = 0.5, dose_delay = when)
+    vaccine = when -> RingVaccination(; leaky_efficacy = 0.5, dose_delay = when)
     state = simulate(add_design(outbreak, design, vaccine); n_initial = 1, rng = StableRNG(3))
     @test state.cumulative_cases < n / 2
     table = person_table(state, design; columns = (:traced,))
