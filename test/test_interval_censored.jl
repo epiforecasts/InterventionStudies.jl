@@ -16,8 +16,7 @@ using Statistics
 # the same intervals trade off against each other without changing the
 # likelihood, so the pseudo-inverse is taken; that direction does not involve
 # the log hazard ratio. A mass can run off to large values where everyone at
-# risk has an event in its interval, which leaves the survival there at zero;
-# such masses are left out of the information. A log hazard ratio that runs off
+# risk has an event in its interval. A log hazard ratio that runs off
 # means the likelihood has no finite maximum, and one with no curvature that the
 # data do not inform it.
 function fit_interval_cox(ℓ; starts = (0.0,))
@@ -38,7 +37,10 @@ function fit_interval_cox(ℓ; starts = (0.0,))
     x = Optim.minimizer(fits[argmin(Optim.minimum.(fits))])
     abs(x[1]) > 10 && return (NaN, NaN)
     masses = view(x, 2:(n + 1))
-    free = [1; 1 .+ findall(h -> 1.0e-9 < h < 1.0e6, masses)]
+    # Masses within rounding of zero are at their bound. Masses that run off
+    # leave a survival that rounds to zero, and the likelihood no longer
+    # depends on them.
+    free = [1; 1 .+ findall(h -> 1.0e-6 < h < 50, masses)]
     gradient = zeros(n + 1)
     information = zeros(length(free), length(free))
     for (j, k) in enumerate(free)
