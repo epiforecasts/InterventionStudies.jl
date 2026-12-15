@@ -1,6 +1,3 @@
-# For each stratum, the distinct event times with the number of events at each,
-# and the numbers at risk in each cluster of the stratum and each arm. Clusters
-# are numbered from 1 across strata.
 function _cluster_risk_sets(strata, x, entry, time, event, cluster)
     return map(strata) do rows
         local_clusters = sort!(unique(cluster[i] for i in rows))
@@ -9,7 +6,6 @@ function _cluster_risk_sets(strata, x, entry, time, event, cluster)
         at_risk = [zeros(length(times), length(local_clusters)) for _ in 1:2]
         events = zeros(length(times))
         for i in rows
-            # Rows enter the risk set after `entry` and leave after `time`.
             from = searchsortedlast(times, entry[i]) + 1
             to = searchsortedlast(times, time[i])
             at_risk[x[i] + 1][from:to, position[cluster[i]]] .+= 1
@@ -30,11 +26,8 @@ in order of first appearance. A cluster multiplies the hazard by `exp(b[k])`.
 `entry` are as for [`cox_loglikelihood`](@ref).
 
 `ℓ.n_clusters` is the number of clusters, `ℓ.clusters` their labels and
-`ℓ.events` the number of events in each. `ℓ` takes real numbers, including the
-dual numbers of automatic differentiation. With a prior on `b` from
-[`log_normal_frailty_logpdf`](@ref) or [`gamma_frailty_logpdf`](@ref), the
-frailties can be integrated out, as the documentation page
-[Fitting a model to a study](@ref) shows.
+`ℓ.events` the number of events in each. See [`log_normal_frailty_logpdf`](@ref)
+and [`gamma_frailty_logpdf`](@ref) for the densities of `b`.
 """
 function cox_frailty_loglikelihood(
         data; cluster::Symbol, strata::Union{Nothing, Symbol} = nothing,
@@ -84,8 +77,7 @@ log_normal_frailty_logpdf(b::AbstractVector{<:Real}, variance::Real) =
     gamma_frailty_logpdf(b, variance)
 
 The log density of the log frailties `b` under a gamma frailty: `exp(b[k])` is
-gamma distributed with mean 1 and variance `variance`, and the density is that
-of `b[k]`, with the Jacobian of the log.
+gamma distributed with mean 1 and variance `variance`.
 """
 function gamma_frailty_logpdf(b::AbstractVector{<:Real}, variance::Real)
     shape = 1 / variance
