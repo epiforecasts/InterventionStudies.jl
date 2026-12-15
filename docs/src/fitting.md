@@ -158,6 +158,98 @@ end
 estimate_effect(BayesianCox(:site, Normal(0, 1)), data)
 ```
 
+## A frailty shared within a cluster
+
+Instead of a robust standard error, a random effect for each cluster, a frailty, can model the correlation: each cluster multiplies the hazard by a frailty drawn from a law with mean one and a variance estimated from the data. [`cox_frailty_loglikelihood`](@ref) gives the log partial likelihood conditional on the log frailties, as a function `ℓ(beta, b)`, with one element of `b` for each cluster. [`log_normal_frailty_logpdf`](@ref) and [`gamma_frailty_logpdf`](@ref) give the log density of the log frailties under each law.
+
+For a given variance, Optim.jl finds the log hazard ratio and the log frailties that maximise the likelihood plus the log density of the frailties. The log likelihood with the frailties integrated out follows from that maximum: for a log-normal frailty it is the Laplace approximation (Ripatti and Palmgren, 2000), as in the R package coxme, and for a gamma frailty it is exact given the Breslow estimate of the baseline hazard (Therneau, Grambsch and Pankratz, 2003), as in `frailty` of the R package survival. A second search over the log variance maximises it, and the standard error of the log hazard ratio comes from the information at the maximum for the best variance.
+
+```@example fitting
+using LinearAlgebra: Symmetric, logdet
+using SpecialFunctions: loggamma
+
+function integrated_loglikelihood(::typeof(log_normal_frailty_logpdf), ℓ, theta, variance, hessian)
+    b = theta[2:end]
+    return ℓ(theta[1], b) + log_normal_frailty_logpdf(b, variance) +
+        length(b) * log(2π) / 2 - logdet(Symmetric(-hessian[2:end, 2:end])) / 2
+end
+
+function integrated_loglikelihood(::typeof(gamma_frailty_logpdf), ℓ, theta, variance, hessian)
+    shape = 1 / variance
+    return ℓ(theta[1], theta[2:end]) + sum(
+        loggamma(shape + d) - loggamma(shape) + shape * log(shape) -
+            (shape + d) * log(shape + d) + shape * b + d
+            for (d, b) in zip(ℓ.events, theta[2:end])
+    )
+end
+
+struct FrailtyCox{F <: Function} <: AbstractEstimator
+    cluster::Symbol
+    logpdf::F
+end
+
+function InterventionStudies.estimate_effect(est::FrailtyCox, data; level = 0.95)
+    ℓ = cox_frailty_loglikelihood(data; cluster = est.cluster)
+    penalised(theta, variance) = ℓ(theta[1], theta[2:end]) + est.logpdf(theta[2:end], variance)
+    function maximise(variance)
+        fit = optimize(
+            theta -> -penalised(theta, variance), zeros(ℓ.n_clusters + 1), Newton(),
+            Optim.Options(g_abstol = 1.0e-10); autodiff = AutoForwardDiff()
+        )
+        theta = Optim.minimizer(fit)
+        return theta, ForwardDiff.hessian(t -> penalised(t, variance), theta)
+    end
+    function integrated(log_variance)
+        theta, hessian = maximise(exp(log_variance))
+        return integrated_loglikelihood(est.logpdf, ℓ, theta, exp(log_variance), hessian)
+    end
+    search = optimize(l -> -integrated(l), log(1.0e-6), log(100.0); abs_tol = 1.0e-8, rel_tol = 1.0e-8)
+    theta, hessian = maximise(exp(Optim.minimizer(search)))
+    return wald(theta[1], sqrt(inv(Symmetric(-hessian))[1, 1]), level)
+end
+
+DataFrame(
+    frailty = ["none", "robust", "log-normal", "gamma"],
+    estimate = [
+        estimate_effect(CoxHazardRatio(), communities),
+        estimate_effect(RobustCox(:community), communities),
+        estimate_effect(FrailtyCox(:community, log_normal_frailty_logpdf), communities),
+        estimate_effect(FrailtyCox(:community, gamma_frailty_logpdf), communities),
+    ],
+)
+```
+
+Both frailties widen the interval compared with the model without one. `cox_frailty_loglikelihood` takes `strata` and `entry` like the other likelihoods.
+
+In Turing.jl the log frailties are parameters of the model, with the variance, and the posterior integrates them out. The log density of the frailties enters through `@addlogprob!`, so a flat prior on the log frailties leaves it as their only prior.
+
+```@example fitting
+@model function frailty_cox_model(ℓ, prior, logpdf)
+    beta ~ prior
+    variance ~ Exponential(1)
+    b ~ filldist(Turing.Flat(), ℓ.n_clusters)
+    Turing.@addlogprob! ℓ(beta, b) + logpdf(b, variance)
+end
+
+struct BayesianFrailtyCox{P <: UnivariateDistribution, F <: Function} <: AbstractEstimator
+    cluster::Symbol
+    prior::P
+    logpdf::F
+end
+
+function InterventionStudies.estimate_effect(est::BayesianFrailtyCox, data; level = 0.95)
+    ℓ = cox_frailty_loglikelihood(data; cluster = est.cluster)
+    chain = sample(frailty_cox_model(ℓ, est.prior, est.logpdf), NUTS(), 1000; progress = false)
+    efficacy = 1 .- exp.(vec(chain[:beta]))
+    tail = (1 - level) / 2
+    return (effect = median(efficacy), lower = quantile(efficacy, tail), upper = quantile(efficacy, 1 - tail))
+end
+
+estimate_effect(BayesianFrailtyCox(:community, Normal(0, 1), log_normal_frailty_logpdf), communities)
+```
+
+The `coxph` of Survival.jl has no frailty term. Once it fits frailties, it can stand beside these fits.
+
 ## Comparing the fits over many trials
 
 [`operating_characteristics`](@ref) runs each estimator on simulated trials and reports its bias, root mean squared error, interval coverage and power for the true efficacy of 0.6.

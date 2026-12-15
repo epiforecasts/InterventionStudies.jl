@@ -1,5 +1,5 @@
 """
-    CoxHazardRatio(; strata = nothing, entry = nothing, frailty = nothing)
+    CoxHazardRatio(; strata = nothing, entry = nothing)
 
 Efficacy as one minus the hazard ratio (intervention over control) from a Cox
 proportional hazards model with the arm as its only covariate, with a Wald
@@ -13,21 +13,19 @@ the baseline hazard may differ: each stratum has its own baseline hazard,
 while the hazard ratio is shared. `entry` names a column of the
 time each row enters the risk set, for data in which a person contributes
 several rows, such as a stepped-wedge trial in which their arm changes; a row
-is at risk at times after `entry` up to its `time`. `frailty`, such as a
-[`LogNormalFrailty`](@ref), adds a random effect shared within each cluster.
-For a robust standard error that allows for correlated outcomes within a
-cluster, see [`cox_score_residuals`](@ref).
+is at risk at times after `entry` up to its `time`. For a robust standard error
+that allows for correlated outcomes within a cluster, see
+[`cox_score_residuals`](@ref), and for a frailty shared within a cluster,
+[`cox_frailty_loglikelihood`](@ref).
 """
 struct CoxHazardRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
     entry::Union{Nothing, Symbol}
-    frailty::Union{Nothing, AbstractFrailty}
 end
 
 CoxHazardRatio(;
-    strata::Union{Nothing, Symbol} = nothing, entry::Union{Nothing, Symbol} = nothing,
-    frailty::Union{Nothing, AbstractFrailty} = nothing
-) = CoxHazardRatio(strata, entry, frailty)
+    strata::Union{Nothing, Symbol} = nothing, entry::Union{Nothing, Symbol} = nothing
+) = CoxHazardRatio(strata, entry)
 
 """
     estimate_effect(estimator::CoxHazardRatio, data; level = 0.95)
@@ -48,11 +46,6 @@ function log_ratio_se(est::CoxHazardRatio, data)
         return (NaN, NaN)
     end
     strata = _strata_rows(_groups(columns, est.strata, length(x)))
-    if est.frailty !== nothing
-        clusters = _groups(columns, est.frailty.cluster, length(x))
-        fit = fit_frailty(est.frailty, strata, x, entry, time, event, clusters)
-        return (fit.beta, fit.se)
-    end
     sets = [_risk_sets(rows, x, entry, time, event) for rows in strata]
     beta, information = _cox_fit(reduce(vcat, sets))
     return (beta, 1 / sqrt(information))
