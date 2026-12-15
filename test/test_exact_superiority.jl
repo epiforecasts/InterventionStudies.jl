@@ -52,5 +52,5 @@ end
     # stays in [0, 1].
     @test probability_of_superiority(ArmCounts(5000, 10^7, 5000, 10^7)) ≈ 0.5 atol = 1.0e-10
     @test probability_of_superiority(ArmCounts(40000, 10^6, 40000, 10^6)) ≈ 0.5 atol = 1.0e-10
-    @test probability_of_superiority(ArmCounts(40000, 10^6, 42000, 10^6)) <= 1
+    @test probability_of_superiority(ArmCounts(200, 10^6, 2000, 10^6)) <= 1
 end
