@@ -8,7 +8,7 @@ from any model that can write one.
 module InterventionStudies
 
 using DataFrames: DataFrame, nrow
-using LinearAlgebra: Symmetric, dot, logdet
+using LinearAlgebra: dot
 using SpecialFunctions: logbeta, loggamma
 using Distributions: Beta, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, randexp, randperm, shuffle
@@ -22,7 +22,7 @@ export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio, cox_loglikelihood, cox_score_residuals
 export interval_cox_loglikelihood, IntervalCoxLikelihood, serology_data
 export InverseVarianceMeta
-export AbstractFrailty, LogNormalFrailty, GammaFrailty
+export cox_frailty_loglikelihood, log_normal_frailty_logpdf, gamma_frailty_logpdf
 export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, MantelHaenszelOddsRatio, test_negative_data, sample_participants, match_test_negatives, case_ascertained_data
 export AbstractCaseFinding, SymptomReports, HomeVisits, TriggeredVisits, find_cases
 export affordable_households, study_cost
