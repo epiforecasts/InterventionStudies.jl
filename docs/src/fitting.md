@@ -101,7 +101,7 @@ end
 nothing # hide
 ```
 
-Both `strata` and `entry` can be given to the two functions alike. The trial below randomises twenty communities, with a hazard that varies between them and so correlates outcomes within each.
+Both `strata` and `entry` can be given to the two functions alike. The trial below randomises twenty communities. The hazard varies between them, so outcomes within a community are correlated.
 
 ```@example fitting
 function community_trial(rng; n_communities = 20, n_per_community = 60, efficacy = 0.6, follow_up = 30.0)
