@@ -162,7 +162,7 @@ estimate_effect(BayesianCox(:site, Normal(0, 1)), data)
 
 Instead of a robust standard error, a random effect for each cluster, a frailty, can model the correlation: each cluster multiplies the hazard by a frailty drawn from a law with mean one and a variance estimated from the data. [`cox_frailty_loglikelihood`](@ref) gives the log partial likelihood conditional on the log frailties, as a function `ℓ(beta, b)`, with one element of `b` for each cluster. [`log_normal_frailty_logpdf`](@ref) and [`gamma_frailty_logpdf`](@ref) give the log density of the log frailties under each law.
 
-For a given variance, Optim.jl finds the log hazard ratio and the log frailties that maximise the likelihood plus the log density of the frailties. The log likelihood with the frailties integrated out follows from that maximum: for a log-normal frailty it is the Laplace approximation (Ripatti and Palmgren, 2000), as in the R package coxme, and for a gamma frailty it is exact given the Breslow estimate of the baseline hazard (Therneau, Grambsch and Pankratz, 2003), as in `frailty` of the R package survival. A second search over the log variance maximises it, and the standard error of the log hazard ratio comes from the information at the maximum for the best variance.
+For a given variance, Optim.jl finds the log hazard ratio and the log frailties that maximise the likelihood plus the log density of the frailties. The log likelihood with the frailties integrated out follows from that maximum: for a log-normal frailty it is the Laplace approximation (Ripatti and Palmgren, 2000), as in the R package coxme, and for a gamma frailty it is exact given the Breslow estimate of the baseline hazard (Therneau, Grambsch and Pankratz, 2003), as in `frailty` of the R package survival. A second search over the log variance maximises it. The standard error of the log hazard ratio comes from the information at the maximum for the best variance.
 
 ```@example fitting
 using LinearAlgebra: Symmetric, logdet
@@ -221,7 +221,7 @@ DataFrame(
 
 Both frailties widen the interval compared with the model without one. `cox_frailty_loglikelihood` takes `strata` and `entry` like the other likelihoods.
 
-In Turing.jl the log frailties are parameters of the model, with the variance, and the posterior integrates them out. The log density of the frailties enters through `@addlogprob!`, so a flat prior on the log frailties leaves it as their only prior.
+In Turing.jl the log frailties and the variance are parameters of the model, and the posterior integrates the frailties out. The log density of the frailties enters through `@addlogprob!`; with a flat prior on the log frailties it is their only prior.
 
 ```@example fitting
 @model function frailty_cox_model(ℓ, prior, logpdf)
