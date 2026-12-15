@@ -1,0 +1,1 @@
+Stopping rules for single-arm trials with a binary outcome: `SingleArmFutility` and `ThreeConclusionRule` are built from `StoppingLine`s, `monitor` applies a rule to the outcomes of a trial, and `stopping_distribution` gives the exact probability of stopping at each size with each conclusion. A new rule subtypes `AbstractSingleArmRule` and defines `conclusion` and `maximum_size`.

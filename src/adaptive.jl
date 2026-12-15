@@ -162,7 +162,9 @@ The posterior probability that the risk of a case is lower in the intervention
 arm than in the control arm, under the `outcome` model
 ([`RateOutcome`](@ref) or [`BinaryOutcome`](@ref)) and estimated from `draws`
 posterior draws. A trial can stop for efficacy once it passes a threshold.
-`summary` is as for an [`AbstractAllocationRule`](@ref).
+`summary` is as for an [`AbstractAllocationRule`](@ref). For whole numbers of
+cases and participants, `probability_of_superiority(counts::ArmCounts)` gives
+the binary probability exactly.
 """
 function probability_of_superiority(
         rng::AbstractRNG, summary;
