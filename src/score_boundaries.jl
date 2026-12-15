@@ -5,9 +5,10 @@ The efficient score `z` and the Fisher information `v` for the log odds ratio
 of a binary outcome between two arms, at no difference between them
 (Whitehead). With `n` participants, of whom `c` are cases,
 `z = (n_intervention * cases_control - n_control * cases_intervention) / n`
-and `v = n_intervention * n_control * c * (n - c) / n^3`. `z` is positive when
-the intervention arm has the smaller share of cases. With arms of equal size
-it is half the difference in the number of cases, and `v` grows in proportion
+and `v = n_intervention * n_control * c * (n - c) / n^3`. The log odds ratio is
+that of a case, control over intervention, and `z` is positive when the
+intervention arm has the smaller share of cases. With arms of equal size
+`z` is half the difference in the number of cases, and `v` grows in proportion
 to `n`. `z^2 / v` is the chi-squared statistic of Pearson without continuity
 correction.
 
@@ -145,10 +146,12 @@ end
 
 The probability that a sequential test on the score scale stops at each look
 with each conclusion, for looks at the Fisher information `information`
-(increasing) and a true effect `effect` on the scale of the score, such as a
-log odds ratio. The score statistic is taken as normal with independent
-increments, of mean `effect * v` and variance `v` at information `v`. This
-holds closely for large samples and effects that are not large.
+(increasing) and a true effect `effect` on the scale of the score. For the
+score of `score_statistics` that is the log odds ratio of a case, control over
+intervention, which is positive when the intervention protects. The score
+statistic is taken as normal with independent increments, of mean
+`effect * v` and variance `v` at information `v`. This holds closely for
+large samples and effects that are not large.
 
 Returns a `DataFrame` with the columns `look`, `information`, `conclusion`
 (`:lower` or `:upper`) and `probability`, and a last row with the conclusion
