@@ -9,7 +9,7 @@ module InterventionStudies
 
 using DataFrames: DataFrame, nrow
 using LinearAlgebra: Symmetric, dot, logdet
-using SpecialFunctions: loggamma
+using SpecialFunctions: logbeta, loggamma
 using Distributions: Beta, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, randexp, randperm, shuffle
 using Statistics: mean, var

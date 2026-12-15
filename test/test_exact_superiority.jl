@@ -46,4 +46,11 @@ end
         @test boundary[1:length(expected)] .- 1 == expected
         @test all(isnothing, boundary[(length(expected) + 1):end])
     end
+
+    # Large trials, where the beta functions are differences of large
+    # log-gamma values: equal arms give one half exactly, and the probability
+    # stays in [0, 1].
+    @test probability_of_superiority(ArmCounts(5000, 10^7, 5000, 10^7)) ≈ 0.5 atol = 1.0e-10
+    @test probability_of_superiority(ArmCounts(40000, 10^6, 40000, 10^6)) ≈ 0.5 atol = 1.0e-10
+    @test probability_of_superiority(ArmCounts(40000, 10^6, 42000, 10^6)) <= 1
 end

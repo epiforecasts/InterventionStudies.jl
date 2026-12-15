@@ -22,10 +22,9 @@ function probability_of_superiority(
     b = prior[2] + counts.n_intervention - counts.cases_intervention
     c = prior[1] + counts.cases_control
     d = prior[2] + counts.n_control - counts.cases_control
-    return sum(
-        exp(_logbeta(a + i, b + d) - log(d + i) - _logbeta(1 + i, d) - _logbeta(a, b))
+    total = sum(
+        exp(logbeta(a + i, b + d) - log(d + i) - logbeta(1 + i, d) - logbeta(a, b))
             for i in 0:(c - 1)
     )
+    return clamp(total, 0.0, 1.0)
 end
-
-_logbeta(a, b) = loggamma(a) + loggamma(b) - loggamma(a + b)
