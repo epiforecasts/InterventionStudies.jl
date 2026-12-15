@@ -1,0 +1,1 @@
+`cox_score_residuals` returns the score residuals of Lin and Wei of the Cox model, summed within each cluster, as a function of the log hazard ratio. The page "Fitting a model to a study" uses it for a robust standard error.

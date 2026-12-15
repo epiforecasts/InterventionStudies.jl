@@ -2,6 +2,8 @@ using DataFrames
 using DelimitedFiles
 using Distributions
 using ForwardDiff
+using Optim
+using ADTypes: AutoForwardDiff
 using StableRNGs
 
 # Exponential event times with a known hazard ratio, censored at a fixed time:
@@ -42,8 +44,6 @@ end
     for (name, est) in (
             "plain" => CoxHazardRatio(),
             "strata" => CoxHazardRatio(strata = :stratum),
-            "cluster" => CoxHazardRatio(cluster = :cluster),
-            "both" => CoxHazardRatio(strata = :stratum, cluster = :cluster),
         )
         r = estimate_effect(est, data)
         @test r.effect ≈ 1 - exp(reference[name].coef) rtol = 1.0e-6
@@ -64,7 +64,6 @@ end
     for (name, est) in (
             "plain" => CoxHazardRatio(entry = :entry),
             "strata" => CoxHazardRatio(entry = :entry, strata = :stratum),
-            "both" => CoxHazardRatio(entry = :entry, strata = :stratum, cluster = :cluster),
         )
         r = estimate_effect(est, data)
         @test r.effect ≈ 1 - exp(reference[name].coef) rtol = 1.0e-6
@@ -73,6 +72,40 @@ end
     bad = copy(data)
     bad.entry[1] = bad.time[1]
     @test_throws ArgumentError estimate_effect(CoxHazardRatio(entry = :entry), bad)
+end
+
+@testset "Cox robust variance against R's survival package" begin
+    reference_dir = joinpath(@__DIR__, "reference")
+    read_reference(file) = Dict(
+        replace(string(r[1]), "\"" => "") => (coef = Float64(r[2]), se = Float64(r[3]))
+            for r in eachrow(readdlm(joinpath(reference_dir, file), ',', Any; header = true)[1])
+    )
+    data = DataFrame(readdlm(joinpath(reference_dir, "cox_data.csv"), ',', Any; header = true)[1], [:arm, :time, :event, :stratum, :cluster])
+    entry_data = DataFrame(readdlm(joinpath(reference_dir, "cox_entry_data.csv"), ',', Any; header = true)[1], [:entry, :time, :event, :arm, :cluster, :stratum])
+    for d in (data, entry_data)
+        d.arm = replace.(string.(d.arm), "\"" => "")
+        d.event = d.event .== 1
+    end
+    function robust_fit(d; kwargs...)
+        loglik = cox_loglikelihood(d; kwargs...)
+        residuals = cox_score_residuals(d; cluster = :cluster, kwargs...)
+        fit = optimize(b -> -loglik(only(b)), [0.0], Newton(); autodiff = AutoForwardDiff())
+        beta = only(Optim.minimizer(fit))
+        information = -ForwardDiff.derivative(b -> ForwardDiff.derivative(loglik, b), beta)
+        return (beta = beta, se = sqrt(sum(abs2, residuals(beta))) / information, residuals = residuals)
+    end
+    reference = read_reference("cox_reference.csv")
+    entry_reference = read_reference("cox_entry_reference.csv")
+    for (fit, ref) in (
+            robust_fit(data) => reference["cluster"],
+            robust_fit(data; strata = :stratum) => reference["both"],
+            robust_fit(entry_data; entry = :entry, strata = :stratum) => entry_reference["both"],
+        )
+        @test fit.beta ≈ ref.coef rtol = 1.0e-6
+        @test fit.se ≈ ref.se rtol = 1.0e-6
+        @test abs(sum(fit.residuals(fit.beta))) < 1.0e-6
+    end
+    @test length(cox_score_residuals(data; cluster = :cluster)(0.1)) == length(unique(data.cluster))
 end
 
 @testset "Cox log partial likelihood against R's survival package" begin

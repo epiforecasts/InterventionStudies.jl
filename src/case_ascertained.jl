@@ -9,7 +9,8 @@ through a case, and the other members are followed for secondary cases. The
 result has one row per household contact, with the columns `arm`, `cluster`
 (the household), `time` and `event`, for [`AttackRateRatio`](@ref) (one minus
 the ratio of secondary attack rates) or
-[`CoxHazardRatio`](@ref)`(cluster = :cluster)`.
+[`CoxHazardRatio`](@ref)`()`, with the robust standard error from
+`cox_score_residuals(data; cluster = :cluster)`.
 
 `table` has one row per person in the population, in any form Tables.jl
 reads. `household` names the column with the household of each person,
