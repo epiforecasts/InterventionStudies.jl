@@ -30,7 +30,7 @@ using Statistics
     external(people) = ModelSpec(
         HouseholdProcess(
             ones(Int, people), Exponential(1.0);
-            external_hazard = steps, community_end = float(length(hazard))
+            introductions = IntroductionHazard(rate = steps, until = float(length(hazard)))
         );
         progression = [
             Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
