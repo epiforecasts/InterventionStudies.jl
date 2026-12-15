@@ -46,7 +46,7 @@ end
     model = ModelSpec(
         HouseholdProcess(
             ones(Int, sum(sizes)), Exponential(1.0);
-            external_hazard = rates[site_of], community_end = follow_up
+            introductions = IntroductionHazard(rate = rates[site_of], until = follow_up)
         );
         progression = [
             Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
