@@ -81,7 +81,6 @@ using LinearAlgebra: Symmetric
         tiny = typeof(frailty)(:cluster; variance_bounds = (1.0e-10, 2.0e-10))
         @test estimate_effect(CoxHazardRatio(; frailty = tiny), data).effect ≈
             estimate_effect(CoxHazardRatio(), data).effect rtol = 1.0e-6
-        @test_throws ArgumentError CoxHazardRatio(; cluster = :cluster, frailty)
         @test_throws ArgumentError typeof(frailty)(:cluster; variance_bounds = (1.0, 0.5))
     end
 end

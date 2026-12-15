@@ -1,5 +1,5 @@
 """
-    CoxHazardRatio(; strata = nothing, cluster = nothing, entry = nothing)
+    CoxHazardRatio(; strata = nothing, entry = nothing, frailty = nothing)
 
 Efficacy as one minus the hazard ratio (intervention over control) from a Cox
 proportional hazards model with the arm as its only covariate, with a Wald
@@ -10,33 +10,24 @@ follow-up.
 
 `strata` names a column of the trial data, such as the community, within which
 the baseline hazard may differ: each stratum has its own baseline hazard,
-while the hazard ratio is shared. `cluster` names a column of the unit of
-randomisation, such as the ring or community, and replaces the model-based
-standard error with the robust one of Lin and Wei, summed over clusters, which
-allows for correlated outcomes within a cluster. `entry` names a column of the
+while the hazard ratio is shared. `entry` names a column of the
 time each row enters the risk set, for data in which a person contributes
 several rows, such as a stepped-wedge trial in which their arm changes; a row
 is at risk at times after `entry` up to its `time`. `frailty`, such as a
-[`LogNormalFrailty`](@ref), adds a random effect shared within each cluster,
-in place of the robust standard error.
+[`LogNormalFrailty`](@ref), adds a random effect shared within each cluster.
+For a robust standard error that allows for correlated outcomes within a
+cluster, see [`cox_score_residuals`](@ref).
 """
 struct CoxHazardRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
-    cluster::Union{Nothing, Symbol}
     entry::Union{Nothing, Symbol}
     frailty::Union{Nothing, AbstractFrailty}
-    function CoxHazardRatio(strata, cluster, entry, frailty)
-        cluster === nothing || frailty === nothing || throw(
-            ArgumentError("a model with a frailty takes no cluster for a robust standard error")
-        )
-        return new(strata, cluster, entry, frailty)
-    end
 end
 
 CoxHazardRatio(;
-    strata::Union{Nothing, Symbol} = nothing, cluster::Union{Nothing, Symbol} = nothing,
-    entry::Union{Nothing, Symbol} = nothing, frailty::Union{Nothing, AbstractFrailty} = nothing
-) = CoxHazardRatio(strata, cluster, entry, frailty)
+    strata::Union{Nothing, Symbol} = nothing, entry::Union{Nothing, Symbol} = nothing,
+    frailty::Union{Nothing, AbstractFrailty} = nothing
+) = CoxHazardRatio(strata, entry, frailty)
 
 """
     estimate_effect(estimator::CoxHazardRatio, data; level = 0.95)
@@ -44,8 +35,7 @@ CoxHazardRatio(;
 Estimate efficacy from trial data with the columns `arm`, `time` and `event`,
 as [`trial_data`](@ref) returns them, and any column the estimator names.
 Returns a named tuple `(effect, lower, upper)`. All three are `NaN` when either
-arm has no cases. With `cluster`, the interval is `NaN` when the data have
-fewer than two clusters.
+arm has no cases.
 """
 function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
@@ -65,19 +55,7 @@ function log_ratio_se(est::CoxHazardRatio, data)
     end
     sets = [_risk_sets(rows, x, entry, time, event) for rows in strata]
     beta, information = _cox_fit(reduce(vcat, sets))
-    se = if est.cluster === nothing
-        1 / sqrt(information)
-    else
-        residuals = _cox_score_residuals(beta, strata, sets, x, entry, time, event)
-        clusters = _groups(columns, est.cluster, length(x))
-        totals = Dict{eltype(clusters), Float64}()
-        for (c, r) in zip(clusters, residuals)
-            totals[c] = get(totals, c, 0.0) + r
-        end
-        # With one cluster the residuals sum to the score, which is zero at the
-        # estimate, so there is no estimate of the variance between clusters.
-        length(totals) < 2 ? NaN : sqrt(sum(abs2, values(totals))) / information
-    end
+    se = 1 / sqrt(information)
     return (beta, se)
 end
 
@@ -176,6 +154,42 @@ function _cox_fit(sets)
         abs(step) < 1.0e-10 && break
     end
     return beta, last(score_information(beta))
+end
+
+"""
+    cox_score_residuals(data; cluster, strata = nothing, entry = nothing)
+
+The score residuals of Lin and Wei of the Cox model of [`cox_loglikelihood`](@ref),
+summed over the rows of each cluster, as a function of the log hazard ratio.
+`cluster` names a column of the unit of randomisation, such as the ring or
+community; `data`, `strata` and `entry` are as for [`cox_loglikelihood`](@ref).
+The function returns a vector with one total per cluster, in the order of the
+first appearance of each cluster in `data`. The totals sum to the score, so they
+are zero in sum at the maximum likelihood estimate.
+
+With the observed information ``I`` at the estimate, the robust variance of the
+log hazard ratio, which allows for correlated outcomes within a cluster, is the
+sum of the squared totals divided by ``I^2``. The documentation page
+[Fitting a model to a study](@ref) shows the calculation.
+"""
+function cox_score_residuals(
+        data; cluster::Symbol, strata::Union{Nothing, Symbol} = nothing,
+        entry::Union{Nothing, Symbol} = nothing
+    )
+    columns, x, time, event, entry_time = _cox_columns(data, entry)
+    rows = _strata_rows(_groups(columns, strata, length(x)))
+    sets = [_risk_sets(r, x, entry_time, time, event) for r in rows]
+    clusters = _groups(columns, cluster, length(x))
+    labels = unique(clusters)
+    index = Dict(c => k for (k, c) in enumerate(labels))
+    return function (beta::Real)
+        residuals = _cox_score_residuals(beta, rows, sets, x, entry_time, time, event)
+        totals = zeros(length(labels))
+        for (c, r) in zip(clusters, residuals)
+            totals[index[c]] += r
+        end
+        return totals
+    end
 end
 
 # Score residuals of Lin and Wei (1989), with Breslow's handling of ties, as R's

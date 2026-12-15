@@ -1,6 +1,6 @@
 # Fitting a model to a study
 
-InterventionStudies.jl computes the estimators that are a formula on counts, such as [`AttackRateRatio`](@ref) and [`TestNegativeOddsRatio`](@ref). A model that has to be fitted is better fitted by a package made for it. For a Cox model the package gives the likelihood, [`cox_loglikelihood`](@ref), and this page shows three ways to fit it. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref), so that [`operating_characteristics`](@ref) can run it over many simulated trials.
+InterventionStudies.jl computes the estimators that are a formula on counts, such as [`AttackRateRatio`](@ref) and [`TestNegativeOddsRatio`](@ref). A model that has to be fitted is better fitted by a package made for it. For a Cox model the package gives the likelihood, [`cox_loglikelihood`](@ref), and this page shows three ways to fit it, and how to allow for correlated outcomes within a cluster. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref), so that [`operating_characteristics`](@ref) can run it over many simulated trials.
 
 ## A trial at four sites
 
@@ -80,6 +80,55 @@ end
 
 estimate_effect(MaximumLikelihoodCox(:site), data)
 ```
+
+## A robust standard error for clusters
+
+When people in the same ring or community have correlated outcomes, the model-based standard error is too small. [`cox_score_residuals`](@ref) gives the score residuals of Lin and Wei summed within each cluster, as a function of the log hazard ratio. Their sandwich variance is the sum of the squared totals divided by the squared observed information.
+
+```@example fitting
+struct RobustCox <: AbstractEstimator
+    cluster::Symbol
+end
+
+function InterventionStudies.estimate_effect(est::RobustCox, data; level = 0.95)
+    loglik = cox_loglikelihood(data)
+    residuals = cox_score_residuals(data; cluster = est.cluster)
+    fit = optimize(b -> -loglik(only(b)), [0.0], Newton(); autodiff = AutoForwardDiff())
+    beta = only(Optim.minimizer(fit))
+    information = -ForwardDiff.derivative(b -> ForwardDiff.derivative(loglik, b), beta)
+    return wald(beta, sqrt(sum(abs2, residuals(beta))) / information, level)
+end
+nothing # hide
+```
+
+Both `strata` and `entry` can be given to the two functions alike. The trial below randomises twenty communities, with a hazard that varies between them and so correlates outcomes within each.
+
+```@example fitting
+function community_trial(rng; n_communities = 20, n_per_community = 60, efficacy = 0.6, follow_up = 30.0)
+    data = DataFrame(community = Int[], arm = String[], time = Float64[], event = Bool[])
+    for community in 1:n_communities
+        hazard = rand(rng, Gamma(2, 0.01))
+        arm = isodd(community) ? "intervention" : "control"
+        rate = arm == "intervention" ? (1 - efficacy) * hazard : hazard
+        for _ in 1:n_per_community
+            t = rand(rng, Exponential(1 / rate))
+            push!(data, (community, arm, min(t, follow_up), t <= follow_up))
+        end
+    end
+    return data
+end
+
+communities = community_trial(StableRNG(2))
+DataFrame(
+    standard_error = ["model-based", "robust"],
+    estimate = [
+        estimate_effect(CoxHazardRatio(), communities),
+        estimate_effect(RobustCox(:community), communities),
+    ],
+)
+```
+
+The robust interval is wider.
 
 ## Bayesian inference with Turing.jl
 
