@@ -55,8 +55,7 @@ function log_ratio_se(est::CoxHazardRatio, data)
     end
     sets = [_risk_sets(rows, x, entry, time, event) for rows in strata]
     beta, information = _cox_fit(reduce(vcat, sets))
-    se = 1 / sqrt(information)
-    return (beta, se)
+    return (beta, 1 / sqrt(information))
 end
 
 """
@@ -160,17 +159,12 @@ end
     cox_score_residuals(data; cluster, strata = nothing, entry = nothing)
 
 The score residuals of Lin and Wei of the Cox model of [`cox_loglikelihood`](@ref),
-summed over the rows of each cluster, as a function of the log hazard ratio.
-`cluster` names a column of the unit of randomisation, such as the ring or
-community; `data`, `strata` and `entry` are as for [`cox_loglikelihood`](@ref).
-The function returns a vector with one total per cluster, in the order of the
-first appearance of each cluster in `data`. The totals sum to the score, so they
-are zero in sum at the maximum likelihood estimate.
-
-With the observed information ``I`` at the estimate, the robust variance of the
-log hazard ratio, which allows for correlated outcomes within a cluster, is the
-sum of the squared totals divided by ``I^2``. The documentation page
-[Fitting a model to a study](@ref) shows the calculation.
+summed within each cluster, as a function of the log hazard ratio. `cluster`
+names a column of the unit of randomisation, such as the ring or community;
+`data`, `strata` and `entry` are as for [`cox_loglikelihood`](@ref). The function
+returns one total per cluster, in order of first appearance. The totals sum to
+the score. The robust variance of the log hazard ratio is the sum of their
+squares divided by the squared observed information.
 """
 function cox_score_residuals(
         data; cluster::Symbol, strata::Union{Nothing, Symbol} = nothing,

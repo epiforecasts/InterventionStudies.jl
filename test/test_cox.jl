@@ -86,8 +86,6 @@ end
         d.arm = replace.(string.(d.arm), "\"" => "")
         d.event = d.event .== 1
     end
-    # The fit of the documentation page: maximise the likelihood, then take the
-    # sandwich variance from the cluster totals of the score residuals.
     function robust_fit(d; kwargs...)
         loglik = cox_loglikelihood(d; kwargs...)
         residuals = cox_score_residuals(d; cluster = :cluster, kwargs...)
