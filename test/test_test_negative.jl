@@ -272,3 +272,46 @@ end
     @test one.effect ≈ 1 - (12 * 90) / (60 * 40)
     @test all(isnan, values(estimate_effect(MantelHaenszelOddsRatio(), rows[.!rows.vaccinated, :])))
 end
+
+@testset "cohort_data" begin
+    table = DataFrame(
+        vaccinated = [true, true, true, false, false, false],
+        index = [false, false, false, false, false, true],
+        community = 1:6,
+    )
+    tests = DataFrame(
+        person = [1, 1, 2, 4, 4, 4, 4, 5, 6],
+        time = [3.0, 8.0, 4.0, 12.0, 9.0, 6.0, 8.0, 1.0, 2.0],
+        test_positive = [false, true, false, true, true, true, true, true, true],
+    )
+    data = cohort_data(table, tests; start = 2.0, stop = 10.0, exclude = :index, columns = (:community,))
+    # Person 1 is a case at their positive test, person 4 at the earliest of
+    # three inside follow-up, listed neither first nor last,
+    # person 5 tested positive before follow-up and person 6 is excluded.
+    @test data.community == [1, 2, 3, 4]
+    @test data.arm == ["intervention", "intervention", "intervention", "control"]
+    @test data.event == [true, false, false, true]
+    @test data.time == [6.0, 8.0, 8.0, 4.0]
+    # A positive test after `stop` is not counted.
+    @test !any(cohort_data(table, tests; stop = 5.0, exclude = :index).event[[1, 4]])
+    @test_throws ArgumentError cohort_data(table, tests; stop = 0.0)
+    @test_throws ArgumentError cohort_data(table, tests; stop = 10.0, columns = (:arm,))
+
+    # The cohort estimate counts each person with a positive test once, over
+    # the whole population.
+    rng = StableRNG(11)
+    n = 4000
+    population = DataFrame(vaccinated = (1:n) .<= n ÷ 2)
+    population.event_time = [rand(rng) < (v ? 0.1 : 0.2) ? 30 * rand(rng) : NaN for v in population.vaccinated]
+    tested = test_negative_data(rng, population; stop = 30.0, other_illness = 0.01, care_seeking = 0.5)
+    positive = unique(tested.person[tested.test_positive])
+    cases_vaccinated = count(population.vaccinated[positive])
+    by_hand = ArmCounts(
+        cases_vaccinated, count(population.vaccinated),
+        length(positive) - cases_vaccinated, count(.!population.vaccinated)
+    )
+    cohort = cohort_data(population, tested; stop = 30.0)
+    @test nrow(cohort) == n
+    @test estimate_effect(AttackRateRatio(), cohort) == estimate_effect(AttackRateRatio(), by_hand)
+    @test estimate_effect(AttackRateRatio(), cohort).effect ≈ 0.5 atol = 0.1
+end
