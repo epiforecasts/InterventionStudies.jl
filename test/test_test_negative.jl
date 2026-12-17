@@ -280,12 +280,13 @@ end
         community = 1:6,
     )
     tests = DataFrame(
-        person = [1, 1, 2, 4, 4, 5, 6],
-        time = [3.0, 8.0, 4.0, 12.0, 6.0, 1.0, 2.0],
-        test_positive = [false, true, false, true, true, true, true],
+        person = [1, 1, 2, 4, 4, 4, 4, 5, 6],
+        time = [3.0, 8.0, 4.0, 12.0, 9.0, 6.0, 8.0, 1.0, 2.0],
+        test_positive = [false, true, false, true, true, true, true, true, true],
     )
     data = cohort_data(table, tests; start = 2.0, stop = 10.0, exclude = :index, columns = (:community,))
-    # Person 1 is a case at their positive test, person 4 at the first of two,
+    # Person 1 is a case at their positive test, person 4 at the earliest of
+    # three inside follow-up, listed neither first nor last,
     # person 5 tested positive before follow-up and person 6 is excluded.
     @test data.community == [1, 2, 3, 4]
     @test data.arm == ["intervention", "intervention", "intervention", "control"]
