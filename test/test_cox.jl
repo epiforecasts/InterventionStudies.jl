@@ -195,7 +195,10 @@ end
     beta = log(2 / 3)
     @test cox_loglikelihood(data)(beta) > max(cox_loglikelihood(data)(beta - 0.01), cox_loglikelihood(data)(beta + 0.01))
     @test_throws ArgumentError cox_proportional_hazards_test(data, beta + 0.1)
-    @test_throws ArgumentError cox_proportional_hazards_test(data, -Inf)
+    # With no events there is no score to check, and only the finite check
+    # rejects beta.
+    no_events = DataFrame(arm = ["intervention", "control"], time = [1.0, 2.0], event = [false, false])
+    @test_throws ArgumentError cox_proportional_hazards_test(no_events, Inf)
     # With a single informative time, the transformed time cannot vary and the
     # test has no information.
     for transform in (KaplanMeierTime(), RankTime(), identity)
