@@ -46,6 +46,7 @@ end
 
 function log_ratio_se(est::CoxHazardRatio, data)
     columns, x, time, event, entry = _cox_columns(data, est.entry)
+    isempty(x) && return (NaN, NaN)
     strata = _strata_rows(_groups(columns, est.strata, length(x)))
     sets = reduce(vcat, [_risk_sets(rows, x, entry, time, event) for rows in strata])
     # Only times with both arms at risk inform the hazard ratio. Without a case

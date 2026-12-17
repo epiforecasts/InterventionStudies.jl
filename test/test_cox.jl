@@ -51,6 +51,8 @@ end
     @test none_control.effect == estimate_effect(AttackRateRatio(), ArmCounts(2, 2, 0, 2)).effect
 
     @test all(isnan, estimate_effect(CoxHazardRatio(), DataFrame(; arm, time, event = falses(4))))
+    empty = DataFrame(arm = String[], time = Float64[], event = Bool[])
+    @test all(isnan, estimate_effect(CoxHazardRatio(), empty))
 
     # A case after the control arm has left the risk set compares with no one.
     late = DataFrame(; arm, time = [1.0, 3.0, 0.5, 0.8], event = [true, false, true, false])
