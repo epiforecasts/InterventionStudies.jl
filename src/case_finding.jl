@@ -140,7 +140,7 @@ function find_case(m::TriggeredVisits, rng::AbstractRNG, onset::Real)
 end
 
 """
-    find_cases(rng, data, method::AbstractCaseFinding)
+    find_cases(rng, data, method::AbstractCaseFinding; id = :id)
 
 The secondary cases a household study finds with `method` among the contacts
 in `data`, the result of [`case_ascertained_data`](@ref): one row per contact,
@@ -149,8 +149,14 @@ The methods are [`SymptomReports`](@ref), [`HomeVisits`](@ref) and
 [`TriggeredVisits`](@ref).
 
 Each contact draws from a generator of their own, seeded from one number drawn
-from `rng` and the row of the contact. Two methods compared from copies of the
-same `rng` then see the same random numbers for each contact.
+from `rng` and the value of the column `id`, or the row number when `data` has
+no such column. That column must hold a different value for each contact, with
+none missing. [`case_ascertained_data`](@ref) gives it. Two calls from copies
+of the same `rng` then give a contact with the same `id` the same random
+numbers, whatever rows are added to or dropped from `data` for other contacts,
+such as a household brought in under one scenario only. Two methods compared
+on the same `data` see the same random numbers for each contact. Keyed by
+row, a contact keeps their draws only while every row before theirs stays.
 
 Returns the data with `event` now `true` for the contacts counted as cases,
 the infections of the input in a column `truly_infected`, and a column `visits` with
@@ -160,9 +166,16 @@ the home visits made because of each contact. The visits that
 wrongly counted as a case has no time of illness. It suits the estimators of a
 risk, such as [`AttackRateRatio`](@ref) or [`ClusterRiskRatio`](@ref).
 """
-function find_cases(rng::AbstractRNG, data, method::AbstractCaseFinding)
+function find_cases(
+        rng::AbstractRNG, data, method::AbstractCaseFinding; id::Symbol = :id
+    )
     columns = Tables.columntable(data)
-    found, visits = _find_cases(rng, method, columns.time, columns.event)
+    contacts = id in keys(columns) ? columns[id] : eachindex(columns.event)
+    any(ismissing, contacts) &&
+        throw(ArgumentError("the column named by `id` (`$id`) has missing values"))
+    allunique(contacts) ||
+        throw(ArgumentError("the column named by `id` (`$id`) has duplicate values"))
+    found, visits = _find_cases(rng, method, contacts, columns.time, columns.event)
     kept = (; (k => columns[k] for k in keys(columns) if k ∉ (:time, :event))...)
     return DataFrame(
         (;
@@ -174,11 +187,11 @@ end
 
 # A function barrier: the column types of a table are known only once it is
 # read.
-function _find_cases(rng, method, times, events)
+function _find_cases(rng, method, ids, times, events)
     found, visits = Vector{Bool}(undef, length(events)), Vector{Int}(undef, length(events))
     seed = _stream_seed(rng)
-    for (i, (time, event)) in enumerate(zip(times, events))
-        contact = _stream(seed, i, :case_finding)
+    for (i, (key, time, event)) in enumerate(zip(ids, times, events))
+        contact = _stream(seed, key, :case_finding)
         result = find_case(method, contact, event ? Float64(time) : NaN)
         found[i], visits[i] = result.case, result.visits
     end

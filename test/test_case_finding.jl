@@ -185,3 +185,29 @@ end
     other = find_cases(StableRNG(4), changed, method)
     @test other.event[2:end] == base.event[2:end]
 end
+
+@testset "contacts draw from streams keyed by their id" begin
+    table = DataFrame(
+        household = repeat(1:50; inner = 2), arm = repeat([true, false], 50),
+        event_time = vcat([[1.0, isodd(h) ? 5.0 : NaN] for h in 1:50]...)
+    )
+    # Household 1 has no case in the other scenario and is not brought in.
+    other = copy(table)
+    other.event_time[other.household .== 1] .= NaN
+    method = TriggeredVisits(SymptomReports(; sensitivity = 0.8, specificity = 0.7); detection = 0.6)
+    found(table) = find_cases(
+        StableRNG(1), case_ascertained_data(StableRNG(2), table; follow_up = 10.0), method
+    )
+    base, fewer = found(table), found(other)
+    @test fewer.cluster == filter(!=(1), base.cluster)
+    @test fewer.event == base.event[base.cluster .!= 1]
+    @test fewer.visits == base.visits[base.cluster .!= 1]
+
+    data = DataFrame(cluster = [1, 1], id = [1, 1], time = [1.0, 2.0], event = [true, false])
+    @test_throws ArgumentError find_cases(StableRNG(1), data, method)
+    @test_throws ArgumentError find_cases(StableRNG(1), data, method; id = :cluster)
+    data.id = [missing, 2]
+    @test_throws ArgumentError find_cases(StableRNG(1), data, method)
+    # Without the column, each contact is keyed by row.
+    @test nrow(find_cases(StableRNG(1), select(data, Not(:id)), method)) == 2
+end
