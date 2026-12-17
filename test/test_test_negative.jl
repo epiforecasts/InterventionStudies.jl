@@ -313,4 +313,13 @@ end
     unknown = allowmissing(table, :id)
     unknown.id[2] = missing
     @test_throws "`id`" draw(unknown)
+
+    # An excluded row never keys a stream, so its id may be missing or repeated.
+    excluded = allowmissing(table, :id)
+    excluded.dropped = (1:n) .== 2
+    kept = draw(excluded; exclude = :dropped)
+    excluded.id[2] = missing
+    @test draw(excluded; exclude = :dropped) == kept
+    excluded.id[2] = 1
+    @test draw(excluded; exclude = :dropped) == kept
 end

@@ -140,7 +140,7 @@ vaccination status, cause of illness and the row of the person.
 Each person draws their illnesses and their care seeking from a generator of
 their own, seeded from one number drawn from `rng` and the value of the column
 `id`, or the row number when `table` has no such column. That column must
-identify each person uniquely, with no missing values. Two calls from copies
+hold a different value for each person kept, with none missing. Two calls from copies
 of the same `rng` then give a person the same illnesses and the same care
 seeking, whatever changes for other people, such as an infection prevented in
 one scenario. Scenarios that differ only in `care_seeking` share their
@@ -174,18 +174,17 @@ function test_negative_data(
     end
     seed = _stream_seed(rng)
     has_id = id in Tables.columnnames(Tables.columns(table))
-    if has_id
-        ids = Tables.getcolumn(Tables.columns(table), id)
-        any(ismissing, ids) &&
-            throw(ArgumentError("the column named by `id` (`$id`) has missing values"))
-        allunique(ids) ||
-            throw(ArgumentError("the column named by `id` (`$id`) has duplicate values"))
-    end
+    seen = Set{Any}()
     for (i, row) in enumerate(Tables.rows(table))
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
         key = has_id ? Tables.getcolumn(row, id) : i
+        ismissing(key) &&
+            throw(ArgumentError("the column named by `id` (`$id`) has missing values"))
+        key in seen &&
+            throw(ArgumentError("the column named by `id` (`$id`) has duplicate values"))
+        push!(seen, key)
         v = Tables.getcolumn(row, vaccinated) === true
         t = Tables.getcolumn(row, event_time)
         if !ismissing(t) && !isnan(t) && start <= t <= stop &&
