@@ -63,9 +63,10 @@ over control, with its standard error, for pooling estimates as
 [`InverseVarianceMeta`](@ref) does. With [`AttackRateRatio`](@ref) or
 [`CoxHazardRatio`](@ref), an arm without cases gives a log ratio of `-Inf`
 (the intervention arm) or `Inf` (the control arm) and an infinite standard
-error. Both are `NaN` where the data give no estimate, such as when neither
-arm has cases. Test both with `isfinite` before using them. An estimator
-written outside the package defines a method to be pooled; without one,
+error. The log ratio is `NaN` where the data give no estimate, such as when
+neither arm has cases. Its standard error is then `NaN` or infinite. Test
+both with `isfinite` before using them. An estimator written outside the
+package defines a method to be pooled; without one,
 [`InverseVarianceMeta`](@ref) throws an `ArgumentError`.
 """
 function log_ratio_se(estimator::AbstractEstimator, data)
