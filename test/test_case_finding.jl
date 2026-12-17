@@ -169,3 +169,19 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         @test n * (360 + 2 * 120) <= 5_000 < (n + 1) * (360 + 2 * 120)
     end
 end
+
+@testset "each contact draws from a stream of their own" begin
+    n = 200
+    data = DataFrame(
+        arm = fill("control", n), cluster = 1:n, time = fill(2.0, n),
+        event = isodd.(1:n)
+    )
+    # A specimen is drawn only after a report, so the number of draws differs
+    # between infected contacts and others.
+    method = TriggeredVisits(SymptomReports(; sensitivity = 0.8, specificity = 0.7); detection = 0.6)
+    base = find_cases(StableRNG(4), data, method)
+    changed = copy(data)
+    changed.event[1] = false
+    other = find_cases(StableRNG(4), changed, method)
+    @test other.event[2:end] == base.event[2:end]
+end

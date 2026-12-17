@@ -118,7 +118,7 @@ _other_illness(illness::AbstractOtherIllness) = illness
     test_negative_data(rng, table; vaccinated = :vaccinated,
                        event_time = :event_time, start = 0.0, stop,
                        other_illness, care_seeking = 1.0,
-                       exclude = nothing, columns = ())
+                       exclude = nothing, columns = (), id = :id)
 
 The data of a test-negative study: one row per illness tested between `start`
 and `stop`, with the columns `person` (the row of the person in `table`),
@@ -136,12 +136,20 @@ Each illness leads to a test with probability `care_seeking`: a number, or a
 function of vaccination status, of vaccination status and cause of illness
 (`true` for the infection under study, `false` for another cause), or of
 vaccination status, cause of illness and the row of the person.
+
+Each person draws their illnesses and their care seeking from a generator of
+their own, seeded from one number drawn from `rng` and the value of the column
+`id`, or the row number when `table` has no such column. Two calls from copies
+of the same `rng` then give a person the same illnesses and the same care
+seeking, whatever changes for other people, such as an infection prevented in
+one scenario. Scenarios that differ only in `care_seeking` share their
+illnesses.
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
         event_time::Symbol = :event_time, start::Real = 0.0, stop::Real,
         other_illness, care_seeking = 1.0,
-        exclude::Union{Nothing, Symbol} = nothing, columns = ()
+        exclude::Union{Nothing, Symbol} = nothing, columns = (), id::Symbol = :id
     )
     stop > start || throw(ArgumentError("stop must be after start"))
     illness = _other_illness(other_illness)
@@ -163,18 +171,22 @@ function test_negative_data(
         push!(positive, is_positive)
         return push!(rows, row)
     end
+    seed = _stream_seed(rng)
+    has_id = id in Tables.columnnames(Tables.columns(table))
     for (i, row) in enumerate(Tables.rows(table))
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
+        key = has_id ? Tables.getcolumn(row, id) : i
         v = Tables.getcolumn(row, vaccinated) === true
         t = Tables.getcolumn(row, event_time)
         if !ismissing(t) && !isnan(t) && start <= t <= stop &&
-                rand(rng) < seeks_care(v, true, row)
+                rand(_stream(seed, key, :infection_care)) < seeks_care(v, true, row)
             add!(i, row, t, v, true)
         end
-        for s in other_illness_times(illness, rng, row, v, start, stop)
-            rand(rng) < seeks_care(v, false, row) && add!(i, row, s, v, false)
+        care = _stream(seed, key, :other_care)
+        for s in other_illness_times(illness, _stream(seed, key, :other_illness), row, v, start, stop)
+            rand(care) < seeks_care(v, false, row) && add!(i, row, s, v, false)
         end
     end
     data = DataFrame(

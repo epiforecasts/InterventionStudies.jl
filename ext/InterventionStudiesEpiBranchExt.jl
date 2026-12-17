@@ -28,16 +28,20 @@ _interventions(ivs::AbstractVector{<:AbstractIntervention}, when) = ivs
 _interventions(build, when) = _interventions(build(when), when)
 
 function _record!(ind, design, allocation, rng)
-    eligible = receives_intervention(design, allocation, rng)
+    eligible = receives_intervention(design, allocation, EpiBranch.stream(rng, ind.id, :eligibility))
     ind.state[:arm] = allocation.arm
     ind.state[:eligible] = eligible
     ind.state[:intervention_time] = eligible ? Float64(allocation.intervention_time) : Inf
     return nothing
 end
 
-# Each person draws their own allocation as they are created.
+# Each person draws their own allocation as they are created. Under
+# `EpiBranch.CommonRandomNumbers` the draws of each person come from a stream
+# of their own.
 function _allocation(::Individuals, design)
-    allocate = (rng, ind) -> _record!(ind, design, assign(design, rng), rng)
+    allocate = (rng, ind) -> _record!(
+        ind, design, assign(design, EpiBranch.stream(rng, ind.id, :allocation)), rng
+    )
     return Any[allocate], AbstractIntervention[]
 end
 

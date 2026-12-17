@@ -32,3 +32,20 @@ using StableRNGs
     @test nrow(case_ascertained_data(StableRNG(1), labelled; arm = :group, follow_up = 10.0)) == 1
     @test nrow(case_ascertained_data(StableRNG(1), labelled; arm = nothing, follow_up = 10.0)) == 2
 end
+
+@testset "households are ascertained from streams of their own" begin
+    table = DataFrame(
+        household = repeat(1:100; inner = 2), vaccinated = repeat([true, false], 100),
+        event_time = repeat([1.0, 5.0], 100)
+    )
+    draw(table) = case_ascertained_data(
+        StableRNG(2), table; arm = :vaccinated, follow_up = 10.0, ascertainment = 0.5
+    ).cluster
+    base = draw(table)
+    @test 0 < length(base) < 100
+    # A household without a case is never brought in and draws nothing for
+    # the others.
+    fewer = copy(table)
+    fewer.event_time[fewer.household .== 1] .= NaN
+    @test draw(fewer) == filter(!=(1), base)
+end

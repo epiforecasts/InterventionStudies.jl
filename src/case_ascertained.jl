@@ -28,6 +28,10 @@ were probably infected alongside it and are left out. The others are followed
 from `coprimary_window` after the illness of the index case for `follow_up`,
 and a contact ill in that time is a secondary case. Rows whose `exclude`
 column is `true` are left out of the households.
+
+Whether a household is brought in is drawn from a generator of its own, seeded
+from one number drawn from `rng` and the household. Two calls from copies of
+the same `rng` then bring in the same households whatever changes in others.
 """
 function case_ascertained_data(
         rng::AbstractRNG, table; household::Symbol = :household,
@@ -54,6 +58,7 @@ function case_ascertained_data(
         )
     end
     arms, clusters, times, events = String[], Any[], Float64[], Bool[]
+    seed = _stream_seed(rng)
     for h in sort!(collect(keys(members)))
         people = members[h]
         ill = findall(p -> !isnan(first(p)), people)
@@ -61,7 +66,7 @@ function case_ascertained_data(
         index = ill[argmin(first.(people[ill]))]
         onset = first(people[index])
         start <= onset <= stop || continue
-        rand(rng) < ascertainment || continue
+        rand(_stream(seed, h, :ascertainment)) < ascertainment || continue
         from = onset + coprimary_window
         until = from + follow_up
         for (i, (t, group)) in enumerate(people)

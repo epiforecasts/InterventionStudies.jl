@@ -148,6 +148,10 @@ with `time` since the start of follow-up and `event` for those who fell ill.
 The methods are [`SymptomReports`](@ref), [`HomeVisits`](@ref) and
 [`TriggeredVisits`](@ref).
 
+Each contact draws from a generator of their own, seeded from one number drawn
+from `rng` and the row of the contact. Two methods compared from copies of the
+same `rng` then see the same random numbers for each contact.
+
 Returns the data with `event` now `true` for the contacts counted as cases,
 the infections of the input in a column `truly_infected`, and a column `visits` with
 the home visits made because of each contact. The visits that
@@ -172,8 +176,10 @@ end
 # read.
 function _find_cases(rng, method, times, events)
     found, visits = Vector{Bool}(undef, length(events)), Vector{Int}(undef, length(events))
+    seed = _stream_seed(rng)
     for (i, (time, event)) in enumerate(zip(times, events))
-        result = find_case(method, rng, event ? Float64(time) : NaN)
+        contact = _stream(seed, i, :case_finding)
+        result = find_case(method, contact, event ? Float64(time) : NaN)
         found[i], visits[i] = result.case, result.visits
     end
     return found, visits
