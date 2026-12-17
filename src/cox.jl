@@ -206,3 +206,100 @@ function _cox_score_residuals(beta, strata, sets, x, entry, time, event)
     end
     return residuals
 end
+
+"""
+    KaplanMeierTime()
+
+The time transform of [`cox_proportional_hazards_test`](@ref) that replaces an
+event time by one minus the Kaplan-Meier estimate of survival just before it,
+over all rows of the data and ignoring arm and strata. It is the default of
+`cox.zph` in the R package survival, and spreads the event times evenly when
+censoring is light.
+"""
+struct KaplanMeierTime end
+
+"""
+    RankTime()
+
+The time transform of [`cox_proportional_hazards_test`](@ref) that replaces a
+time by its rank among the times of all rows of the data, with tied times given
+their mean rank.
+"""
+struct RankTime end
+
+"""
+    cox_proportional_hazards_test(data, beta; transform = KaplanMeierTime(),
+                                  strata = nothing, entry = nothing)
+
+The test of proportional hazards of Grambsch and Therneau (1994) for the Cox
+model of [`cox_loglikelihood`](@ref), as `cox.zph` of the R package survival
+computes it from version 3.0. It is the score test, at the fitted log hazard
+ratio `beta`, of an added covariate equal to the arm times `g(t)` for a
+transform `g` of time, using the full information matrix of both. A hazard
+ratio that changes over follow-up, such as protection that wanes, gives a large
+statistic.
+
+`beta` is the maximum of the partial likelihood, from a fit outside the
+package as the page [Fitting a model to a study](@ref) shows; an `ArgumentError`
+is thrown when its score is not close to zero. `data`, `strata` and `entry` are
+as for [`cox_loglikelihood`](@ref). `transform` is [`KaplanMeierTime`](@ref),
+[`RankTime`](@ref) or a function applied to each time, such as `identity` or
+`log`. The time of a row is its `time`, the end of its interval at risk.
+
+Returns a named tuple `(statistic, df, p_value)`, with the chi-squared
+statistic on `df = 1` degree of freedom. The statistic and p-value are `NaN` when the
+transformed times do not vary over the times at which both arms are at risk.
+"""
+function cox_proportional_hazards_test(
+        data, beta::Real; transform = KaplanMeierTime(),
+        strata::Union{Nothing, Symbol} = nothing, entry::Union{Nothing, Symbol} = nothing
+    )
+    isfinite(beta) || throw(ArgumentError("beta must be finite"))
+    columns, x, time, event, entry_time = _cox_columns(data, entry)
+    g = _transform_times(transform, x, time, event, entry_time)
+    g = g .- mean(g[event])
+    rows = _strata_rows(_groups(columns, strata, length(x)))
+    sets = reduce(vcat, [_risk_sets(r, x, entry_time, time, event) for r in rows])
+    # Each set holds a single event time. All rows with an event at that time
+    # share its transformed value.
+    g_at = Dict(t => gi for (t, gi, e) in zip(time, g, event) if e)
+    score_beta = score_g = info_bb = info_bg = info_gg = 0.0
+    for s in sets
+        p = s.at_risk_1 * exp(beta) / (s.at_risk_0 + s.at_risk_1 * exp(beta))
+        v = s.events * p * (1 - p)
+        gt = g_at[s.time]
+        score_beta += s.events_x - s.events * p
+        score_g += gt * (s.events_x - s.events * p)
+        info_bb += v
+        info_bg += gt * v
+        info_gg += gt^2 * v
+    end
+    # A beta far from the maximum would leave its own score in the test; the
+    # tolerance is a thousandth of a standard error of beta.
+    abs(score_beta) <= 1.0e-3 * sqrt(info_bb) || throw(
+        ArgumentError("beta must maximise the partial likelihood; its score is $score_beta")
+    )
+    # The information left for the added covariate once beta is allowed for;
+    # without variation in the transformed times it is zero up to rounding.
+    residual = info_gg - info_bg^2 / info_bb
+    statistic = residual > sqrt(eps(Float64)) * info_gg ? score_g^2 / residual : NaN
+    return (statistic = statistic, df = 1, p_value = ccdf(Chisq(1), statistic))
+end
+
+_transform_times(f, x, time, event, entry) = f.(time)
+
+function _transform_times(::RankTime, x, time, event, entry)
+    sorted = sort(time)
+    return [
+        (searchsortedfirst(sorted, t) + searchsortedlast(sorted, t)) / 2 for t in time
+    ]
+end
+
+# One minus the Kaplan-Meier estimate of survival just before each time, from
+# the risk sets of all rows in a single stratum.
+function _transform_times(::KaplanMeierTime, x, time, event, entry)
+    sets = _risk_sets(eachindex(time), x, entry, time, event)
+    survival_before = cumprod([1.0; [1 - s.events / (s.at_risk_0 + s.at_risk_1) for s in sets]])
+    times = [s.time for s in sets]
+    return [1 - survival_before[searchsortedfirst(times, t)] for t in time]
+end

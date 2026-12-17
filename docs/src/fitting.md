@@ -81,6 +81,18 @@ end
 estimate_effect(MaximumLikelihoodCox(:site), data)
 ```
 
+## Checking proportional hazards
+
+The Cox model assumes that the hazard ratio stays the same over follow-up. Protection that wanes or takes time to build breaks the assumption. [`cox_proportional_hazards_test`](@ref) tests this at the fitted log hazard ratio, as `cox.zph` of the R package survival does. Its default compares the scaled Schoenfeld residuals with one minus the Kaplan-Meier estimate of survival; [`RankTime`](@ref) or a function such as `log` give other scales of time.
+
+```@example fitting
+loglik = cox_loglikelihood(data; strata = :site)
+fit = optimize(b -> -loglik(only(b)), [0.0], Newton(); autodiff = AutoForwardDiff())
+cox_proportional_hazards_test(data, only(Optim.minimizer(fit)); strata = :site)
+```
+
+A small p-value is evidence that the hazard ratio changes over time.
+
 ## A robust standard error for clusters
 
 When people in the same ring or community have correlated outcomes, the model-based standard error is too small. [`cox_score_residuals`](@ref) gives the score residuals of Lin and Wei summed within each cluster, as a function of the log hazard ratio. Their sandwich variance is the sum of the squared totals divided by the squared observed information.

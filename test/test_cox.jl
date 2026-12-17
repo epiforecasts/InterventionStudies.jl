@@ -140,3 +140,65 @@ end
     bad.entry[1] = bad.time[1]
     @test_throws ArgumentError cox_loglikelihood(bad; entry = :entry)
 end
+
+@testset "Cox test of proportional hazards against R's survival package" begin
+    reference_dir = joinpath(@__DIR__, "reference")
+    read_data(file, names) = DataFrame(
+        readdlm(joinpath(reference_dir, file), ',', Any; header = true)[1], names
+    )
+    datasets = Dict(
+        "waning" => read_data("cox_zph_data.csv", [:arm, :time, :event, :stratum]),
+        "plain" => read_data("cox_data.csv", [:arm, :time, :event, :stratum, :cluster]),
+        "entry" => read_data("cox_entry_data.csv", [:entry, :time, :event, :arm, :cluster, :stratum]),
+    )
+    for d in values(datasets)
+        d.arm = replace.(string.(d.arm), "\"" => "")
+        d.event = d.event .== 1
+    end
+    fits = Dict(
+        "waning" => ("waning", (;)), "waning_strata" => ("waning", (; strata = :stratum)),
+        "plain" => ("plain", (;)), "strata" => ("plain", (; strata = :stratum)),
+        "entry" => ("entry", (; entry = :entry)),
+        "entry_strata" => ("entry", (; entry = :entry, strata = :stratum)),
+    )
+    transforms = Dict(
+        "km" => KaplanMeierTime(), "rank" => RankTime(), "identity" => identity, "log" => log
+    )
+    unquote(s) = replace(string(s), "\"" => "")
+    reference = readdlm(joinpath(reference_dir, "cox_zph_reference.csv"), ',', Any; header = true)[1]
+    @test size(reference, 1) == 22
+    for row in eachrow(reference)
+        name, kwargs = fits[unquote(row[1])]
+        data = datasets[name]
+        loglik = cox_loglikelihood(data; kwargs...)
+        fit = optimize(b -> -loglik(only(b)), [0.0], Newton(); autodiff = AutoForwardDiff())
+        beta = only(Optim.minimizer(fit))
+        @test beta ≈ row[3] rtol = 1.0e-6
+        # The statistic of R is at its own fitted beta: a small statistic moves
+        # with differences in beta below the tolerance of either fit.
+        transform = transforms[unquote(row[2])]
+        @test cox_proportional_hazards_test(data, beta; transform, kwargs...).statistic ≈ row[4] rtol = 1.0e-4
+        test = cox_proportional_hazards_test(data, row[3]; transform, kwargs...)
+        @test test.statistic ≈ row[4] rtol = 1.0e-6
+        @test test.df == row[5]
+        @test test.p_value ≈ row[6] rtol = 1.0e-6
+    end
+end
+
+@testset "Cox test of proportional hazards, safeguards" begin
+    data = DataFrame(
+        arm = ["intervention", "intervention", "intervention", "control", "control"],
+        time = [1.0, 3.0, 4.0, 1.0, 2.0], event = [true, true, false, true, false]
+    )
+    # Both arms are at risk only at time 1, where the maximum is at 3/2 times
+    # the risk of 1/2.
+    beta = log(2 / 3)
+    @test cox_loglikelihood(data)(beta) > max(cox_loglikelihood(data)(beta - 0.01), cox_loglikelihood(data)(beta + 0.01))
+    @test_throws ArgumentError cox_proportional_hazards_test(data, beta + 0.1)
+    @test_throws ArgumentError cox_proportional_hazards_test(data, -Inf)
+    # With a single informative time, the transformed time cannot vary and the
+    # test has no information.
+    for transform in (KaplanMeierTime(), RankTime(), identity)
+        @test all(isnan, cox_proportional_hazards_test(data, beta + 1.0e-9; transform)[[:statistic, :p_value]])
+    end
+end

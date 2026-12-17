@@ -10,7 +10,7 @@ module InterventionStudies
 using DataFrames: DataFrame, nrow
 using LinearAlgebra: dot
 using SpecialFunctions: logbeta, loggamma
-using Distributions: Beta, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
+using Distributions: Beta, Chisq, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
 using Random: Random, AbstractRNG, randexp, randperm, shuffle
 using Statistics: mean, var
 using Tables: Tables
@@ -20,6 +20,7 @@ export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
 export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio, cox_loglikelihood, cox_score_residuals
+export cox_proportional_hazards_test, KaplanMeierTime, RankTime
 export interval_cox_loglikelihood, IntervalCoxLikelihood, serology_data
 export InverseVarianceMeta
 export cox_frailty_loglikelihood, log_normal_frailty_logpdf, gamma_frailty_logpdf

@@ -1,0 +1,1 @@
+`cox_proportional_hazards_test` tests proportional hazards in the Cox model of `cox_loglikelihood` at a fitted log hazard ratio, as `cox.zph` of the R package survival does from version 3.0. The time transform is `KaplanMeierTime()` by default, `RankTime()` or a function of time.
