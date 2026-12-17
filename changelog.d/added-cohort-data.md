@@ -1,0 +1,1 @@
+`cohort_data` turns the tests of a study, as `test_negative_data` returns them, into the data of a cohort study on the whole population: one row per person, a case being a person with a positive test. `AttackRateRatio` then gives the risk of a positive test in vaccinated against unvaccinated people, to set beside the test-negative estimate from the same tests.
