@@ -305,4 +305,12 @@ end
     # Without an id column people are keyed by their row.
     rows = draw(select(table, Not(:id)))
     @test rows == base
+
+    # Ids shared between people, or missing, would give them the same draws.
+    duplicated = copy(table)
+    duplicated.id[2] = 1
+    @test_throws "`id`" draw(duplicated)
+    unknown = allowmissing(table, :id)
+    unknown.id[2] = missing
+    @test_throws "`id`" draw(unknown)
 end
