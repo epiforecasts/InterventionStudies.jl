@@ -29,8 +29,38 @@ end
     end
     @test 0.92 <= covered / 400 <= 0.98
 
-    no_cases = DataFrame(arm = ["intervention", "control"], time = [1.0, 0.5], event = [false, true])
-    @test all(isnan, estimate_effect(CoxHazardRatio(), no_cases))
+end
+
+# Without cases in one arm the partial likelihood is monotone, and the estimate
+# is the limit, as for the ratio of attack rates.
+@testset "Cox with an arm without cases" begin
+    arm = ["intervention", "intervention", "control", "control"]
+    time = [1.0, 2.0, 0.5, 1.5]
+    none_intervention = estimate_effect(
+        CoxHazardRatio(), DataFrame(; arm, time, event = [false, false, true, true])
+    )
+    @test none_intervention.effect == 1
+    @test isnan(none_intervention.lower) && isnan(none_intervention.upper)
+    @test none_intervention.effect == estimate_effect(AttackRateRatio(), ArmCounts(0, 2, 2, 2)).effect
+
+    none_control = estimate_effect(
+        CoxHazardRatio(), DataFrame(; arm, time, event = [true, true, false, false])
+    )
+    @test none_control.effect == -Inf
+    @test isnan(none_control.lower) && isnan(none_control.upper)
+    @test none_control.effect == estimate_effect(AttackRateRatio(), ArmCounts(2, 2, 0, 2)).effect
+
+    @test all(isnan, estimate_effect(CoxHazardRatio(), DataFrame(; arm, time, event = falses(4))))
+    empty = DataFrame(arm = String[], time = Float64[], event = Bool[])
+    @test all(isnan, estimate_effect(CoxHazardRatio(), empty))
+
+    # A case after the control arm has left the risk set compares with no one.
+    late = DataFrame(; arm, time = [1.0, 3.0, 0.5, 0.8], event = [true, false, true, false])
+    @test InterventionStudies.log_ratio_se(CoxHazardRatio(), late) == (-Inf, Inf)
+    late.stratum = fill(2, 4)
+    strata = vcat(DataFrame(; arm, time, event = [false, false, true, true], stratum = 1), late)
+    @test InterventionStudies.log_ratio_se(CoxHazardRatio(strata = :stratum), strata) == (-Inf, Inf)
+    @test all(isfinite, InterventionStudies.log_ratio_se(CoxHazardRatio(), strata))
 end
 
 @testset "Cox against R's survival package" begin

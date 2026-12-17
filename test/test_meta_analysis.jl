@@ -74,7 +74,7 @@ InterventionStudies.estimate_effect(::IntervalOnly, data; level = 0.95) = (effec
     # A Cox stratum with no cases in an arm has no standard error and is left out.
     cox = InverseVarianceMeta(CoxHazardRatio(); strata = :stratum)
     strata = vcat(counts_data(1, 10, 100, 25, 100), counts_data(2, 30, 200, 50, 150), counts_data(3, 0, 40, 12, 40))
-    @test isnan(InterventionStudies.log_ratio_se(CoxHazardRatio(), strata[strata.stratum .== 3, :])[2])
+    @test !isfinite(InterventionStudies.log_ratio_se(CoxHazardRatio(), strata[strata.stratum .== 3, :])[2])
     @test collect(estimate_effect(cox, strata)) ≈ collect(estimate_effect(cox, strata[strata.stratum .!= 3, :]))
 
     # The design-effect estimator pools with its inflated standard error.

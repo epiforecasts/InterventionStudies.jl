@@ -32,8 +32,12 @@ CoxHazardRatio(;
 
 Estimate efficacy from trial data with the columns `arm`, `time` and `event`,
 as [`trial_data`](@ref) returns them, and any column the estimator names.
-Returns a named tuple `(effect, lower, upper)`. All three are `NaN` when either
-arm has no cases.
+Returns a named tuple `(effect, lower, upper)`. When the intervention arm has no
+cases, the hazard ratio is zero and the effect 1. When the control arm has no
+cases, the effect is `-Inf`. The interval is `NaN` in both, as for
+[`AttackRateRatio`](@ref). All three are `NaN` when neither arm has cases.
+Cases at times when only one arm is at risk say nothing about the hazard ratio
+and count for neither arm here.
 """
 function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
@@ -42,12 +46,19 @@ end
 
 function log_ratio_se(est::CoxHazardRatio, data)
     columns, x, time, event, entry = _cox_columns(data, est.entry)
-    if !any(event .& x) || !any(event .& .!x)
-        return (NaN, NaN)
-    end
+    isempty(x) && return (NaN, NaN)
     strata = _strata_rows(_groups(columns, est.strata, length(x)))
-    sets = [_risk_sets(rows, x, entry, time, event) for rows in strata]
-    beta, information = _cox_fit(reduce(vcat, sets))
+    sets = reduce(vcat, [_risk_sets(rows, x, entry, time, event) for rows in strata])
+    # Only times with both arms at risk inform the hazard ratio. Without a case
+    # in one arm at those times the partial likelihood is monotone, and its
+    # maximum lies at a log hazard ratio of minus or plus infinity.
+    informative = filter(s -> s.at_risk_0 > 0 && s.at_risk_1 > 0, sets)
+    cases_x = sum(s -> s.events_x, informative; init = 0)
+    cases = sum(s -> s.events, informative; init = 0)
+    cases == 0 && return (NaN, NaN)
+    cases_x == 0 && return (-Inf, Inf)
+    cases_x == cases && return (Inf, Inf)
+    beta, information = _cox_fit(sets)
     return (beta, 1 / sqrt(information))
 end
 
