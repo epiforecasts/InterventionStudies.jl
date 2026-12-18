@@ -327,7 +327,9 @@ end
 
 Effectiveness as one minus the Mantel-Haenszel odds ratio pooled over the
 strata named by the `strata` column (one stratum if `nothing`), with a Wald
-interval on the log scale. Returns `NaN` when the pooled odds ratio is undefined.
+interval on the log scale. When the pooled numerator is zero and the
+denominator is not, the effect is 1 with a `NaN` interval; in the opposite
+case it is `-Inf`. Where both are zero, everything is `NaN`.
 """
 struct MantelHaenszelOddsRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
@@ -358,7 +360,7 @@ function log_ratio_se(est::MantelHaenszelOddsRatio, data)
         PS_QR += p * s + q * r
         QS += q * s
     end
-    (R > 0 && S > 0) || return (NaN, NaN)
+    (R > 0 && S > 0) || return (log(R) - log(S), NaN)
     variance = PR / (2 * R^2) + PS_QR / (2 * R * S) + QS / (2 * S^2)
     return (log(R) - log(S), sqrt(variance))
 end

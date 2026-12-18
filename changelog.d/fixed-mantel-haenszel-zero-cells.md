@@ -1,0 +1,1 @@
+When no vaccinated person tests positive, `MantelHaenszelOddsRatio` gives an effect of 1 with a `NaN` interval, as `TestNegativeOddsRatio` does, and `-Inf` when no unvaccinated person does. Both used to be `NaN`.
