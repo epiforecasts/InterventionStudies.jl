@@ -64,9 +64,7 @@ end
         allocation = :arm, end_of_follow_up = 30.0, n_permutations = 999
     )
     @test r.z == Inf
-    # Only this allocation and its mirror image put every case in one arm.
     @test 0.05 < r.p_value < 0.15
-    # No cases in either arm gives no evidence, so every allocation ties.
     none = DataFrame(table; copycols = true)
     none.event_time .= NaN
     r0 = permutation_test(

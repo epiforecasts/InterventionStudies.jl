@@ -38,8 +38,6 @@ function permutation_test(
     function statistic(vs)
         estimate = estimate_effect(estimator, analysis_data(vs, design; cluster, trial_kwargs...))
         z = abs(z_statistic(estimate))
-        # An arm with every case has an effect but no interval: infinite evidence.
-        # Without an effect there is no evidence.
         return isnan(z) ? (isnan(estimate.effect) ? 0.0 : Inf) : z
     end
     observed = statistic(table)
