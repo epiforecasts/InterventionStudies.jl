@@ -241,8 +241,8 @@ intervention on enrolment. The probability of allocation to the intervention arm
 and updated every `interval` days from the cases and person-time so far.
 Cases in the first `count_from` days after enrolment, while the intervention takes
 effect, are not counted, and those people are not followed further. Each
-participant is followed for `follow_up` days after enrolment, and later cases
-count neither in the data nor in the summaries the rule reads.
+participant is followed for `follow_up` days after enrolment. Later cases are
+left out of the data and of the summaries the rule reads.
 Simulate with [`simulate_trial`](@ref).
 """
 struct AdaptiveTrial{R <: AbstractAllocationRule} <: AbstractDesign
@@ -283,8 +283,8 @@ enrolment. The trial can therefore change the outbreak it runs in.
 `intervention` builds the intervention from a `(rng, individual)` callable that
 gives the time at which each person receives it, as for
 [`add_design`](@ref). The other keywords go to the simulator, such as
-`n_initial`. `event` names the endpoint, as in [`trial_data`](@ref): a case is
-the time of that event, for the data and for the summaries the rule reads.
+`n_initial`. `event` names the endpoint, as in [`trial_data`](@ref). A case is
+the time of that event, in the data and in the summaries the rule reads.
 
 Returns a named tuple. Its `data` are the trial data on calendar time, one row
 per participant, with the columns `arm`, `entry` (the day from which the
