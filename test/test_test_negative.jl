@@ -273,6 +273,57 @@ end
     @test all(isnan, values(estimate_effect(MantelHaenszelOddsRatio(), rows[.!rows.vaccinated, :])))
 end
 
+@testset "each person draws from a stream of their own" begin
+    n = 200
+    table = DataFrame(
+        id = 1:n, vaccinated = isodd.(1:n),
+        event_time = [i % 4 == 0 ? 10.0 : NaN for i in 1:n]
+    )
+    tests(d, i) = sort(d.time[d.person .== i])
+    draw(table; kwargs...) = test_negative_data(
+        StableRNG(3), table; stop = 30.0, other_illness = 0.05, kwargs...
+    )
+    base = draw(table)
+
+    # An infection prevented in one person leaves everyone else as they were.
+    prevented = copy(table)
+    prevented.event_time[4] = NaN
+    other = draw(prevented)
+    @test all(tests(other, i) == tests(base, i) for i in 1:n if i != 4)
+    @test tests(other, 4) != tests(base, 4)
+
+    # A person added at the start of the table is keyed by their id.
+    added = vcat(DataFrame(id = 0, vaccinated = true, event_time = 3.0), table)
+    longer = draw(added)
+    @test all(tests(longer, i + 1) == tests(base, i) for i in 1:n)
+
+    # A care-seeking scenario tests a share of the same illnesses.
+    halved = draw(table; care_seeking = 0.5)
+    @test 0 < nrow(halved) < nrow(base)
+    @test all(issubset(tests(halved, i), tests(base, i)) for i in 1:n)
+
+    # Without an id column people are keyed by their row.
+    rows = draw(select(table, Not(:id)))
+    @test rows == base
+
+    # Ids shared between people, or missing, would give them the same draws.
+    duplicated = copy(table)
+    duplicated.id[2] = 1
+    @test_throws "`id`" draw(duplicated)
+    unknown = allowmissing(table, :id)
+    unknown.id[2] = missing
+    @test_throws "`id`" draw(unknown)
+
+    # An excluded row never keys a stream, so its id may be missing or repeated.
+    excluded = allowmissing(table, :id)
+    excluded.dropped = (1:n) .== 2
+    kept = draw(excluded; exclude = :dropped)
+    excluded.id[2] = missing
+    @test draw(excluded; exclude = :dropped) == kept
+    excluded.id[2] = 1
+    @test draw(excluded; exclude = :dropped) == kept
+end
+
 @testset "cohort_data" begin
     table = DataFrame(
         vaccinated = [true, true, true, false, false, false],

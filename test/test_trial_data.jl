@@ -1,4 +1,5 @@
 using DataFrames
+using StableRNGs
 
 @testset "IndividuallyRandomised" begin
     d = IndividuallyRandomised()
@@ -75,4 +76,13 @@ end
     kept = trial_data(table, design; count_from = 10.0, count_until = 30.0, columns = (:site,))
     @test kept.site == ["a", "b", "b"]
     @test_throws ArgumentError trial_data(table, design; count_from = 10.0, count_until = 30.0, columns = (:cluster,))
+end
+
+@testset "IndividuallyRandomised draws the arm before enrolment" begin
+    full, partial = IndividuallyRandomised(), IndividuallyRandomised(participation = 0.5)
+    for seed in 1:50
+        a = InterventionStudies.assign(full, StableRNG(seed))
+        b = InterventionStudies.assign(partial, StableRNG(seed))
+        @test b.arm === :not_enrolled || b == a
+    end
 end

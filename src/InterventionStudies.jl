@@ -11,7 +11,7 @@ using DataFrames: DataFrame, nrow
 using LinearAlgebra: dot
 using SpecialFunctions: logbeta, loggamma
 using Distributions: Beta, Gamma, Normal, Poisson, TDist, cdf, ccdf, pdf, quantile
-using Random: Random, AbstractRNG, randexp, randperm, shuffle
+using Random: Random, AbstractRNG, Xoshiro, randexp, randperm, shuffle
 using Statistics: mean, var
 using Tables: Tables
 
@@ -38,6 +38,7 @@ export AbstractSpending, OBrienFlemingSpending, PocockSpending, sequential_bound
 export AbstractScoreBoundary, TriangularTest, OneSidedRepeatedTest, score_statistics, monitor, stopping_distribution
 export AbstractSingleArmRule, StoppingLine, SingleArmFutility, ThreeConclusionRule
 
+include("streams.jl")
 include("interface.jl")
 include("designs.jl")
 include("simulators.jl")

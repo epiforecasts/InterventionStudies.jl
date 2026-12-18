@@ -18,6 +18,18 @@ using StableRNGs
     @test data.arm == ["control", "intervention"]
     @test data.event == [true, false]
     @test data.time == [3.0, 10.0]
+    # Without an id column, a contact is keyed by household and position.
+    @test data.id == [(1, 3), (1, 4)]
+    @test case_ascertained_data(
+        StableRNG(1), transform(table, :household => (h -> 10 .* h .+ (1:8)) => :person);
+        arm = :vaccinated, coprimary_window = 1.0, follow_up = 10.0, stop = 20.0, id = :person
+    ).id == [13, 14]
+    # Positions count excluded rows, so excluding one member keeps the key of
+    # the others.
+    @test case_ascertained_data(
+        StableRNG(1), transform(table, :event_time => (t -> eachindex(t) .== 2) => :gone);
+        arm = :vaccinated, follow_up = 10.0, stop = 20.0, exclude = :gone
+    ).id == [(1, 3), (1, 4)]
     @test nrow(case_ascertained_data(StableRNG(1), table; arm = :vaccinated, follow_up = 10.0, ascertainment = 0.0)) == 0
     @test_throws ArgumentError case_ascertained_data(StableRNG(1), table; follow_up = 0.0)
 
@@ -26,9 +38,26 @@ using StableRNGs
         StableRNG(1), table; arm = nothing, coprimary_window = 1.0,
         follow_up = 10.0, stop = 20.0
     )
-    @test propertynames(unlabelled) == [:cluster, :time, :event]
+    @test propertynames(unlabelled) == [:cluster, :id, :time, :event]
     @test unlabelled.event == data.event
     labelled = DataFrame(household = [1, 1, 1], group = ["control", "other", "intervention"], event_time = [1.0, 2.0, NaN])
     @test nrow(case_ascertained_data(StableRNG(1), labelled; arm = :group, follow_up = 10.0)) == 1
     @test nrow(case_ascertained_data(StableRNG(1), labelled; arm = nothing, follow_up = 10.0)) == 2
+end
+
+@testset "households are ascertained from streams of their own" begin
+    table = DataFrame(
+        household = repeat(1:100; inner = 2), vaccinated = repeat([true, false], 100),
+        event_time = repeat([1.0, 5.0], 100)
+    )
+    draw(table) = case_ascertained_data(
+        StableRNG(2), table; arm = :vaccinated, follow_up = 10.0, ascertainment = 0.5
+    ).cluster
+    base = draw(table)
+    @test 0 < length(base) < 100
+    # A household without a case is never brought in and draws nothing for
+    # the others.
+    fewer = copy(table)
+    fewer.event_time[fewer.household .== 1] .= NaN
+    @test draw(fewer) == filter(!=(1), base)
 end

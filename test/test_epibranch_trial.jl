@@ -142,11 +142,35 @@ end
     # A table built from a paused run holds the allocations the run goes on
     # with.
     model = add_design(outbreak, design, vaccine)
-    paused = simulate(model; n_initial = 20, rng = StableRNG(3), max_time = 6.0)
+    paused = simulate(model; n_initial = 20, rng = StableRNG(4), max_time = 6.0)
     interim = person_table(paused, design)
     @test interim.id == 1:n
     simulate(model, paused; max_time = 200.0)
     final = person_table(paused, design)
     @test final.arm == interim.arm
     @test count(!isnan, final.event_time) > count(!isnan, interim.event_time)
+end
+
+# Under common random numbers each person draws their allocation from a stream
+# of their own: with no intervention to change the outbreak, enrolled people
+# keep their arm whatever the participation.
+@testset "allocation on common random numbers" begin
+    base = ModelSpec(
+        HomogeneousProcess(; transmission_rate = 2.0, population_size = 500);
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
+        ]
+    )
+    arms(design) = person_table(
+        simulate(
+            add_design(base, design, EpiBranch.AbstractIntervention[]);
+            n_initial = 5, rng = CommonRandomNumbers(6)
+        ),
+        design
+    ).arm
+    everyone = arms(IndividuallyRandomised())
+    half = arms(IndividuallyRandomised(participation = 0.5))
+    enrolled = half .!= "not_enrolled"
+    @test 0 < count(enrolled) < 500
+    @test half[enrolled] == everyone[enrolled]
 end

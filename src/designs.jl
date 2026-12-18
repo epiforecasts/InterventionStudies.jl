@@ -33,10 +33,13 @@ IndividuallyRandomised(;
 ) = IndividuallyRandomised(allocation, intervention_time, control_intervention_time, participation)
 
 allocation_unit(::IndividuallyRandomised) = Individuals()
+# The arm is drawn before enrolment, so that a person keeps their arm whatever
+# the participation.
 function assign(d::IndividuallyRandomised, rng::AbstractRNG)
+    allocation = _two_arm(rng, d.allocation, d.intervention_time, d.control_intervention_time)
     d.participation < 1 && rand(rng) >= d.participation &&
         return (arm = :not_enrolled, intervention_time = Inf)
-    return _two_arm(rng, d.allocation, d.intervention_time, d.control_intervention_time)
+    return allocation
 end
 receives_intervention(::IndividuallyRandomised, allocation, rng::AbstractRNG) =
     allocation.arm !== :not_enrolled
