@@ -221,7 +221,6 @@ function _enrol!(participants, state, rng, design, p, look)
     return doses
 end
 
-# The time of the endpoint for a participant, Inf if it never happens.
 function _case_time(ind, event)
     t = _event_time(ind, event)
     return isnan(t) ? Inf : t

@@ -181,7 +181,6 @@ end
     onset = simulate_trial(StableRNG(1), model, design, vaccine; end_of_follow_up = 150, event = :onset)
     @test 0 < sum(onset.data.event) < sum(infection.data.event)
 
-    # Event times are those of the onsets of the people in the data.
     onsets = Dict(
         ind.id => ind.state[:onset_time]
             for ind in individuals(onset.state) if haskey(ind.state, :onset_time)
