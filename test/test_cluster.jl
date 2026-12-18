@@ -211,7 +211,6 @@ end
     @test trial_data(table, d; end_of_follow_up = 10.0) ==
         trial_data(table, ClusterRandomised(; cluster = :village); end_of_follow_up = 10.0)
 
-    # The default for a unit calls assign without it.
     r = ClusterRandomised()
     @test InterventionStudies.assign(r, StableRNG(2), "x") == InterventionStudies.assign(r, StableRNG(2))
 end

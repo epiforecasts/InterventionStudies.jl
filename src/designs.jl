@@ -177,11 +177,9 @@ A trial in which each cluster, named by the attribute `cluster`, has an
 allocation given in advance. `allocation` is a dictionary from the value of the
 attribute to a named tuple `(arm, intervention_time)`, such as
 `Dict("a" => (arm = :intervention, intervention_time = 0.0), "b" => (arm = :control, intervention_time = Inf))`.
-This covers clusters allocated by name and restricted randomisation, which
-draws the allocation of all clusters at once: draw it for each trial and build
-the design from it. Every cluster of the population needs an entry. Each person
-is eligible for the intervention with probability `coverage`. The analysis data
-are those of [`ClusterRandomised`](@ref).
+Every cluster of the population needs an entry. Each person is eligible with
+probability `coverage`. The analysis data are those of
+[`ClusterRandomised`](@ref).
 """
 struct AllocatedClusters{A <: AbstractDict} <: AbstractDesign
     cluster::Symbol

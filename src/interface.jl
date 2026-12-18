@@ -70,10 +70,7 @@ function assign end
 
 Draw the allocation of the named `unit` of `design`: the value of the cluster
 attribute for [`Clusters`](@ref), the id of the person for
-[`Individuals`](@ref). A simulator calls this method. The default calls
-`assign(design, rng)`, so a design that allocates every unit alike defines only
-that. A design that allocates named units, such as [`AllocatedClusters`](@ref),
-defines this one.
+[`Individuals`](@ref). The default calls `assign(design, rng)`.
 """
 assign(design, rng, unit) = assign(design, rng)
 
