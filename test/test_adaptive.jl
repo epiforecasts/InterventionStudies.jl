@@ -100,4 +100,11 @@ using StableRNGs
     @test s.participants == (intervention = 1, control = 1)
     @test s.cases == (intervention = 1, control = 0)
     @test s.day == 10
+
+    # Cases after the follow-up of a participant do not count, and the
+    # participant stops contributing person-time at its end.
+    s = InterventionStudies._summary([true, false], [0.0, 0.0], [8.0, 4.0], 10, 0, 5)
+    @test s.cases == (intervention = 0, control = 1)
+    @test s.person_time == (intervention = 5.0, control = 4.0)
+    @test_throws ArgumentError AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10, count_from = 5, follow_up = 5)
 end

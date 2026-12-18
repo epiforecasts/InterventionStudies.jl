@@ -164,7 +164,7 @@ end
 
 function InterventionStudies.simulate_trial(
         rng::AbstractRNG, model::ModelSpec, design::AdaptiveTrial, intervention;
-        end_of_follow_up::Real, kwargs...
+        end_of_follow_up::Real, event::Symbol = :infection, kwargs...
     )
     end_of_follow_up > design.enrolment_end || throw(
         ArgumentError("end_of_follow_up must be after enrolment ends")
@@ -177,7 +177,7 @@ function InterventionStudies.simulate_trial(
     for look in 0:design.interval:(design.enrolment_end - 1)
         if look > 0
             p = allocation_probability(
-                design.rule, rng, _summary(state, participants, look, design.count_from)
+                design.rule, rng, _summary(state, participants, look, design, event)
             )
         end
         append!(allocation, fill(p, min(design.interval, design.enrolment_end - look)))
@@ -195,7 +195,7 @@ function InterventionStudies.simulate_trial(
     simulate(current, state; max_time = float(end_of_follow_up))
     append!(allocation, fill(p, floor(Int, end_of_follow_up) + 1 - length(allocation)))
     return (
-        data = _adaptive_data(state, participants, design.count_from, end_of_follow_up),
+        data = _adaptive_data(state, participants, design, event, end_of_follow_up),
         allocation = allocation, state = state,
     )
 end
@@ -221,33 +221,38 @@ function _enrol!(participants, state, rng, design, p, look)
     return doses
 end
 
-_infection_time(ind) = is_infected(ind) ? float(ind.infection_time) : Inf
+# The time of the endpoint for a participant, Inf if it never happens.
+function _case_time(ind, event)
+    t = _event_time(ind, event)
+    return isnan(t) ? Inf : t
+end
 
-function _summary(state, participants, day, count_from)
+function _summary(state, participants, day, design, event)
     people = individuals(state)
     ids = collect(keys(participants))
-    infection = Dict(ind.id => _infection_time(ind) for ind in people if haskey(participants, ind.id))
+    case = Dict(ind.id => _case_time(ind, event) for ind in people if haskey(participants, ind.id))
     return InterventionStudies._summary(
         [participants[id][1] for id in ids], [participants[id][2] for id in ids],
-        [infection[id] for id in ids], day, count_from
+        [case[id] for id in ids], day, design.count_from, design.follow_up
     )
 end
 
-function _adaptive_data(state, participants, count_from, end_of_follow_up)
-    arm, entry, time, event, enrolment = String[], Float64[], Float64[], Bool[], Float64[]
+function _adaptive_data(state, participants, design, event, end_of_follow_up)
+    arm, entry, time, event_seen, enrolment = String[], Float64[], Float64[], Bool[], Float64[]
     for ind in individuals(state)
         haskey(participants, ind.id) || continue
         treated, enrolled = participants[ind.id]
-        infection = _infection_time(ind)
-        # People infected before their cases count were not at risk then.
-        infection > enrolled + count_from || continue
+        case = _case_time(ind, event)
+        # People with a case before their cases count were not at risk then.
+        case > enrolled + design.count_from || continue
+        stop = min(float(end_of_follow_up), enrolled + design.follow_up)
         push!(arm, treated ? "intervention" : "control")
-        push!(entry, enrolled + count_from)
-        push!(time, min(infection, float(end_of_follow_up)))
-        push!(event, infection <= end_of_follow_up)
+        push!(entry, enrolled + design.count_from)
+        push!(time, min(case, stop))
+        push!(event_seen, case <= stop)
         push!(enrolment, enrolled)
     end
-    return DataFrame(; arm, entry, time, event, enrolment)
+    return DataFrame(; arm, entry, time, event = event_seen, enrolment)
 end
 
 function _event_time(ind, event::Symbol)
