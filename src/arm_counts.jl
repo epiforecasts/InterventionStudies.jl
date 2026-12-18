@@ -60,11 +60,8 @@ end
                columns = (), kwargs...)
 
 The [`ArmCounts`](@ref) of the analysis data of [`trial_data`](@ref) at each of
-`analysis_times`, with the keywords of `trial_data`. The cases are the rows with
-`event` true and the participants are the rows, so the counts of a design with
-more than one row per person (such as [`SteppedWedge`](@ref)) are of rows. The
-designs of the package count all analysis times in one pass over the study
-table; for other designs the analysis data are built at each time.
+`analysis_times`, with the keywords of `trial_data`. Cases and participants are
+rows.
 """
 function arm_counts(
         source, design::AbstractDesign, analysis_times::AbstractVector{<:Real};
@@ -160,7 +157,6 @@ function _arm_counts(
         t <= start && continue
         switch = Tables.getcolumn(row, crossover)
         protected = switch + count_from
-        # A row exists when its follow-up has positive length.
         control_end = min(switch, end_of_follow_up)
         control_end > start &&
             _push_keys!(keys, "control", start, t <= control_end ? t : Inf)
@@ -181,8 +177,6 @@ function _arm_label(row, arm)
     return label in ("intervention", "control") ? label : nothing
 end
 
-# For each arm, the first analysis time at which a row is in the analysis data
-# (`included`) and at which its event is counted (`cases`).
 struct _CountKeys
     included::Dict{String, Vector{Float64}}
     cases::Dict{String, Vector{Float64}}
@@ -195,9 +189,7 @@ function _CountKeys()
     )
 end
 
-# A row is in the analysis data of `analysis_time` once follow-up has positive
-# length, that is when `analysis_time` is after `start`; an event counts from
-# the analysis time it falls at, or just after `start` for one at `start`.
+# A row is included from just after `start`; an event at `start` counts from there.
 function _push_keys!(keys::_CountKeys, label, start, event_time)
     included = nextfloat(float(start))
     push!(keys.included[label], included)
