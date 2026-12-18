@@ -42,9 +42,9 @@ function simulate_study(rng, study::ConstantHazardStudy)
 end
 
 _allocate(rng, ::Individuals, design, cluster) =
-    [InterventionStudies.assign(design, rng) for _ in cluster]
+    [InterventionStudies.assign(design, rng, i) for i in eachindex(cluster)]
 function _allocate(rng, ::Clusters, design, cluster)
-    by_cluster = Dict(c => InterventionStudies.assign(design, rng) for c in unique(cluster))
+    by_cluster = Dict(c => InterventionStudies.assign(design, rng, c) for c in unique(cluster))
     return [by_cluster[c] for c in cluster]
 end
 _allocate(rng, unit::AbstractUnit, design, cluster) =

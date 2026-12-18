@@ -40,7 +40,7 @@ end
 # of their own.
 function _allocation(::Individuals, design)
     allocate = (rng, ind) -> _record!(
-        ind, design, assign(design, EpiBranch.stream(rng, ind.id, :allocation)), rng
+        ind, design, assign(design, EpiBranch.stream(rng, ind.id, :allocation), ind.id), rng
     )
     return Any[allocate], AbstractIntervention[]
 end
@@ -49,7 +49,7 @@ end
 function _allocation(unit::Clusters, design)
     shared = group_attribute(
         :_cluster_allocation; group_key = unit.key,
-        value = (rng, ind) -> assign(design, rng)
+        value = (rng, ind) -> assign(design, rng, ind.state[unit.key])
     )
     allocate = (rng, ind) -> begin
         _record!(ind, design, ind.state[:_cluster_allocation], rng)

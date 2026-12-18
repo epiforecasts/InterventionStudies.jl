@@ -188,3 +188,30 @@ end
     @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.0) == ceil(Int, people / 10)
     @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.1) == ceil(Int, people / 10 * 1.9)
 end
+
+@testset "AllocatedClusters" begin
+    allocation = Dict(
+        "a" => (arm = :intervention, intervention_time = 0.0),
+        "b" => (arm = :control, intervention_time = Inf),
+    )
+    d = AllocatedClusters(; cluster = :village, allocation)
+    @test InterventionStudies.allocation_unit(d) == Clusters(:village)
+    rng = StableRNG(1)
+    @test InterventionStudies.assign(d, rng, "a") == allocation["a"]
+    @test InterventionStudies.assign(d, rng, "b") == allocation["b"]
+    @test_throws ArgumentError InterventionStudies.assign(d, rng, "c")
+    @test_throws ArgumentError InterventionStudies.assign(d, rng)
+    @test_throws ArgumentError AllocatedClusters(; allocation, coverage = 0)
+    @test_throws ArgumentError AllocatedClusters(; allocation = Dict("a" => :intervention))
+
+    table = DataFrame(
+        arm = ["intervention", "control"], cluster = ["a", "b"], eligible = [true, true],
+        event_time = [2.0, NaN],
+    )
+    @test trial_data(table, d; end_of_follow_up = 10.0) ==
+        trial_data(table, ClusterRandomised(; cluster = :village); end_of_follow_up = 10.0)
+
+    # The default for a unit calls assign without it.
+    r = ClusterRandomised()
+    @test InterventionStudies.assign(r, StableRNG(2), "x") == InterventionStudies.assign(r, StableRNG(2))
+end
