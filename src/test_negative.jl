@@ -327,9 +327,10 @@ end
 
 Effectiveness as one minus the Mantel-Haenszel odds ratio pooled over the
 strata named by the `strata` column (one stratum if `nothing`), with a Wald
-interval on the log scale. When the pooled numerator is zero and the
-denominator is not, the effect is 1 with a `NaN` interval; in the opposite
-case it is `-Inf`. Where both are zero, everything is `NaN`.
+interval on the log scale. If the pooled numerator is zero but the
+denominator is not, the effect is 1 with a `NaN` interval. If the
+denominator is zero but the numerator is not, the effect is `-Inf`. If both
+are zero, everything is `NaN`.
 """
 struct MantelHaenszelOddsRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
