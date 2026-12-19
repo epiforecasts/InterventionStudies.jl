@@ -437,6 +437,21 @@ end
     )
     @test data.time == 8.0:1.0:13.0 && all(data.test_positive)
 
+    # Care seeking for other illness does not depend on the person's own infection.
+    struct LongIllness <: InterventionStudies.AbstractOtherIllness end
+    InterventionStudies.other_illness_spells(::LongIllness, rng, person, vaccinated, start, stop) = [(9.0, 29.0)]
+    uninfected = DataFrame(
+        vaccinated = [false], event_time = [NaN], event_end = [NaN],
+        infection_time = [missing], clearance_time = [missing],
+    )
+    with, without = (
+        test_negative_data(
+            copy(rng), t; stop = 30.0, other_illness = LongIllness(), testing = TestEachDay(),
+            event_end = :event_end, care_seeking = 0.5
+        ) for t in (infected, uninfected)
+    )
+    @test filter(r -> r.time > 13.0, with).time == filter(r -> r.time > 13.0, without).time
+
     @test_throws ArgumentError test_negative_data(
         rng, infected; stop = 30.0, other_illness = 0.0, testing = :daily
     )

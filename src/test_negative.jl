@@ -347,8 +347,9 @@ function test_negative_data(
         times = unique!(sort!(reduce(vcat, (testing_times(testing, a, b, start, stop) for (a, b) in spells); init = Float64[])))
         # A day already tested for the infection illness is not tested again.
         for s in times
+            u = rand(care)  # drawn on every day, so the stream does not depend on the infection
             s in infection_times && continue
-            rand(care) < seeks_care(v, false, row) &&
+            u < seeks_care(v, false, row) &&
                 add!(i, row, s, v, test_positive(test, row, s, false))
         end
     end
