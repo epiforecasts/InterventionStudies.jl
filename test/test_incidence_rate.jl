@@ -31,7 +31,7 @@ using StableRNGs
     late = hcat(data, DataFrame(start = [0.0, 1.0, 0.0, 0.0]))
     @test estimate_effect(IncidenceRateRatio(entry = :start), late).effect ≈
         1 - (1 / 3) / (2 / 3)
-    late.start[1] = 1.0
+    late.start[1] = data.time[1] + 1
     @test_throws ArgumentError estimate_effect(IncidenceRateRatio(entry = :start), late)
 
     # Arms without cases.

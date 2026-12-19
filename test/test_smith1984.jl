@@ -37,6 +37,13 @@ end
         # Under Model 1 the measure from rates is 1 - R at every T.
         data = smith_trial(rng, 1; n, R, hazard, T)
         @test estimate_effect(CoxHazardRatio(), data).effect ≈ 1 - R atol = 0.02
+        @test estimate_effect(IncidenceRateRatio(), data).effect ≈ 1 - R atol = 0.02
+        # Under Model 2 it is their Eq 4, from the expected cases and
+        # person-years of their Appendix 1.
+        cases = R * (1 - exp(-hazard * T))
+        eq4 = 1 - cases / (hazard * T * (1 - R) + cases)
+        data = smith_trial(rng, 2; n, R, hazard, T)
+        @test estimate_effect(IncidenceRateRatio(), data).effect ≈ eq4 atol = 0.015
     end
     # Under Model 1 the measure from risks falls with follow-up; under Model 2
     # the measure from rates rises.
