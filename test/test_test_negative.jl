@@ -264,6 +264,18 @@ end
         [(0.0, false), (1.0, false), (2.0, false), (3.0, false)]
     @test tests(DailyTesting(), [(0.0, 2.0, false), (2.0, 2.0, true)], 1.0; person = nan) ==
         [(0.0, false), (1.0, false), (2.0, true)]
+    # An illness that no day of its spell covers gets one chance of a test at
+    # its onset, inside another illness or at its end.
+    @test tests(DailyTesting(), [(0.0, 3.0, false), (1.5, 1.5, true)], 1.0; person = nan) ==
+        [(0.0, false), (1.0, false), (1.5, true), (2.0, false)]
+    @test tests(DailyTesting(), [(0.0, 2.5, false), (2.5, 2.5, true)], 1.0; person = nan) ==
+        [(0.0, false), (1.0, false), (2.0, false), (2.5, true)]
+    # Two such illnesses at one time give one chance, and an illness that a
+    # day after `stop` covers gets none.
+    @test tests(DailyTesting(), [(0.0, 3.0, false), (1.5, 1.5, true), (1.5, 1.5, false)], 1.0; person = nan) ==
+        [(0.0, false), (1.0, false), (1.5, true), (2.0, false)]
+    @test tests(DailyTesting(), [(0.0, 3.0, false), (2.2, 2.2, true)], 1.0; person = (recovery_time = 4.0,), stop = 2.5) ==
+        [(0.0, false), (1.0, false), (2.0, false)]
 
     # The chance of a test over an illness of d days is 1 - (1 - p)^d.
     p, d = 0.1, 10.0
@@ -293,6 +305,14 @@ end
         stop = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
     )
     @test sort(collect(zip(onset.time, onset.test_positive))) == [(0.0, true), (1.0, false), (2.0, false)]
+    # Infection without a recovery time between the days of other illness
+    # gives one test at its onset, which is positive.
+    inside = test_negative_data(
+        rng, DataFrame(vaccinated = [false], event_time = [1.5], recovery_time = [NaN]);
+        stop = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
+    )
+    @test sort(collect(zip(inside.time, inside.test_positive))) ==
+        [(0.0, false), (1.0, false), (1.5, true), (2.0, false)]
 end
 
 # A test written outside the package that misses some illness with the

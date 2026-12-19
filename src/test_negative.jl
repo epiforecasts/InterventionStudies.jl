@@ -197,12 +197,14 @@ struct TestAtOnset <: AbstractTestTiming end
     DailyTesting(; until = :recovery_time)
 
 A person is tested on each day of illness, with the probability that
-`care_seeking` gives in [`test_negative_data`](@ref) for each day. The days
-are counted from the onset of illness: an illness that lasts `d` days gives
-`ceil(d)` chances of a test, and one that ends at its onset gives one.
-Illnesses that overlap, or that start when another ends, are one spell of
-illness, tested once a day from its first onset, so a person ill from several
-causes at once is tested at most once a day. The cause of a test is the
+`care_seeking` gives in [`test_negative_data`](@ref) for each chance of a
+test. Illnesses that overlap, or that start when another ends, are one spell
+of illness. The days of a spell are counted from its first onset, and the
+spell has one chance of a test on each of these days that one of its
+illnesses covers: an illness alone in its spell that lasts `d` days gives
+`ceil(d)` chances, and one that ends at its onset gives one. An illness that
+none of these days covers, such as one that ends at its onset between two of
+them, also gets one chance of a test at its onset. The cause of a test is the
 infection under study if illness with it covers the time of the test, and
 another cause otherwise; an illness that ends at its onset covers its onset.
 Illness with the infection under study lasts until the time in the column
@@ -257,11 +259,22 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
             recovery = max(recovery, spells[j][2])
         end
         spell = view(spells, i:j)
+        # Days are counted past `stop` far enough to know which illnesses
+        # starting by `stop` a day covers.
+        days = Float64[]
         t = spells[i][1]
-        while t <= stop && any(s -> _ill_at(s, t), spell)
+        while t <= stop + 1 && any(s -> _ill_at(s, t), spell)
+            push!(days, t)
+            t += 1
+        end
+        times = vcat(
+            days,
+            [s[1] for s in spell if s[1] <= stop && !any(d -> _ill_at(s, d), days)]
+        )
+        for t in sort!(unique!(times))
+            t <= stop || break
             cause = any(s -> s[3] && _ill_at(s, t), spell)
             seeks_care(cause) && push!(tests, (t, cause))
-            t += 1
         end
         i = j + 1
     end
