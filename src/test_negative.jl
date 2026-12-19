@@ -271,11 +271,13 @@ end
 # values of a kind `isless` orders totally come first, kind by kind, and any
 # other value is ordered by its `repr`. Comparing each kind apart keeps the
 # order transitive in a column that mixes kinds.
-_tie_kind(::Union{Integer, AbstractFloat, Rational, AbstractIrrational}) = 1
-_tie_kind(::AbstractChar) = 2
-_tie_kind(::AbstractString) = 3
-_tie_kind(::Symbol) = 4
-_tie_kind(::Any) = 5
+function _tie_kind(value)
+    value isa Union{Integer, AbstractFloat, Rational, AbstractIrrational} && return 1
+    value isa AbstractChar && return 2
+    value isa AbstractString && return 3
+    value isa Symbol && return 4
+    return 5
+end
 
 function _tie_cmp(a, b)
     kind_a, kind_b = _tie_kind(a), _tie_kind(b)
