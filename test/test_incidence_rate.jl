@@ -47,8 +47,8 @@ using StableRNGs
     @test all(isnan, estimate_effect(IncidenceRateRatio(), empty))
     @test_throws ArgumentError estimate_effect(IncidenceRateRatio(), data; level = 1.5)
 
-    # Pooled by stratum: inverse-variance combination of the log rate ratios,
-    # each with variance 1 / cases in the intervention arm + 1 / cases in the control arm.
+    # Pooling across strata: inverse-variance weighted mean of the log rate ratios.
+    # Each has variance 1 / (intervention cases) + 1 / (control cases).
     second = DataFrame(
         arm = ["intervention", "intervention", "control", "control", "control"],
         time = [2.0, 3.0, 1.0, 1.0, 2.0], event = [true, true, true, true, true]
