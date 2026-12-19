@@ -10,8 +10,10 @@ using Distributions
         keep = Float64[]
         for theta in exp.(range(log(1.0e-4), log(1.0e3); length = 4001))
             p0s = range(1.0e-9, min(1, 1 / theta) - 1.0e-9; length = 20001)
-            ll(p0) = (x1 * log(theta * p0) + (n1 - x1) * log1p(-theta * p0) +
-                x0 * log(p0) + (n0 - x0) * log1p(-p0))
+            ll(p0) = (
+                x1 * log(theta * p0) + (n1 - x1) * log1p(-theta * p0) +
+                    x0 * log(p0) + (n0 - x0) * log1p(-p0)
+            )
             p0 = p0s[argmax(ll.(p0s))]
             p1 = theta * p0
             v = p1 * (1 - p1) / n1 + theta^2 * p0 * (1 - p0) / n0
