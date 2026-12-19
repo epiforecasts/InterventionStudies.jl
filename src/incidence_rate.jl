@@ -3,14 +3,8 @@
 
 Efficacy as one minus the ratio of incidence rates (intervention over control),
 the cases of an arm over its person-time at risk, with a Wald interval on the
-log scale. Under a constant hazard this recovers the efficacy of a leaky
-vaccine at any length of follow-up. For an all-or-nothing vaccine it drifts
-away from the efficacy that [`AttackRateRatio`](@ref) recovers as follow-up
-lengthens.
-
-Each row contributes the time from its entry to its `time`. `entry` names a
-column of entry times for people who join the risk set late; without it every
-row is at risk from time zero.
+log scale. Each row contributes the time from its entry to its `time`; `entry`
+names the column of entry times, and without it every row enters at zero.
 """
 struct IncidenceRateRatio <: AbstractEstimator
     entry::Union{Nothing, Symbol}
@@ -21,11 +15,10 @@ IncidenceRateRatio(; entry::Union{Nothing, Symbol} = nothing) = IncidenceRateRat
 """
     estimate_effect(estimator::IncidenceRateRatio, data; level = 0.95)
 
-Estimate efficacy from trial data with the columns `arm`, `time` and `event`,
-as [`trial_data`](@ref) returns them, and the entry column the estimator
-names. Returns a named tuple `(effect, lower, upper)`. An arm without cases is
-handled as for [`CoxHazardRatio`](@ref): the effect is 1 without cases in the
-intervention arm and `-Inf` without cases in the control arm, with a `NaN`
+Estimate efficacy from data with the columns `arm`, `time` and `event`, as
+[`trial_data`](@ref) returns them. Returns `(effect, lower, upper)`. Arms
+without cases follow [`CoxHazardRatio`](@ref): the effect is 1 without cases in
+the intervention arm and `-Inf` without cases in the control arm, with a `NaN`
 interval, and all three are `NaN` when neither arm has cases.
 """
 function estimate_effect(est::IncidenceRateRatio, data; level::Real = 0.95)
