@@ -245,6 +245,13 @@ end
     @test shuffled == base
     @test all(fewer[p] == base[p] for p in keys(fewer))
 
+    # Two tests of one person at the same time are told apart by their other
+    # columns, so the kept test does not depend on which row comes first.
+    for positive in (false, true)
+        tied = DataFrame(person = [1, 1], time = [2.0, 2.0], test_positive = positive, tag = ["a", "b"])
+        @test one_test_per_person(StableRNG(1), tied) == one_test_per_person(StableRNG(1), tied[[2, 1], :])
+    end
+
     unknown = allowmissing(data, :person)
     unknown.person[2] = missing
     @test_throws "`person`" one_test_per_person(StableRNG(1), unknown)

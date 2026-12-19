@@ -281,7 +281,9 @@ column that identifies each person, with none missing. The result is a
 Each person draws the negative test they keep from a generator of their own,
 seeded from one number drawn from `rng` and their value of `person`. Two calls
 from copies of the same `rng` then keep the same test of a person, whatever
-the order of the rows and whatever the tests of other people.
+the order of the rows and whatever the tests of other people. Tests of one
+person at the same time are ordered by the values of their other columns, so
+that which of them is kept depends only on the contents of the rows.
 """
 function one_test_per_person(
         rng::AbstractRNG, data; person::Symbol = :person, time::Symbol = :time,
@@ -293,12 +295,14 @@ function one_test_per_person(
         throw(ArgumentError("the column named by `person` (`$person`) has missing values"))
     times = Tables.getcolumn(columns, time)
     positive = collect(Bool, Tables.getcolumn(columns, test_positive))
+    values_of = [Tables.getcolumn(columns, name) for name in Tables.columnnames(columns)]
+    row_order(i) = (times[i], Tuple(column[i] for column in values_of))
     first_positive = Dict{eltype(ids), Int}()
     negatives = Dict{eltype(ids), Vector{Int}}()
     for i in eachindex(positive)
         if positive[i]
             j = get(first_positive, ids[i], 0)
-            (j == 0 || times[i] < times[j]) && (first_positive[ids[i]] = i)
+            (j == 0 || isless(row_order(i), row_order(j))) && (first_positive[ids[i]] = i)
         else
             push!(get!(negatives, ids[i], Int[]), i)
         end
@@ -307,9 +311,9 @@ function one_test_per_person(
     rows = collect(values(first_positive))
     for (id, own) in negatives
         haskey(first_positive, id) && continue
-        # In order of time, so that the test drawn does not depend on the order
-        # of the rows.
-        sort!(own; by = i -> times[i])
+        # In a total order of the rows, so that the test drawn does not depend
+        # on the order of the rows.
+        sort!(own; by = row_order)
         push!(rows, own[rand(_stream(seed, id, :kept_test), eachindex(own))])
     end
     return DataFrame(data)[sort!(rows), :]
