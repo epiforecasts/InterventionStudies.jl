@@ -135,9 +135,10 @@ A stepped-wedge trial: every cluster, named by the attribute `cluster`, starts
 in the control arm and crosses over to the intervention at one of `steps` times,
 `first_step`, `first_step + step_length` and so on, drawn at random for each
 cluster. Everyone in a cluster receives the intervention when it crosses over. Comparing
-periods before and after crossover at the same calendar time needs an analysis
-on calendar time, such as a [`CoxHazardRatio`](@ref) with entry times and
-strata by cluster; see [`trial_data`](@ref).
+clusters that have crossed over with clusters that have not yet, at the same
+calendar time, needs an analysis on calendar time, such as a
+[`CoxHazardRatio`](@ref) with entry times and no strata by cluster; see
+[`trial_data`](@ref).
 """
 struct SteppedWedge <: AbstractDesign
     cluster::Symbol
