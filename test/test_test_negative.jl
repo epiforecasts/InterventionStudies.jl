@@ -248,6 +248,22 @@ end
     # Overlapping illnesses are tested once a day, with the cause of the day.
     @test tests(DailyTesting(), [(5.5, 5.5, true), (3.0, 8.0, false)], 1.0; person = (recovery_time = 9.2,)) ==
         [(3.0, false), (4.0, false), (5.0, false), (6.0, true), (7.0, true), (8.0, true), (9.0, true)]
+    # Illness that ends at its onset is one spell with illness starting at the
+    # same time, in either order, and the test then is of the infection.
+    nan = (recovery_time = NaN,)
+    @test tests(DailyTesting(), [(5.0, 5.0, true), (5.0, 8.0, false)], 1.0; person = nan) ==
+        [(5.0, true), (6.0, false), (7.0, false)]
+    @test tests(DailyTesting(), [(5.0, 8.0, false), (5.0, 5.0, true)], 1.0; person = nan) ==
+        [(5.0, true), (6.0, false), (7.0, false)]
+    @test tests(DailyTesting(), [(5.0, 5.0, false), (5.0, 8.0, false)], 1.0) ==
+        [(5.0, false), (6.0, false), (7.0, false)]
+    # Illnesses that follow on without a gap are one spell, tested once a day
+    # from its first onset, and illness ending at the end of the spell is
+    # tested then.
+    @test tests(DailyTesting(), [(0.0, 2.5, false), (2.5, 4.0, false)], 1.0) ==
+        [(0.0, false), (1.0, false), (2.0, false), (3.0, false)]
+    @test tests(DailyTesting(), [(0.0, 2.0, false), (2.0, 2.0, true)], 1.0; person = nan) ==
+        [(0.0, false), (1.0, false), (2.0, true)]
 
     # The chance of a test over an illness of d days is 1 - (1 - p)^d.
     p, d = 0.1, 10.0
@@ -269,6 +285,14 @@ end
     @test all(data.test_positive .== (data.person .<= 5000))
     @test all(in((10.0, 11.0, 12.0, 13.0, 14.0)), data.time)
     @test length(unique(data.person)) / 5000 ≈ 1 - 0.8^5 atol = 0.02
+
+    # Infection without a recovery time at the onset of other illness gives
+    # one test then, which is positive.
+    onset = test_negative_data(
+        rng, DataFrame(vaccinated = [false], event_time = [0.0], recovery_time = [NaN]);
+        stop = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
+    )
+    @test sort(collect(zip(onset.time, onset.test_positive))) == [(0.0, true), (1.0, false), (2.0, false)]
 end
 
 # A test written outside the package that misses some illness with the

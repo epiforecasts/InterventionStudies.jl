@@ -199,12 +199,15 @@ struct TestAtOnset <: AbstractTestTiming end
 A person is tested on each day of illness, with the probability that
 `care_seeking` gives in [`test_negative_data`](@ref) for each day. The days
 are counted from the onset of illness: an illness that lasts `d` days gives
-`ceil(d)` chances of a test, and one that ends at its onset gives one. A
-person ill from several causes at once is tested at most once a day. The cause
-of a test is the infection under study if illness with it covers the time of
-the test, and another cause otherwise. Illness with the infection under study
-lasts until the time in the column `until` of the table. Illness from other
-causes lasts as [`other_illness_episodes`](@ref) draws it.
+`ceil(d)` chances of a test, and one that ends at its onset gives one.
+Illnesses that overlap, or that start when another ends, are one spell of
+illness, tested once a day from its first onset, so a person ill from several
+causes at once is tested at most once a day. The cause of a test is the
+infection under study if illness with it covers the time of the test, and
+another cause otherwise; an illness that ends at its onset covers its onset.
+Illness with the infection under study lasts until the time in the column
+`until` of the table. Illness from other causes lasts as
+[`other_illness_episodes`](@ref) draws it.
 """
 struct DailyTesting <: AbstractTestTiming
     until::Symbol
@@ -245,16 +248,18 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
     tests = Tuple{Float64, Bool}[]
     i = 1
     while i <= length(spells)
-        # Illnesses that overlap are one spell of illness, tested once a day.
-        onset, recovery = spells[i][1], spells[i][2]
+        # Illnesses that overlap or touch are one spell of illness, tested
+        # once a day.
+        recovery = spells[i][2]
         j = i
-        while j < length(spells) && spells[j + 1][1] < recovery
+        while j < length(spells) && spells[j + 1][1] <= recovery
             j += 1
             recovery = max(recovery, spells[j][2])
         end
-        t = onset
-        while t <= stop && (t < recovery || t == onset)
-            cause = any(s -> s[3] && s[1] <= t && (t < s[2] || t == s[1]), view(spells, i:j))
+        spell = view(spells, i:j)
+        t = spells[i][1]
+        while t <= stop && any(s -> _ill_at(s, t), spell)
+            cause = any(s -> s[3] && _ill_at(s, t), spell)
             seeks_care(cause) && push!(tests, (t, cause))
             t += 1
         end
@@ -262,6 +267,9 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
     end
     return tests
 end
+
+# An illness that ends at its onset covers its onset alone.
+_ill_at((onset, recovery, _), t) = onset <= t && (t < recovery || t == onset)
 
 function _recovery(person, column, onset)
     r = Tables.getcolumn(person, column)
