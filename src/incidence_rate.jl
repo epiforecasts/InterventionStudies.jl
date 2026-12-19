@@ -4,7 +4,7 @@
 Efficacy as one minus the ratio of incidence rates (intervention over control),
 the cases of an arm over its person-time at risk, with a Wald interval on the
 log scale. Each row contributes the time from its entry to its `time`; `entry`
-names the column of entry times, and without it every row enters at zero.
+names the column of entry times; without it every row enters at zero.
 """
 struct IncidenceRateRatio <: AbstractEstimator
     entry::Union{Nothing, Symbol}
