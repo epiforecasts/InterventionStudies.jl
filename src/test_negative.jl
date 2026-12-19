@@ -25,6 +25,19 @@ Count the illnesses drawn by [`other_illness_times`](@ref).
 other_illness_count(illness, rng, person, vaccinated, start, stop) =
     length(other_illness_times(illness, rng, person, vaccinated, start, stop))
 
+"""
+    other_illness_episodes(illness, rng, person, vaccinated, start, stop) -> Vector
+
+Draw the illnesses of one person from the other causes of `illness` as
+`(onset, recovery)` pairs, each overlapping the time from `start` to `stop`.
+The arguments are those of [`other_illness_times`](@ref). The default takes
+each time that `other_illness_times` draws as an illness that ends at its
+onset. An illness that lasts, such as [`EpisodicIllness`](@ref), defines this
+method, which [`DailyTesting`](@ref) reads.
+"""
+other_illness_episodes(illness, rng, person, vaccinated, start, stop) =
+    [(t, t) for t in other_illness_times(illness, rng, person, vaccinated, start, stop)]
+
 # A hazard given for each day. A constant hazard is kept as a `Float64` rate.
 struct _DailyHazard
     # Element `d + 1` is the cumulative hazard at time `d`.
@@ -111,45 +124,249 @@ function other_illness_times(illness::ImmunisingIllness, rng::AbstractRNG, perso
     return !isnan(t) && start <= t <= stop ? [t] : Float64[]
 end
 
+"""
+    EpisodicIllness(rate, duration; ill_at_start = 0.0)
+
+Illness from other causes that lasts and recurs. A person who is well falls
+ill at `rate` per unit time and is well again `duration` later, a number or
+a distribution drawn for each illness. Each person is ill at time 0 with
+probability `ill_at_start`, for a new draw of `duration`. Over long follow-up
+the share of people who are ill approaches `rate * d / (1 + rate * d)` for a
+mean duration `d`.
+"""
+struct EpisodicIllness{D} <: AbstractOtherIllness
+    rate::Float64
+    duration::D
+    ill_at_start::Float64
+    function EpisodicIllness(rate::Real, duration; ill_at_start::Real = 0.0)
+        (isfinite(rate) && rate >= 0) ||
+            throw(ArgumentError("the rate of other illness must be finite and not negative"))
+        0 <= ill_at_start <= 1 || throw(ArgumentError("ill_at_start must be between 0 and 1"))
+        _check_duration(duration)
+        return new{typeof(duration)}(Float64(rate), duration, Float64(ill_at_start))
+    end
+end
+
+_check_duration(d::Real) = (isfinite(d) && d >= 0) ||
+    throw(ArgumentError("the duration of other illness must be finite and not negative"))
+_check_duration(d::UnivariateDistribution) = minimum(d) >= 0 ||
+    throw(ArgumentError("the duration of other illness must not be negative"))
+_check_duration(d) = throw(ArgumentError("the duration of other illness must be a number or a distribution"))
+
+_draw_duration(d::Real, rng) = Float64(d)
+_draw_duration(d::UnivariateDistribution, rng) = Float64(rand(rng, d))
+
+function other_illness_episodes(illness::EpisodicIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
+    episodes = Tuple{Float64, Float64}[]
+    onset = rand(rng) < illness.ill_at_start ? 0.0 : _next_onset(illness, rng, 0.0)
+    while onset <= stop
+        recovery = onset + _draw_duration(illness.duration, rng)
+        recovery >= start && push!(episodes, (onset, recovery))
+        onset = _next_onset(illness, rng, recovery)
+    end
+    return episodes
+end
+
+_next_onset(illness::EpisodicIllness, rng, well_from) =
+    illness.rate > 0 ? well_from + randexp(rng) / illness.rate : Inf
+
+other_illness_times(illness::EpisodicIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real) =
+    [onset for (onset, _) in other_illness_episodes(illness, rng, person, vaccinated, start, stop) if onset >= start]
+
 _other_illness(rate::Real) = RecurrentIllness(rate)
 _other_illness(illness::AbstractOtherIllness) = illness
+
+"""
+    AbstractTestTiming
+
+Supertype of the ways in which illness leads to tests in
+[`test_negative_data`](@ref). A new way subtypes it and adds a method of
+[`illness_tests`](@ref).
+"""
+abstract type AbstractTestTiming end
+
+"""
+    TestAtOnset()
+
+Each illness leads to one test at its onset, with the probability that
+`care_seeking` gives in [`test_negative_data`](@ref).
+"""
+struct TestAtOnset <: AbstractTestTiming end
+
+"""
+    DailyTesting(; until = :recovery_time)
+
+A person is tested on each day of illness, with the probability that
+`care_seeking` gives in [`test_negative_data`](@ref) for each day. The days
+are counted from the onset of illness: an illness that lasts `d` days gives
+`ceil(d)` chances of a test, and one that ends at its onset gives one. A
+person ill from several causes at once is tested at most once a day. The cause
+of a test is the infection under study if illness with it covers the time of
+the test, and another cause otherwise. Illness with the infection under study
+lasts until the time in the column `until` of the table. Illness from other
+causes lasts as [`other_illness_episodes`](@ref) draws it.
+"""
+struct DailyTesting <: AbstractTestTiming
+    until::Symbol
+end
+
+DailyTesting(; until::Symbol = :recovery_time) = DailyTesting(until)
+
+"""
+    illness_tests(timing, rng, person, illnesses, seeks_care, stop) -> Vector
+
+Draw the tests of one person up to `stop` as `(time, cause)` pairs, `cause`
+being `true` for a test of illness with the infection under study.
+`illnesses` lists the illnesses of the person as `(onset, recovery, cause)`
+triples, with the illness from the infection under study ending at its onset.
+`seeks_care(cause)` draws whether one chance of a test of illness of that
+cause is taken, from a generator of the person kept for that cause. `rng` is
+a generator of the person alone, for any other draw the timing makes, and
+`person` is their row in the table. Every [`AbstractTestTiming`](@ref)
+defines this method.
+"""
+function illness_tests end
+
+function illness_tests(::TestAtOnset, rng::AbstractRNG, person, illnesses, seeks_care, stop::Real)
+    tests = Tuple{Float64, Bool}[]
+    for (onset, _, cause) in illnesses
+        seeks_care(cause) && onset <= stop && push!(tests, (onset, cause))
+    end
+    return tests
+end
+
+function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses, seeks_care, stop::Real)
+    spells = sort!(
+        [
+            (onset, cause ? _recovery(person, timing.until, onset) : max(recovery, onset), cause)
+                for (onset, recovery, cause) in illnesses
+        ]; by = first
+    )
+    tests = Tuple{Float64, Bool}[]
+    i = 1
+    while i <= length(spells)
+        # Illnesses that overlap are one spell of illness, tested once a day.
+        onset, recovery = spells[i][1], spells[i][2]
+        j = i
+        while j < length(spells) && spells[j + 1][1] < recovery
+            j += 1
+            recovery = max(recovery, spells[j][2])
+        end
+        t = onset
+        while t <= stop && (t < recovery || t == onset)
+            cause = any(s -> s[3] && s[1] <= t && (t < s[2] || t == s[1]), view(spells, i:j))
+            seeks_care(cause) && push!(tests, (t, cause))
+            t += 1
+        end
+        i = j + 1
+    end
+    return tests
+end
+
+function _recovery(person, column, onset)
+    r = Tables.getcolumn(person, column)
+    return ismissing(r) || isnan(r) ? onset : max(Float64(r), onset)
+end
+
+"""
+    AbstractDiagnosticTest
+
+Supertype of the tests in [`test_negative_data`](@ref), which decide whether
+a test is positive. A new test subtypes it and adds a method of
+[`tests_positive`](@ref).
+"""
+abstract type AbstractDiagnosticTest end
+
+"""
+    CauseOfIllness()
+
+A test is positive when the illness tested is caused by the infection under
+study, and negative when it has another cause.
+"""
+struct CauseOfIllness <: AbstractDiagnosticTest end
+
+"""
+    InfectionAtTest(; from = :infection_time, until = :recovery_time)
+
+A test is positive when the person is infected at the time of the test, from
+the time in the column `from` until the time in the column `until` of the
+table. Illness from another cause is then positive in a person who is infected
+at the same time, and illness with the infection under study is negative once
+the person has recovered.
+"""
+struct InfectionAtTest <: AbstractDiagnosticTest
+    from::Symbol
+    until::Symbol
+end
+
+InfectionAtTest(; from::Symbol = :infection_time, until::Symbol = :recovery_time) =
+    InfectionAtTest(from, until)
+
+"""
+    tests_positive(test, rng, person, cause, time) -> Bool
+
+Whether `test` is positive for one test of the person whose row is `person`,
+of illness from the infection under study if `cause` is `true` and from
+another cause otherwise, at `time`. `rng` is a generator of the person alone,
+for a test whose result is random, such as one that misses some infections.
+Every [`AbstractDiagnosticTest`](@ref) defines this method.
+"""
+function tests_positive end
+
+tests_positive(::CauseOfIllness, rng::AbstractRNG, person, cause::Bool, time::Real) = cause
+
+function tests_positive(test::InfectionAtTest, rng::AbstractRNG, person, cause::Bool, time::Real)
+    from, until = Tables.getcolumn(person, test.from), Tables.getcolumn(person, test.until)
+    (ismissing(from) || ismissing(until)) && return false
+    return from <= time < until
+end
 
 """
     test_negative_data(rng, table; vaccinated = :vaccinated,
                        event_time = :event_time, start = 0.0, stop,
                        other_illness, care_seeking = 1.0,
+                       testing = TestAtOnset(), test = CauseOfIllness(),
                        exclude = nothing, columns = (), id = :id)
 
-The data of a test-negative study: one row per illness tested between `start`
-and `stop`, with the columns `person` (the row of the person in `table`),
-`time` (the time of the test), `vaccinated` and `test_positive`. `columns`
-names further columns of `table` to keep, such as the cluster of each person.
+The data of a test-negative study: one row per test between `start` and
+`stop`, with the columns `person` (the row of the person in `table`), `time`
+(the time of the test), `vaccinated` and `test_positive`. `columns` names
+further columns of `table` to keep, such as the cluster of each person.
 
 `table` has one row per person in the population, in any form Tables.jl reads.
 `vaccinated` names the column that is `true` for vaccinated people. `event_time`
-names the time of illness with the infection under study (`missing` or `NaN`
-for none), which is the `time` of a test-positive row. Illness from other
-causes tests negative. It is drawn for each person from `other_illness`: an
-[`AbstractOtherIllness`](@ref), or a number for a [`RecurrentIllness`](@ref)
-at that constant rate, as in Lewnard et al. (2018).
-Each illness leads to a test with probability `care_seeking`: a number, or a
-function of vaccination status, of vaccination status and cause of illness
-(`true` for the infection under study, `false` for another cause), or of
-vaccination status, cause of illness and the row of the person.
+names the onset of illness with the infection under study (`missing` or `NaN`
+for none). Illness from other causes is drawn for each person from
+`other_illness`: an [`AbstractOtherIllness`](@ref), or a number for a
+[`RecurrentIllness`](@ref) at that constant rate, as in Lewnard et al. (2018).
 
-Each person draws their illnesses and their care seeking from a generator of
-their own, seeded from one number drawn from `rng` and the value of the column
-`id`, or the row number when `table` has no such column. That column must
-hold a different value for each person kept, with none missing. Two calls from copies
-of the same `rng` then give a person the same illnesses and the same care
-seeking, whatever changes for other people, such as an infection prevented in
-one scenario. Scenarios that differ only in `care_seeking` share their
+`testing`, an [`AbstractTestTiming`](@ref), says when illness leads to tests:
+[`TestAtOnset`](@ref), one test at the onset of each illness, or
+[`DailyTesting`](@ref), a test on each day of illness. Each chance of a test is
+taken with probability `care_seeking`: a number, or a function of vaccination
+status, of vaccination status and cause of illness (`true` for the infection
+under study, `false` for another cause), or of vaccination status, cause of
+illness and the row of the person. `test`, an [`AbstractDiagnosticTest`](@ref),
+says which tests are positive: with [`CauseOfIllness`](@ref) those of illness
+with the infection under study, with [`InfectionAtTest`](@ref) those of a
+person infected at the time.
+
+Each person draws their illnesses, their care seeking and their test results
+from generators of their own, seeded from one number drawn from `rng`, the
+value of the column `id`, or the row number when `table` has no such column,
+and the purpose of the draw. That column must hold a different value for each
+person kept, with none missing. Two calls from copies of the same `rng` then
+give a person the same illnesses and the same care seeking, whatever changes
+for other people, such as an infection prevented in one scenario. Scenarios
+that differ only in `care_seeking`, `testing` or `test` share their
 illnesses.
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
         event_time::Symbol = :event_time, start::Real = 0.0, stop::Real,
         other_illness, care_seeking = 1.0,
+        testing::AbstractTestTiming = TestAtOnset(),
+        test::AbstractDiagnosticTest = CauseOfIllness(),
         exclude::Union{Nothing, Symbol} = nothing, columns = (), id::Symbol = :id
     )
     stop > start || throw(ArgumentError("stop must be after start"))
@@ -165,13 +382,7 @@ function test_negative_data(
     end
     person_out, time_out, vaccinated_out, positive = Int[], Float64[], Bool[], Bool[]
     rows = Any[]
-    function add!(i, row, t, v, is_positive)
-        push!(person_out, i)
-        push!(time_out, t)
-        push!(vaccinated_out, v)
-        push!(positive, is_positive)
-        return push!(rows, row)
-    end
+    illnesses = Tuple{Float64, Float64, Bool}[]
     seed = _stream_seed(rng)
     has_id = id in Tables.columnnames(Tables.columns(table))
     seen = Set{Any}()
@@ -187,13 +398,25 @@ function test_negative_data(
         push!(seen, key)
         v = Tables.getcolumn(row, vaccinated) === true
         t = Tables.getcolumn(row, event_time)
-        if !ismissing(t) && !isnan(t) && start <= t <= stop &&
-                rand(_stream(seed, key, :infection_care)) < seeks_care(v, true, row)
-            add!(i, row, t, v, true)
+        empty!(illnesses)
+        if !ismissing(t) && isfinite(t)
+            push!(illnesses, (t, t, true))
         end
-        care = _stream(seed, key, :other_care)
-        for s in other_illness_times(illness, _stream(seed, key, :other_illness), row, v, start, stop)
-            rand(care) < seeks_care(v, false, row) && add!(i, row, s, v, false)
+        for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, v, start, stop)
+            push!(illnesses, (onset, recovery, false))
+        end
+        # Care seeking for each cause, and test results, from streams of their
+        # own: a change in one leaves the draws of the others as they were.
+        infection_care, other_care = _stream(seed, key, :infection_care), _stream(seed, key, :other_care)
+        seeks(cause) = rand(cause ? infection_care : other_care) < seeks_care(v, cause, row)
+        results = _stream(seed, key, :test_result)
+        for (s, cause) in illness_tests(testing, _stream(seed, key, :test_timing), row, illnesses, seeks, stop)
+            start <= s <= stop || continue
+            push!(person_out, i)
+            push!(time_out, s)
+            push!(vaccinated_out, v)
+            push!(positive, tests_positive(test, results, row, cause, s))
+            push!(rows, row)
         end
     end
     data = DataFrame(

@@ -182,6 +182,185 @@ end
     @test count(data.test_positive) < nrow(data)
 end
 
+@testset "illness that lasts" begin
+    @test_throws ArgumentError EpisodicIllness(-0.1, 10.0)
+    @test_throws ArgumentError EpisodicIllness(0.1, -1.0)
+    @test_throws ArgumentError EpisodicIllness(0.1, Normal(10, 1))
+    @test_throws ArgumentError EpisodicIllness(0.1, "ten days")
+    @test_throws ArgumentError EpisodicIllness(0.1, 10.0; ill_at_start = 1.5)
+    rng = StableRNG(11)
+    episodes(illness, start, stop) =
+        [InterventionStudies.other_illness_episodes(illness, rng, nothing, false, start, stop) for _ in 1:20_000]
+
+    # Well spells last 1 / rate and illnesses `duration` on average, so the
+    # share ill approaches rate * d / (1 + rate * d).
+    illness = EpisodicIllness(0.02, Poisson(10))
+    ill_on(day) = mean(e -> any(((a, b),) -> a <= day < b, e), episodes(illness, 0.0, 400.0))
+    @test ill_on(300.0) ≈ 0.2 / 1.2 atol = 0.01
+    @test all(e -> issorted(first.(e)) && all(((a, b),) -> b >= a, e), episodes(illness, 0.0, 100.0))
+
+    # Everyone ill at the start, for a fixed duration, and never again.
+    start_only = episodes(EpisodicIllness(0.0, 10.0; ill_at_start = 1.0), 0.0, 50.0)
+    @test all(==([(0.0, 10.0)]), start_only)
+    # An illness overlapping the window is kept, its onset is not a time in it.
+    @test all(==([(0.0, 10.0)]), episodes(EpisodicIllness(0.0, 10.0; ill_at_start = 1.0), 5.0, 50.0))
+    @test all(isempty, episodes(EpisodicIllness(0.0, 10.0; ill_at_start = 1.0), 11.0, 50.0))
+    @test all(
+        isempty,
+        InterventionStudies.other_illness_times(EpisodicIllness(0.0, 10.0; ill_at_start = 1.0), rng, nothing, false, 5.0, 50.0)
+    )
+    # Illnesses without duration start at rate 0.05 over 20 days.
+    @test mean(
+        InterventionStudies.other_illness_count(EpisodicIllness(0.05, 0.0), rng, nothing, false, 10.0, 30.0)
+            for _ in 1:20_000
+    ) ≈ 1.0 atol = 0.02
+
+    # Illness without a duration of its own ends at its onset.
+    @test all(
+        e -> all(((a, b),) -> a == b && 10.0 <= a <= 20.0, e), episodes(RecurrentIllness(0.1), 10.0, 20.0)
+    )
+end
+
+@testset "daily testing" begin
+    rng = StableRNG(12)
+    tests(timing, illnesses, p; person = (recovery_time = 7.0,), stop = 100.0) =
+        InterventionStudies.illness_tests(timing, rng, person, illnesses, cause -> rand(rng) < p, stop)
+
+    # One test at the onset of each illness.
+    @test tests(TestAtOnset(), [(2.0, 9.0, true), (20.5, 30.0, false)], 1.0) == [(2.0, true), (20.5, false)]
+
+    # A test on each day of illness: days 2 to 6 of illness with the infection
+    # under study, which lasts until the recovery time in the table, and the
+    # first days of another illness starting at 20.5 and lasting 2.5 days.
+    @test tests(DailyTesting(), [(2.0, 2.0, true), (20.5, 23.0, false)], 1.0) ==
+        [(2.0, true), (3.0, true), (4.0, true), (5.0, true), (6.0, true), (20.5, false), (21.5, false), (22.5, false)]
+    # The column of the recovery time is named by `until`, and a test is
+    # never after `stop`.
+    @test tests(DailyTesting(until = :r), [(2.0, 2.0, true)], 1.0; person = (r = 4.5,), stop = 3.5) ==
+        [(2.0, true), (3.0, true)]
+    # Without a recovery time, illness with the infection gives one chance.
+    @test tests(DailyTesting(), [(2.0, 2.0, true)], 1.0; person = (recovery_time = NaN,)) == [(2.0, true)]
+    @test tests(DailyTesting(), [(2.0, 2.0, true)], 1.0; person = (recovery_time = missing,)) == [(2.0, true)]
+    @test tests(DailyTesting(), [(1.0, 8.0, false), (2.0, 2.0, true)], 1.0; person = (recovery_time = NaN,)) ==
+        [(1.0, false), (2.0, true), (3.0, false), (4.0, false), (5.0, false), (6.0, false), (7.0, false)]
+    # An illness that ends at its onset gives one chance of a test.
+    @test tests(DailyTesting(), [(20.5, 20.5, false)], 1.0) == [(20.5, false)]
+    # Overlapping illnesses are tested once a day, with the cause of the day.
+    @test tests(DailyTesting(), [(5.5, 5.5, true), (3.0, 8.0, false)], 1.0; person = (recovery_time = 9.2,)) ==
+        [(3.0, false), (4.0, false), (5.0, false), (6.0, true), (7.0, true), (8.0, true), (9.0, true)]
+
+    # The chance of a test over an illness of d days is 1 - (1 - p)^d.
+    p, d = 0.1, 10.0
+    ever = mean(!isempty(tests(DailyTesting(), [(0.0, d, false)], p)) for _ in 1:20_000)
+    @test ever ≈ 1 - (1 - p)^d atol = 0.01
+
+    # In the data, each person is tested daily while ill, with the infection
+    # under study until their recovery time.
+    n = 20_000
+    table = DataFrame(
+        vaccinated = rand(rng, n) .< 0.5, event_time = fill(NaN, n), recovery_time = fill(NaN, n)
+    )
+    table.event_time[1:5000] .= 10.0
+    table.recovery_time[1:5000] .= 15.0
+    data = test_negative_data(
+        rng, table; stop = 60.0, other_illness = EpisodicIllness(0.0, 5.0),
+        testing = DailyTesting(), care_seeking = 0.2
+    )
+    @test all(data.test_positive .== (data.person .<= 5000))
+    @test all(in((10.0, 11.0, 12.0, 13.0, 14.0)), data.time)
+    @test length(unique(data.person)) / 5000 ≈ 1 - 0.8^5 atol = 0.02
+end
+
+# A test written outside the package that misses some illness with the
+# infection under study.
+struct ImperfectTest <: AbstractDiagnosticTest
+    sensitivity::Float64
+end
+
+InterventionStudies.tests_positive(test::ImperfectTest, rng, person, cause, time) =
+    cause && rand(rng) < test.sensitivity
+
+@testset "a test that detects current infection" begin
+    rng = StableRNG(13)
+    person = (infection_time = 4.0, recovery_time = 10.0)
+    infected = InfectionAtTest()
+    @test !InterventionStudies.tests_positive(infected, rng, person, false, 3.9)
+    @test InterventionStudies.tests_positive(infected, rng, person, false, 4.0)
+    @test InterventionStudies.tests_positive(infected, rng, person, false, 9.9)
+    @test !InterventionStudies.tests_positive(infected, rng, person, true, 10.0)
+    @test !InterventionStudies.tests_positive(infected, rng, (infection_time = missing, recovery_time = missing), false, 5.0)
+    @test InterventionStudies.tests_positive(CauseOfIllness(), rng, person, true, 20.0)
+    @test !InterventionStudies.tests_positive(CauseOfIllness(), rng, person, false, 5.0)
+
+    # Everyone is ill from another cause from day 0 to 20, and the first half
+    # are infected, without illness, from day 5 to 12. Their tests on those
+    # days are positive under InfectionAtTest, and all negative by cause.
+    n = 2000
+    table = DataFrame(
+        vaccinated = falses(n), event_time = fill(NaN, n),
+        infection_time = [i <= 1000 ? 5.0 : NaN for i in 1:n], recovery_time = fill(12.0, n)
+    )
+    illness = EpisodicIllness(0.0, 20.0; ill_at_start = 1.0)
+    data = test_negative_data(
+        rng, table; stop = 30.0, other_illness = illness, testing = DailyTesting(),
+        test = InfectionAtTest()
+    )
+    @test nrow(data) == 20n
+    @test data.test_positive == ((data.person .<= 1000) .& (5.0 .<= data.time .< 12.0))
+    by_cause = test_negative_data(rng, table; stop = 30.0, other_illness = illness, testing = DailyTesting())
+    @test !any(by_cause.test_positive)
+
+    table.event_time = table.infection_time
+    imperfect = test_negative_data(rng, table; stop = 30.0, other_illness = 0.0, test = ImperfectTest(0.7))
+    @test nrow(imperfect) == 1000
+    @test mean(imperfect.test_positive) ≈ 0.7 atol = 0.05
+end
+
+# A timing written outside the package that records the illnesses it is
+# given and tests as another timing does.
+struct RecordedTiming{T <: AbstractTestTiming} <: AbstractTestTiming
+    timing::T
+    illnesses::Dict{Int, Vector{Tuple{Float64, Float64, Bool}}}
+end
+
+RecordedTiming(timing) = RecordedTiming(timing, Dict{Int, Vector{Tuple{Float64, Float64, Bool}}}())
+
+function InterventionStudies.illness_tests(r::RecordedTiming, rng, person, illnesses, seeks_care, stop)
+    r.illnesses[person.id] = copy(illnesses)
+    return InterventionStudies.illness_tests(r.timing, rng, person, illnesses, seeks_care, stop)
+end
+
+@testset "the testing setting leaves each person's illnesses unchanged" begin
+    n = 600
+    infected = [i % 3 == 0 for i in 1:n]
+    table = DataFrame(
+        id = 1:n, vaccinated = isodd.(1:n), event_time = [x ? 10.0 : NaN for x in infected],
+        infection_time = [x ? 8.0 : NaN for x in infected], recovery_time = [x ? 16.0 : NaN for x in infected]
+    )
+    illness = EpisodicIllness(0.05, Poisson(4); ill_at_start = 0.1)
+    function setting(table, timing; kwargs...)
+        recorded = RecordedTiming(timing)
+        data = test_negative_data(
+            StableRNG(21), table; stop = 60.0, other_illness = illness, testing = recorded,
+            columns = (:id,), kwargs...
+        )
+        return recorded.illnesses, data
+    end
+    at_onset, onset_data = setting(table, TestAtOnset())
+    daily, daily_data = setting(table, DailyTesting(); care_seeking = 0.3, test = InfectionAtTest())
+    imperfect, _ = setting(table, DailyTesting(); care_seeking = (v, cause) -> cause ? 0.9 : 0.2, test = ImperfectTest(0.5))
+    @test sum(e -> count(!last, e), values(at_onset)) > n
+    @test nrow(daily_data) != nrow(onset_data)
+    @test daily == at_onset
+    @test imperfect == at_onset
+
+    # Nor do the tests of a person depend on the other people in the table.
+    tests_of(d) = Dict(first(g.id) => sort(collect(zip(g.time, g.test_positive))) for g in groupby(d, :id))
+    _, half_data = setting(table[1:2:end, :], DailyTesting(); care_seeking = 0.3, test = InfectionAtTest())
+    all_tests = tests_of(daily_data)
+    @test all(all_tests[id] == tests for (id, tests) in tests_of(half_data))
+end
+
 @testset "sample_participants" begin
     rng = StableRNG(1)
     data = DataFrame(id = 1:100, test_positive = vcat(fill(true, 30), fill(false, 70)))
