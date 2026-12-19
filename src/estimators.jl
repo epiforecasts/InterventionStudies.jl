@@ -17,6 +17,18 @@ in the hazard of infection, and more so the higher the attack rate.
 struct AttackRateRatio <: AbstractEstimator end
 
 """
+    ScoreAttackRateRatio()
+
+Efficacy as one minus the ratio of attack rates (intervention over control), as
+for [`AttackRateRatio`](@ref), with the score interval for a ratio of two
+proportions (Miettinen and Nurminen). The interval is defined when one arm has no
+cases: it is `(1 - upper ratio, 1)` with no cases in the intervention arm, and
+`(-Inf, 1 - lower ratio)` with none in the control arm. It is `NaN` only when
+neither arm has cases.
+"""
+struct ScoreAttackRateRatio <: AbstractEstimator end
+
+"""
     CumulativeHazardRatio()
 
 Efficacy as one minus the ratio of cumulative hazards, `log(1 - a)` for an
@@ -31,20 +43,21 @@ struct CumulativeHazardRatio <: AbstractEstimator end
 
 Estimate efficacy from the cases and participants of each arm. Returns a named
 tuple `(effect, lower, upper)`, with the interval at `level`. The interval is
-`NaN` when an arm has no cases, and for [`CumulativeHazardRatio`](@ref) also
+`NaN` when an arm has no cases, except for [`ScoreAttackRateRatio`](@ref), and for [`CumulativeHazardRatio`](@ref) also
 when every participant in an arm is a case.
 """
 function estimate_effect end
 
 """
-    estimate_effect(estimator::Union{AttackRateRatio, CumulativeHazardRatio}, data; level = 0.95)
+    estimate_effect(estimator::Union{AttackRateRatio, ScoreAttackRateRatio, CumulativeHazardRatio}, data; level = 0.95)
 
 Estimate efficacy from analysis data with the columns `arm` and `event`, as
 [`trial_data`](@ref) returns, by counting the cases and participants of each
 arm.
 """
 function estimate_effect(
-        est::Union{AttackRateRatio, CumulativeHazardRatio}, data; level::Real = 0.95
+        est::Union{AttackRateRatio, ScoreAttackRateRatio, CumulativeHazardRatio}, data;
+        level::Real = 0.95
     )
     return estimate_effect(est, arm_counts(data; outcome = :event); level)
 end
@@ -55,22 +68,45 @@ function estimate_effect(
     return _effect_interval(log_ratio_se(est, c)..., level)
 end
 
-"""
-    log_ratio_se(estimator, data) -> (log_ratio, se)
+function estimate_effect(::ScoreAttackRateRatio, c::ArmCounts; level::Real = 0.95)
+    0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
+    z = quantile(Normal(), (1 + level) / 2)
+    x1, n1, x0, n0 = c.cases_intervention, c.n_intervention, c.cases_control, c.n_control
+    ratio = (x1 / n1) / (x0 / n0)
+    effect = 1 - ratio
+    x1 + x0 == 0 && return (effect = effect, lower = NaN, upper = NaN)
+    lower_ratio = x1 == 0 ? 0.0 : _score_ratio_limit(c, 0.0, isfinite(ratio) ? ratio : 1.0, z)
+    upper_ratio = x0 == 0 ? Inf : _score_ratio_limit(c, ratio, max(2 * ratio, 1.0), -z)
+    return (effect = effect, lower = 1 - upper_ratio, upper = 1 - lower_ratio)
+end
 
-The estimate of `estimator` on `data` as the log of the ratio of intervention
-over control, with its standard error, for pooling estimates as
-[`InverseVarianceMeta`](@ref) does. With [`AttackRateRatio`](@ref) or
-[`CoxHazardRatio`](@ref), an arm without cases gives a log ratio of `-Inf`
-(the intervention arm) or `Inf` (the control arm) and an infinite standard
-error. The log ratio is `NaN` where the data give no estimate, such as when
-neither arm has cases. Its standard error is then `NaN` or infinite. Test
-both with `isfinite` before using them. An estimator written outside the
-package defines a method to be pooled; without one,
-[`InverseVarianceMeta`](@ref) throws an `ArgumentError`.
-"""
-function log_ratio_se(estimator::AbstractEstimator, data)
-    throw(ArgumentError("$(typeof(estimator)) does not give a log ratio and standard error"))
+# Score statistic for the ratio `theta` of attack rates, with the attack rates
+# at their maximum likelihood estimates under that ratio.
+function _score_ratio_stat(c::ArmCounts, theta)
+    x1, n1, x0, n0 = c.cases_intervention, c.n_intervention, c.cases_control, c.n_control
+    b = n1 * theta + x1 + n0 + x0 * theta
+    p0 = 2 * (x1 + x0) / (b + sqrt(max(b^2 - 4 * (n1 + n0) * theta * (x1 + x0), 0.0)))
+    p1 = theta * p0
+    variance = p1 * (1 - p1) / n1 + theta^2 * p0 * (1 - p0) / n0
+    return (x1 / n1 - theta * x0 / n0) / sqrt(variance)
+end
+
+# The ratio in `[lo, hi]` at which the score statistic, which falls as the
+# ratio rises, equals `target`; `hi` is doubled until it lies beyond it.
+function _score_ratio_limit(c::ArmCounts, lo, hi, target)
+    while _score_ratio_stat(c, hi) > target
+        lo = hi
+        hi *= 2
+    end
+    for _ in 1:200
+        mid = (lo + hi) / 2
+        if _score_ratio_stat(c, mid) > target
+            lo = mid
+        else
+            hi = mid
+        end
+    end
+    return (lo + hi) / 2
 end
 
 log_ratio_se(est::Union{AttackRateRatio, CumulativeHazardRatio}, data) =

@@ -5,6 +5,7 @@ using Test
     include("test_trial_data.jl")
     include("test_arm_counts.jl")
     include("test_estimators.jl")
+    include("test_score_attack_rate_ratio.jl")
     include("test_conditional_logistic.jl")
     include("test_cox.jl")
     include("test_interval_censored.jl")
