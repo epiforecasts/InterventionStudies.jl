@@ -221,6 +221,8 @@ DataFrame(
 
 Both frailties widen the interval compared with the model without one. `cox_frailty_loglikelihood` takes `strata` and `entry` like the other likelihoods.
 
+For a trial with many clusters, [`InterventionStudies.loglikelihood_gradient!`](@ref) gives the gradient of `ℓ` far faster than automatic differentiation can, for a quasi-Newton optimiser such as `LBFGS` in place of `Newton()`. A gamma frailty needs no Hessian to find its variance. For the standard error, the Jacobian of that gradient by ForwardDiff.jl gives the Hessian once, at the maximum.
+
 In Turing.jl the log frailties and the variance are parameters of the model, and the posterior integrates the frailties out. The log density of the frailties enters through `@addlogprob!`; with a flat prior on the log frailties it is their only prior.
 
 ```@example fitting
