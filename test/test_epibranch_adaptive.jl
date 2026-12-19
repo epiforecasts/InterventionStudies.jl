@@ -163,3 +163,34 @@ end
     @test sum(data.event[data.arm .== "intervention"]) == 0
     @test sum(data.event[data.arm .== "control"]) > 20
 end
+
+@testset "adaptive trials with an event and a follow-up length" begin
+    model = ModelSpec(
+        HouseholdProcess(
+            ones(Int, 5000), Exponential(1.0);
+            introductions = IntroductionHazard(rate = 0.002, until = 200.0)
+        );
+        progression = [
+            Transition(:onset; from = :infection, delay = 2.0, probability = 0.5),
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    vaccine(when) = MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6)
+    design = AdaptiveTrial(; enrolment_rate = 20, enrolment_end = 60)
+    infection = simulate_trial(StableRNG(1), model, design, vaccine; end_of_follow_up = 150)
+    onset = simulate_trial(StableRNG(1), model, design, vaccine; end_of_follow_up = 150, event = :onset)
+    @test 0 < sum(onset.data.event) < sum(infection.data.event)
+
+    onsets = Dict(
+        ind.id => ind.state[:onset_time]
+            for ind in individuals(onset.state) if haskey(ind.state, :onset_time)
+    )
+    @test all(t -> t in values(onsets), onset.data.time[onset.data.event])
+
+    fixed = AdaptiveTrial(; enrolment_rate = 20, enrolment_end = 60, follow_up = 30)
+    data = simulate_trial(StableRNG(1), model, fixed, vaccine; end_of_follow_up = 150, event = :onset).data
+    length_of_follow_up = data.time .- data.enrolment
+    @test maximum(length_of_follow_up) <= 30
+    @test maximum(length_of_follow_up[.!data.event]) == 30
+    @test sum(data.event) < sum(onset.data.event)
+end

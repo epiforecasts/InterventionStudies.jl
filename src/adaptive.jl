@@ -233,14 +233,16 @@ end
 
 """
     AdaptiveTrial(; rule = FixedAllocation(), interval = 7, enrolment_rate,
-                  enrolment_end, count_from = 0)
+                  enrolment_end, count_from = 0, follow_up = Inf)
 
 An individually randomised trial with continuous enrolment, `enrolment_rate`
 participants a day (Poisson) until day `enrolment_end`, each receiving the
 intervention on enrolment. The probability of allocation to the intervention arm is set by `rule`
 and updated every `interval` days from the cases and person-time so far.
 Cases in the first `count_from` days after enrolment, while the intervention takes
-effect, are not counted, and those people are not followed further.
+effect, are not counted, and those people are not followed further. Each
+participant is followed for `follow_up` days after enrolment. Later cases are
+left out of the data and of the summaries the rule reads.
 Simulate with [`simulate_trial`](@ref).
 """
 struct AdaptiveTrial{R <: AbstractAllocationRule} <: AbstractDesign
@@ -249,21 +251,26 @@ struct AdaptiveTrial{R <: AbstractAllocationRule} <: AbstractDesign
     enrolment_rate::Float64
     enrolment_end::Int
     count_from::Int
+    follow_up::Float64
 end
 
 function AdaptiveTrial(;
         rule::AbstractAllocationRule = FixedAllocation(), interval::Integer = 7,
-        enrolment_rate::Real, enrolment_end::Integer, count_from::Integer = 0
+        enrolment_rate::Real, enrolment_end::Integer, count_from::Integer = 0,
+        follow_up::Real = Inf
     )
     interval >= 1 || throw(ArgumentError("interval must be at least 1"))
     enrolment_rate > 0 || throw(ArgumentError("enrolment_rate must be positive"))
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
-    return AdaptiveTrial(rule, interval, float(enrolment_rate), enrolment_end, count_from)
+    follow_up > count_from || throw(ArgumentError("follow_up must be longer than count_from"))
+    return AdaptiveTrial(
+        rule, interval, float(enrolment_rate), enrolment_end, count_from, float(follow_up)
+    )
 end
 
 """
     simulate_trial(rng, model, design::AdaptiveTrial, intervention;
-                   end_of_follow_up, kwargs...)
+                   end_of_follow_up, event = :infection, kwargs...)
 
 Simulate an [`AdaptiveTrial`](@ref) inside an outbreak of `model`, for a
 simulator that defines this method, as the EpiBranch.jl extension does for a
@@ -276,12 +283,13 @@ enrolment. The trial can therefore change the outbreak it runs in.
 `intervention` builds the intervention from a `(rng, individual)` callable that
 gives the time at which each person receives it, as for
 [`add_design`](@ref). The other keywords go to the simulator, such as
-`n_initial`.
+`n_initial`. `event` names the endpoint, as in [`trial_data`](@ref). A case is
+the time of that event, in the data and in the summaries the rule reads.
 
 Returns a named tuple. Its `data` are the trial data on calendar time, one row
 per participant, with the columns `arm`, `entry` (the day from which the
 participant's cases count), `time` (the day of their case or the end of
-follow-up), `event` and `enrolment`, for `CoxHazardRatio(entry = :entry)` or
+their follow-up), `event` and `enrolment`, for `CoxHazardRatio(entry = :entry)` or
 [`arm_counts`](@ref) with `outcome = :event`. Its `allocation` holds the
 probability of allocation to the intervention arm in force on each day from day
 0, and its `state` the simulation.
@@ -293,17 +301,17 @@ _empty_summary() = (
     person_time = (intervention = 0.0, control = 0.0), day = 0,
 )
 
-function _summary(treated, enrolment, case_day, day, count_from)
+function _summary(treated, enrolment, case_day, day, count_from, follow_up = Inf)
     cases = Dict(true => 0, false => 0)
     people = Dict(true => 0, false => 0)
     time = Dict(true => 0.0, false => 0.0)
     for i in eachindex(treated)
         start = enrolment[i] + count_from
-        stop = min(case_day[i], day)
+        stop = min(case_day[i], day, enrolment[i] + follow_up)
         stop > start || continue
         people[treated[i]] += 1
         time[treated[i]] += stop - start
-        cases[treated[i]] += case_day[i] <= day
+        cases[treated[i]] += case_day[i] <= stop
     end
     return (
         cases = (intervention = cases[true], control = cases[false]),

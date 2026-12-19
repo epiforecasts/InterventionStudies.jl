@@ -324,3 +324,29 @@ end
     @test_throws ArgumentError cases_needed(0.3; null_efficacy = 0.3)
     @test_throws ArgumentError cases_needed(1.0)
 end
+
+@testset "AllocatedClusters" begin
+    allocation = Dict(
+        "a" => (arm = :intervention, intervention_time = 0.0),
+        "b" => (arm = :control, intervention_time = Inf),
+    )
+    d = AllocatedClusters(; cluster = :village, allocation)
+    @test InterventionStudies.allocation_unit(d) == Clusters(:village)
+    rng = StableRNG(1)
+    @test InterventionStudies.assign(d, rng, "a") == allocation["a"]
+    @test InterventionStudies.assign(d, rng, "b") == allocation["b"]
+    @test_throws ArgumentError InterventionStudies.assign(d, rng, "c")
+    @test_throws ArgumentError InterventionStudies.assign(d, rng)
+    @test_throws ArgumentError AllocatedClusters(; allocation, coverage = 0)
+    @test_throws ArgumentError AllocatedClusters(; allocation = Dict("a" => :intervention))
+
+    table = DataFrame(
+        arm = ["intervention", "control"], cluster = ["a", "b"], eligible = [true, true],
+        event_time = [2.0, NaN],
+    )
+    @test trial_data(table, d; end_of_follow_up = 10.0) ==
+        trial_data(table, ClusterRandomised(; cluster = :village); end_of_follow_up = 10.0)
+
+    r = ClusterRandomised()
+    @test InterventionStudies.assign(r, StableRNG(2), "x") == InterventionStudies.assign(r, StableRNG(2))
+end

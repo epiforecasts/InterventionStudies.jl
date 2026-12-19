@@ -170,3 +170,44 @@ function assign(d::SteppedWedge, rng::AbstractRNG)
     step = rand(rng, 1:d.steps)
     return (arm = Symbol(:step_, step), intervention_time = crossover_time(d, step))
 end
+
+"""
+    AllocatedClusters(; cluster = :community, allocation, coverage = 1.0)
+
+A trial in which each cluster, named by the attribute `cluster`, has an
+allocation given in advance. `allocation` is a dictionary from the value of the
+attribute to a named tuple `(arm, intervention_time)`, such as
+`Dict("a" => (arm = :intervention, intervention_time = 0.0), "b" => (arm = :control, intervention_time = Inf))`.
+Every cluster of the population needs an entry. Each person is eligible with
+probability `coverage`. The analysis data are those of
+[`ClusterRandomised`](@ref).
+"""
+struct AllocatedClusters{A <: AbstractDict} <: AbstractDesign
+    cluster::Symbol
+    allocation::A
+    coverage::Float64
+    function AllocatedClusters(cluster, allocation::AbstractDict, coverage)
+        0 < coverage <= 1 ||
+            throw(ArgumentError("coverage must be above 0 and at most 1"))
+        for (key, a) in allocation
+            a isa NamedTuple && haskey(a, :arm) && haskey(a, :intervention_time) ||
+                throw(ArgumentError("the allocation of $key must be a named tuple (arm, intervention_time)"))
+        end
+        return new{typeof(allocation)}(cluster, allocation, Float64(coverage))
+    end
+end
+
+AllocatedClusters(; cluster::Symbol = :community, allocation::AbstractDict, coverage::Real = 1.0) =
+    AllocatedClusters(cluster, allocation, coverage)
+
+allocation_unit(d::AllocatedClusters) = Clusters(d.cluster)
+assign(d::AllocatedClusters, rng::AbstractRNG) =
+    throw(ArgumentError("AllocatedClusters allocates named clusters: call assign with the cluster"))
+function assign(d::AllocatedClusters, rng::AbstractRNG, unit)
+    haskey(d.allocation, unit) ||
+        throw(ArgumentError("no allocation for cluster $(repr(unit))"))
+    return d.allocation[unit]
+end
+receives_intervention(d::AllocatedClusters, allocation, rng::AbstractRNG) = rand(rng) < d.coverage
+analysis_data(table, d::AllocatedClusters; kwargs...) =
+    analysis_data(table, ClusterRandomised(; cluster = d.cluster); kwargs...)

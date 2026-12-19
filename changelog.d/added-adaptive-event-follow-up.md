@@ -1,0 +1,1 @@
+`simulate_trial` for an `AdaptiveTrial` takes `event`, as `trial_data` does, and the design takes `follow_up`, the days each participant is followed after enrolment. Both apply to the data and to the summaries the allocation rule reads.

@@ -52,3 +52,25 @@ end
     bad = DataFrame(arm = ["intervention", "control"], cluster = [1, 1], eligible = [true, true], event_time = [1.0, NaN])
     @test_throws ArgumentError permutation_test(rng, bad, design, ClusterRiskRatio(); allocation = :arm, end_of_follow_up = 2.0)
 end
+
+@testset "permutation test with every case in one arm" begin
+    cluster = repeat(1:6; inner = 20)
+    arm = [c <= 3 ? "intervention" : "control" for c in cluster]
+    event_time = [c >= 4 && i % 20 < 5 ? 5.0 : NaN for (i, c) in enumerate(cluster)]
+    table = DataFrame(; cluster, arm, event_time, eligible = true)
+    design = ClusterRandomised(; cluster = :cluster)
+    r = permutation_test(
+        StableRNG(1), table, design, AttackRateRatio();
+        allocation = :arm, end_of_follow_up = 30.0, n_permutations = 999
+    )
+    @test r.z == Inf
+    @test 0.05 < r.p_value < 0.15
+    none = DataFrame(table; copycols = true)
+    none.event_time .= NaN
+    r0 = permutation_test(
+        StableRNG(1), none, design, AttackRateRatio();
+        allocation = :arm, end_of_follow_up = 30.0, n_permutations = 99
+    )
+    @test r0.z == 0
+    @test r0.p_value == 1
+end
