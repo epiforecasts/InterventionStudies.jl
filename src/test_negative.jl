@@ -268,6 +268,54 @@ function sample_participants(
 end
 
 """
+    one_test_per_person(rng, data; person = :person, time = :time,
+                        test_positive = :test_positive)
+
+Keep one test of each person in `data`: their first positive test, or one of
+their negative tests drawn at random if none is positive. A person who tests
+negative and later positive is then a case. `data` is any table Tables.jl
+reads, as [`test_negative_data`](@ref) returns it, and `person` names the
+column that identifies each person, with none missing. The result is a
+`DataFrame` of the kept rows, in their original order.
+
+Each person draws the negative test they keep from a generator of their own,
+seeded from one number drawn from `rng` and their value of `person`. Two calls
+from copies of the same `rng` then keep the same test of a person, whatever
+the order of the rows and whatever the tests of other people.
+"""
+function one_test_per_person(
+        rng::AbstractRNG, data; person::Symbol = :person, time::Symbol = :time,
+        test_positive::Symbol = :test_positive
+    )
+    columns = Tables.columns(data)
+    ids = Tables.getcolumn(columns, person)
+    any(ismissing, ids) &&
+        throw(ArgumentError("the column named by `person` (`$person`) has missing values"))
+    times = Tables.getcolumn(columns, time)
+    positive = collect(Bool, Tables.getcolumn(columns, test_positive))
+    first_positive = Dict{eltype(ids), Int}()
+    negatives = Dict{eltype(ids), Vector{Int}}()
+    for i in eachindex(positive)
+        if positive[i]
+            j = get(first_positive, ids[i], 0)
+            (j == 0 || times[i] < times[j]) && (first_positive[ids[i]] = i)
+        else
+            push!(get!(negatives, ids[i], Int[]), i)
+        end
+    end
+    seed = _stream_seed(rng)
+    rows = collect(values(first_positive))
+    for (id, own) in negatives
+        haskey(first_positive, id) && continue
+        # In order of time, so that the test drawn does not depend on the order
+        # of the rows.
+        sort!(own; by = i -> times[i])
+        push!(rows, own[rand(_stream(seed, id, :kept_test), eachindex(own))])
+    end
+    return DataFrame(data)[sort!(rows), :]
+end
+
+"""
     match_test_negatives(rng, data; stratum, ratio = 1, person = nothing,
                          time = nothing, test_positive = :test_positive)
 
