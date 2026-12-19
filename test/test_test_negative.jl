@@ -380,6 +380,8 @@ end
     @test InterventionStudies.testing_times(TestAtOnset(), 2.0, 5.0, 0.0, 10.0) == [2.0]
     @test InterventionStudies.testing_times(TestEachDay(), 2.0, 5.5, 0.0, 10.0) == [2.0, 3.0, 4.0, 5.0]
     @test InterventionStudies.testing_times(TestEachDay(), 2.0, 5.5, 3.5, 4.5) == [4.0]
+    @test InterventionStudies.testing_times(TestEachDay(), 2.0, Inf, 0.0, 5.5) == [2.0, 3.0, 4.0, 5.0]
+    @test InterventionStudies.testing_times(TestEachDay(), 2.0, 1.0, 0.0, 10.0) == [2.0]
     @test isempty(InterventionStudies.testing_times(TestAtOnset(), 2.0, 5.0, 3.0, 10.0))
 
     n = 2000

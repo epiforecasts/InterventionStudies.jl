@@ -186,7 +186,10 @@ Test an illness at its onset and each day after it until it ends.
 struct TestEachDay <: AbstractTestingRule end
 
 function testing_times(::TestEachDay, onset, finish, start, stop)
-    days = onset .+ (0:floor(Int, finish - onset))
+    # An illness that has not ended (`Inf`) runs to `stop`, and one that ends
+    # before its onset is still tested at its onset.
+    last_day = isfinite(finish) ? finish - onset : stop - onset
+    days = onset .+ (0:max(0, floor(Int, last_day)))
     return Float64[t for t in days if start <= t <= stop]
 end
 
