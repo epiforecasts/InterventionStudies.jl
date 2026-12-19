@@ -117,13 +117,15 @@ function cases_needed(
         throw(ArgumentError("alpha and power must be between 0 and 1"))
     share(ve) = allocation * (1 - ve) / (allocation * (1 - ve) + 1 - allocation)
     null, alternative = share(null_efficacy), share(efficacy)
-    n = 0
-    while true
-        n += 1
+    function enough(n)
         critical = _critical_cases(n, null, alpha)
-        critical >= 0 && cdf(Binomial(n, alternative), critical) >= power && return n
+        return critical >= 0 && cdf(Binomial(n, alternative), critical) >= power
     end
-    return
+    n = 1
+    while !enough(n)
+        n += 1
+    end
+    return n
 end
 
 # The largest number of cases in the intervention arm at which the test
