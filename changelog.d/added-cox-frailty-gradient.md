@@ -1,1 +1,1 @@
-`InterventionStudies.loglikelihood_gradient!` has a method for the likelihood of `cox_frailty_loglikelihood`, giving the gradient in the log hazard ratio and the log frailties.
+`InterventionStudies.loglikelihood_gradient!` now has a method for the likelihood from `cox_frailty_loglikelihood`. It gives the gradient with respect to the log hazard ratio and the log frailties.
