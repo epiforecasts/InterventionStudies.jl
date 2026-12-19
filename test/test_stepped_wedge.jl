@@ -44,8 +44,6 @@ end
     )
     data = trial_data(table, design; end_of_follow_up = 40.0)
     @test isfinite(estimate_effect(CoxHazardRatio(entry = :entry), data).effect)
-    # Within a cluster everyone at risk on calendar time is in one arm, so the
-    # stratified partial likelihood carries no information on the effect.
     stratified = estimate_effect(CoxHazardRatio(entry = :entry, strata = :cluster), data)
     @test !isfinite(stratified.effect)
 end

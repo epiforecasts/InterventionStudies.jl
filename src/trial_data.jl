@@ -199,8 +199,7 @@ counts in neither arm, and the person is not followed further. The keywords
 cluster of each person. Follow-up runs from `start` to `end_of_follow_up`, or
 to `analysis_time` for an interim analysis. `columns` names further columns of
 `table` to keep, repeated on both rows of a person.
-Analyse the data with `CoxHazardRatio(entry = :entry)`. Strata by cluster leave no
-comparison, because everyone at risk in a cluster is in the same arm at any time.
+Analyse the data with `CoxHazardRatio(entry = :entry)`, without strata by cluster.
 """
 function analysis_data(
         table, design::SteppedWedge; event_time::Symbol = :event_time,
