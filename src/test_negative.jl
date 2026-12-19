@@ -114,11 +114,9 @@ end
 """
     other_illness_spells(illness, rng, person, vaccinated, start, stop) -> Vector
 
-Draw the spells of illness of one person from the other causes of `illness`
-as `(onset, end)` pairs in order of onset, with the arguments of
-[`other_illness_times`](@ref). The default gives each onset from
-`other_illness_times` a spell of no length. A kind of illness that lasts
-defines this method, returning the spells that overlap `start` to `stop`.
+The `(onset, end)` spells of one person that overlap `start` to `stop`, with
+the arguments of [`other_illness_times`](@ref). The default gives each onset
+a spell of no length.
 """
 function other_illness_spells(illness::AbstractOtherIllness, rng, person, vaccinated, start, stop)
     return [(t, t) for t in other_illness_times(illness, rng, person, vaccinated, start, stop)]
@@ -131,9 +129,8 @@ _draw_duration(duration, rng) = Float64(rand(rng, duration))
     LastingIllness(hazard, duration)
 
 Illness from other causes that recurs as [`RecurrentIllness`](@ref) does, at
-`hazard` per unit time from time 0, and lasts from each onset for `duration`:
-a number, or a distribution that `rand` draws a length from. Spells may
-overlap. Its [`other_illness_times`](@ref) are the onsets.
+`hazard` per unit time from time 0, and lasts for `duration`: a number, or a
+distribution that `rand` draws from.
 """
 struct LastingIllness{H, D} <: AbstractOtherIllness
     onsets::RecurrentIllness{H}
@@ -159,8 +156,7 @@ end
 """
     AbstractTestingRule
 
-Supertype of the rule that says on which days an ill person can be tested. A
-new kind subtypes it and adds a method of [`testing_times`](@ref).
+Supertype of rules for when an ill person is tested; see [`testing_times`](@ref).
 """
 abstract type AbstractTestingRule end
 
@@ -168,8 +164,7 @@ abstract type AbstractTestingRule end
     testing_times(rule, onset, finish, start, stop) -> Vector
 
 The times at which `rule` tests a spell of illness from `onset` to `finish`,
-within `start` to `stop`. Every [`AbstractTestingRule`](@ref) defines this
-method.
+within `start` to `stop`.
 """
 function testing_times end
 
@@ -186,9 +181,7 @@ testing_times(::TestAtOnset, onset, finish, start, stop) =
 """
     TestEachDay()
 
-Test an illness at its onset and each day after it until it ends. Each of
-these tests is made with the probability of `care_seeking` of
-[`test_negative_data`](@ref).
+Test an illness at its onset and each day after it until it ends.
 """
 struct TestEachDay <: AbstractTestingRule end
 
@@ -200,27 +193,22 @@ end
 """
     AbstractInfectionTest
 
-Supertype of the test that gives the result of each test in
-[`test_negative_data`](@ref). A new kind subtypes it and adds a method of
-[`test_positive`](@ref).
+Supertype of tests that give the result of each test; see [`test_positive`](@ref).
 """
 abstract type AbstractInfectionTest end
 
 """
     test_positive(test, person, time, infection_illness) -> Bool
 
-Whether `test` of the person given by the row `person` of the table at `time`
-is positive. `infection_illness` is `true` when the illness is that of the
-infection under study. Every [`AbstractInfectionTest`](@ref) defines this
-method.
+Whether `test` of the person (a row of the table) at `time` is positive.
+`infection_illness` is `true` for illness from the infection under study.
 """
 function test_positive end
 
 """
     CausalTest()
 
-A test that is positive exactly when the illness is caused by the infection
-under study.
+Positive exactly when the illness is from the infection under study.
 """
 struct CausalTest <: AbstractInfectionTest end
 
@@ -230,11 +218,10 @@ test_positive(::CausalTest, person, time, infection_illness) = infection_illness
     CurrentInfectionTest(; infected_from = :infection_time,
                          infected_until = :clearance_time)
 
-A test, such as PCR, that is positive while the person is infected whatever
-the cause of the illness, from `infected_from` to `infected_until`, both
-included. These name columns of the table given to
-[`test_negative_data`](@ref). A person with a missing or `NaN` start is never
-infected, and one with a missing or `NaN` end stays infected.
+Positive while the person is infected, from `infected_from` to
+`infected_until` (columns of the table, both included), whatever the cause of
+the illness. A missing or `NaN` start means never infected; a missing or `NaN`
+end means still infected.
 """
 struct CurrentInfectionTest <: AbstractInfectionTest
     infected_from::Symbol
@@ -307,8 +294,7 @@ function test_negative_data(
     stop > start || throw(ArgumentError("stop must be after start"))
     illness = _other_illness(other_illness)
     seeks_care = _care_seeking(care_seeking)
-    rule = testing
-    rule isa AbstractTestingRule ||
+    testing isa AbstractTestingRule ||
         throw(ArgumentError("testing must be an AbstractTestingRule"))
     test isa AbstractInfectionTest ||
         throw(ArgumentError("test must be an AbstractInfectionTest"))
@@ -349,15 +335,14 @@ function test_negative_data(
         if !_missing_time(t)
             finish = event_end === nothing ? t : coalesce(Tables.getcolumn(row, event_end), t)
             care = _stream(seed, key, :infection_care)
-            for s in testing_times(rule, t, finish, start, stop)
+            for s in testing_times(testing, t, finish, start, stop)
                 rand(care) < seeks_care(v, true, row) &&
                     add!(i, row, s, v, test_positive(test, row, s, true))
             end
         end
         care = _stream(seed, key, :other_care)
         spells = other_illness_spells(illness, _stream(seed, key, :other_illness), row, v, start, stop)
-        # Overlapping spells are tested once on a day.
-        times = unique!(sort!(reduce(vcat, (testing_times(rule, a, b, start, stop) for (a, b) in spells); init = Float64[])))
+        times = unique!(sort!(reduce(vcat, (testing_times(testing, a, b, start, stop) for (a, b) in spells); init = Float64[])))
         for s in times
             rand(care) < seeks_care(v, false, row) &&
                 add!(i, row, s, v, test_positive(test, row, s, false))
