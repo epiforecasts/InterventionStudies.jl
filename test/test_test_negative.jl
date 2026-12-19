@@ -374,3 +374,59 @@ end
     @test estimate_effect(AttackRateRatio(), cohort) == estimate_effect(AttackRateRatio(), by_hand)
     @test estimate_effect(AttackRateRatio(), cohort).effect ≈ 0.5 atol = 0.1
 end
+
+@testset "illness that lasts, tested on each day, with a test of current infection" begin
+    @test_throws ArgumentError LastingIllness(0.1, -1.0)
+    @test InterventionStudies.testing_times(TestAtOnset(), 2.0, 5.0, 0.0, 10.0) == [2.0]
+    @test InterventionStudies.testing_times(TestEachDay(), 2.0, 5.5, 0.0, 10.0) == [2.0, 3.0, 4.0, 5.0]
+    @test InterventionStudies.testing_times(TestEachDay(), 2.0, 5.5, 3.5, 4.5) == [4.0]
+    @test isempty(InterventionStudies.testing_times(TestAtOnset(), 2.0, 5.0, 3.0, 10.0))
+
+    n = 2000
+    rng = StableRNG(5)
+    table = DataFrame(
+        id = 1:n, vaccinated = fill(false, n), event_time = fill(NaN, n),
+        infection_time = fill(5.0, n), clearance_time = fill(10.0, n),
+    )
+    illness = LastingIllness(0.05, 4.0)
+    onset = test_negative_data(copy(rng), table; stop = 30.0, other_illness = illness)
+    daily = test_negative_data(
+        copy(rng), table; stop = 30.0, other_illness = illness, testing = TestEachDay()
+    )
+    # Testing on each day adds tests to the same illnesses.
+    @test issubset(Set(zip(onset.person, onset.time)), Set(zip(daily.person, daily.time)))
+    @test nrow(daily) > 3 * nrow(onset)
+    @test !any(daily.test_positive)
+    # A test of current infection is positive during the infection only, in people ill from another cause.
+    current = test_negative_data(
+        copy(rng), table; stop = 30.0, other_illness = illness, testing = TestEachDay(),
+        test = CurrentInfectionTest()
+    )
+    @test current.person == daily.person && current.time == daily.time
+    @test current.test_positive == (5.0 .<= current.time .<= 10.0)
+    @test any(current.test_positive) && !all(current.test_positive)
+
+    # Illness from the infection lasts until `event_end`; a test after clearance is negative.
+    infected = DataFrame(
+        vaccinated = [false], event_time = [8.0], event_end = [13.0],
+        infection_time = [5.0], clearance_time = [10.0],
+    )
+    data = test_negative_data(
+        rng, infected; stop = 30.0, other_illness = 0.0, testing = TestEachDay(),
+        event_end = :event_end, test = CurrentInfectionTest()
+    )
+    @test data.time == 8.0:1.0:13.0
+    @test data.test_positive == (data.time .<= 10.0)
+    data = test_negative_data(
+        rng, infected; stop = 30.0, other_illness = 0.0, testing = TestEachDay(),
+        event_end = :event_end
+    )
+    @test all(data.test_positive)
+
+    @test_throws ArgumentError test_negative_data(
+        rng, infected; stop = 30.0, other_illness = 0.0, testing = :daily
+    )
+    @test_throws ArgumentError test_negative_data(
+        rng, infected; stop = 30.0, other_illness = 0.0, event_end = :missing_column
+    )
+end
