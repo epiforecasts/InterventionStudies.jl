@@ -27,6 +27,32 @@ this recovers the efficacy of a leaky vaccine.
 struct CumulativeHazardRatio <: AbstractEstimator end
 
 """
+    IncidenceRateRatio(; entry = nothing)
+
+Efficacy as one minus the ratio of incidence rates, cases over person-time at
+risk, intervention over control, with a Wald interval on the log scale from
+the Poisson variance of the case counts. Under a constant hazard this recovers
+the efficacy of a leaky vaccine at any length of follow-up. For an
+all-or-nothing vaccine it exceeds the protected proportion, increasingly with
+the length of follow-up: the protected stay in the denominator while the
+unprotected become cases.
+
+The data have the columns `arm`, `time` and `event`, as [`trial_data`](@ref)
+returns them, and each row is at risk from the start of follow-up to its
+`time`. `entry` names a column of the time each row enters the risk set, for
+data in which follow-up starts at different times; a row is then at risk from
+`entry` to `time`. When the intervention arm has no cases the effect is 1,
+and when the control arm has none it is `-Inf`. The interval is `NaN` in both,
+as for [`AttackRateRatio`](@ref). All three are `NaN` when neither arm has
+cases.
+"""
+struct IncidenceRateRatio <: AbstractEstimator
+    entry::Union{Nothing, Symbol}
+end
+
+IncidenceRateRatio(; entry::Union{Nothing, Symbol} = nothing) = IncidenceRateRatio(entry)
+
+"""
     estimate_effect(estimator, counts::ArmCounts; level = 0.95)
 
 Estimate efficacy from the cases and participants of each arm. Returns a named
@@ -60,10 +86,10 @@ end
 
 The estimate of `estimator` on `data` as the log of the ratio of intervention
 over control, with its standard error, for pooling estimates as
-[`InverseVarianceMeta`](@ref) does. With [`AttackRateRatio`](@ref) or
-[`CoxHazardRatio`](@ref), an arm without cases gives a log ratio of `-Inf`
-(the intervention arm) or `Inf` (the control arm) and an infinite standard
-error. The log ratio is `NaN` where the data give no estimate, such as when
+[`InverseVarianceMeta`](@ref) does. With [`AttackRateRatio`](@ref),
+[`IncidenceRateRatio`](@ref) or [`CoxHazardRatio`](@ref), an arm without
+cases gives a log ratio of `-Inf` (the intervention arm) or `Inf` (the control
+arm) and an infinite standard error. The log ratio is `NaN` where the data give no estimate, such as when
 neither arm has cases. Its standard error is then `NaN` or infinite. Test
 both with `isfinite` before using them. An estimator written outside the
 package defines a method to be pooled; without one,
@@ -105,4 +131,23 @@ function _effect_interval(log_ratio, se, level)
     lower = defined ? 1 - exp(log_ratio + z * se) : NaN
     upper = defined ? 1 - exp(log_ratio - z * se) : NaN
     return (effect = 1 - exp(log_ratio), lower = lower, upper = upper)
+end
+
+estimate_effect(est::IncidenceRateRatio, data; level::Real = 0.95) =
+    _effect_interval(log_ratio_se(est, data)..., level)
+
+function log_ratio_se(est::IncidenceRateRatio, data)
+    columns = Tables.columntable(data)
+    x = [string(a) == "intervention" for a in columns.arm]
+    time = Float64.(columns.time)
+    event = collect(Bool, columns.event)
+    entry = est.entry === nothing ? zeros(length(x)) :
+        Float64.(Tables.getcolumn(columns, est.entry))
+    all(entry .<= time) ||
+        throw(ArgumentError("every row must enter the risk set no later than its time"))
+    cases(arm) = count(event .& (x .== arm))
+    person_time(arm) = sum(time[x .== arm] .- entry[x .== arm]; init = 0.0)
+    log_ratio = log(cases(true) / person_time(true)) - log(cases(false) / person_time(false))
+    se = sqrt(1 / cases(true) + 1 / cases(false))
+    return (log_ratio, se)
 end
