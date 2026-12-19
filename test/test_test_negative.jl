@@ -423,6 +423,19 @@ end
     )
     @test all(data.test_positive)
 
+    # A missing or NaN end is an illness of no length.
+    for e in (NaN, missing)
+        open_ended = DataFrame(
+            vaccinated = [false], event_time = [8.0], event_end = [e],
+            infection_time = [5.0], clearance_time = [10.0],
+        )
+        data = test_negative_data(
+            rng, open_ended; stop = 30.0, other_illness = 0.0, testing = TestEachDay(),
+            event_end = :event_end
+        )
+        @test data.time == [8.0]
+    end
+
     # Overlapping spells are tested once a day, with the infection taking precedence.
     struct OverlapIllness <: InterventionStudies.AbstractOtherIllness end
     InterventionStudies.other_illness_spells(::OverlapIllness, rng, person, vaccinated, start, stop) = [(9.0, 12.0)]

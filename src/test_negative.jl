@@ -334,7 +334,8 @@ function test_negative_data(
         t = Tables.getcolumn(row, event_time)
         infection_times = Float64[]
         if !_missing_time(t)
-            finish = event_end === nothing ? t : coalesce(Tables.getcolumn(row, event_end), t)
+            e = event_end === nothing ? t : Tables.getcolumn(row, event_end)
+            finish = _missing_time(e) ? t : e
             care = _stream(seed, key, :infection_care)
             infection_times = testing_times(testing, t, finish, start, stop)
             for s in infection_times
