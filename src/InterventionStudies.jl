@@ -15,11 +15,11 @@ using Random: Random, AbstractRNG, Xoshiro, randexp, randperm, shuffle
 using Statistics: mean, var
 using Tables: Tables
 
-export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, SteppedWedge, crossover_time
+export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, SteppedWedge, AllocatedClusters, crossover_time
 export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
-export AbstractEstimator, AttackRateRatio, CumulativeHazardRatio, CoxHazardRatio, cox_loglikelihood, cox_score_residuals
+export AbstractEstimator, AttackRateRatio, ScoreAttackRateRatio, CumulativeHazardRatio, IncidenceRateRatio, CoxHazardRatio, cox_loglikelihood, cox_score_residuals
 export interval_cox_loglikelihood, IntervalCoxLikelihood, serology_data
 export InverseVarianceMeta
 export cox_frailty_loglikelihood, log_normal_frailty_logpdf, gamma_frailty_logpdf

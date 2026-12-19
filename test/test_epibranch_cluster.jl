@@ -93,3 +93,25 @@ EpiBranch.is_eligible_for_isolation(::InInterventionArm, ind, state) =
     @test median(attack["intervention"]) ≈ cluster_final_size(r0 / (1 + onset), 0.0) atol = 0.02
     @test median(attack["control"]) ≈ cluster_final_size(r0, 0.0) atol = 0.02
 end
+
+@testset "EpiBranch allocation of named clusters" begin
+    outbreak = ModelSpec(
+        MixingProcess(;
+            population = Population(fill(20, 4)), mixing_by = (:community,),
+            rate = (a, b) -> a == b ? 0.1 : 0.0
+        );
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
+        ]
+    )
+    allocation = Dict(
+        c => (arm = c <= 2 ? :intervention : :control, intervention_time = c <= 2 ? 0.0 : Inf)
+            for c in 1:4
+    )
+    design = AllocatedClusters(; cluster = :community, allocation)
+    model = add_design(outbreak, design, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.5))
+    state = simulate(model; initial_cases = [1, 21, 41, 61], rng = StableRNG(1))
+    table = person_table(state, design)
+    @test all(table.arm[table.cluster .<= 2] .== "intervention")
+    @test all(table.arm[table.cluster .> 2] .== "control")
+end

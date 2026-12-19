@@ -109,14 +109,22 @@ end
                 ((; entry = :entry, strata = :stratum), entry),
             )
             ℓ = cox_frailty_loglikelihood(d; cluster = :cluster, kwargs...)
-            x = [0.3; range(-0.5, 0.6; length = ℓ.n_clusters)]
-            gradient = zeros(length(x))
-            value = InterventionStudies.loglikelihood_gradient!(gradient, ℓ, x[1], x[2:end])
-            @test value ≈ ℓ(x[1], x[2:end])
-            @test gradient ≈ ForwardDiff.gradient(t -> ℓ(t[1], t[2:end]), x)
+            n = ℓ.n_clusters
+            theta = [-0.4; range(-0.6, 0.7; length = n)]
+            gradient = zeros(n + 1)
+            value = InterventionStudies.loglikelihood_gradient!(gradient, ℓ, theta[1], theta[2:end])
+            @test value ≈ ℓ(theta[1], theta[2:end])
+            @test gradient ≈ ForwardDiff.gradient(t -> ℓ(t[1], t[2:end]), theta)
+            # The gradient takes dual numbers, so its Jacobian is the Hessian.
+            hessian = ForwardDiff.jacobian(theta) do t
+                g = similar(t)
+                InterventionStudies.loglikelihood_gradient!(g, ℓ, t[1], t[2:end])
+                return g
+            end
+            @test hessian ≈ ForwardDiff.hessian(t -> ℓ(t[1], t[2:end]), theta)
+            @test_throws DimensionMismatch InterventionStudies.loglikelihood_gradient!(zeros(n), ℓ, 0.0, zeros(n))
+            @test_throws DimensionMismatch InterventionStudies.loglikelihood_gradient!(gradient, ℓ, 0.0, zeros(n + 1))
         end
-        ℓ = cox_frailty_loglikelihood(data; cluster = :cluster)
-        @test_throws DimensionMismatch InterventionStudies.loglikelihood_gradient!(zeros(2), ℓ, 0.0, zeros(ℓ.n_clusters))
     end
 
     @testset "log densities" begin

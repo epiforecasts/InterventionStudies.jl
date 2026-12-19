@@ -10,6 +10,9 @@ the clusters `n_permutations` times. Each time the analysis data are rebuilt
 with [`trial_data`](@ref), with `trial_kwargs`, and analysed with
 `estimator`. The p-value is the share of permutations, counting the observed
 allocation, whose absolute [`z_statistic`](@ref) is at least the observed one.
+An allocation with every case in one arm has an infinite statistic. One where
+the estimator gives no effect, as when neither arm has a case, has a statistic
+of zero.
 Unlike a model-based test, it keeps its type I error when risk changes over
 time differently in different clusters, as Bellan et al. (2015) found for
 stepped-wedge trials.
@@ -32,9 +35,11 @@ function permutation_test(
         by_cluster[c] = v
     end
     keys_ = collect(keys(by_cluster))
-    statistic(vs) = abs(
-        z_statistic(estimate_effect(estimator, analysis_data(vs, design; cluster, trial_kwargs...)))
-    )
+    function statistic(vs)
+        estimate = estimate_effect(estimator, analysis_data(vs, design; cluster, trial_kwargs...))
+        z = abs(z_statistic(estimate))
+        return isnan(z) ? (isnan(estimate.effect) ? 0.0 : Inf) : z
+    end
     observed = statistic(table)
     permuted = DataFrame(table)
     at_least = 1

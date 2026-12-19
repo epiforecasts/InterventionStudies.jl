@@ -26,6 +26,17 @@ using DataFrames
     table.entry = fill(100.0, 4)
     @test_throws ArgumentError trial_data(table, design; end_of_follow_up = 40.0, columns = (:entry,))
 
+    # On calendar time each cluster is in one arm at a time, so a Cox model
+    # compares clusters with each other. Within a cluster there is no
+    # comparison to make.
+    risk_sets = DataFrame(
+        cluster = repeat(1:4; inner = 50), intervention_time = repeat([10.0, 20.0, 30.0, 40.0]; inner = 50),
+        event_time = [isodd(i) ? 1.0 + 0.37i : NaN for i in 1:200],
+    )
+    data = trial_data(risk_sets, design; end_of_follow_up = 100.0)
+    @test isfinite(estimate_effect(CoxHazardRatio(entry = :entry), data).effect)
+    @test isnan(estimate_effect(CoxHazardRatio(entry = :entry, strata = :cluster), data).effect)
+
     # A case while the vaccine takes effect counts in neither arm.
     early = DataFrame(cluster = [1], intervention_time = [10.0], event_time = [12.0])
     data = trial_data(early, design; count_from = 5.0, end_of_follow_up = 40.0)
