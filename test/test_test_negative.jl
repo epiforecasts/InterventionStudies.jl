@@ -459,3 +459,33 @@ end
         rng, infected; stop = 30.0, other_illness = 0.0, event_end = :missing_column
     )
 end
+
+@testset "lasting illness with a random duration, and the remaining checks" begin
+    rng = StableRNG(11)
+    person = (id = 1, vaccinated = false)
+    illness = LastingIllness(0.5, Exponential(2.0))
+    times = InterventionStudies.other_illness_times(illness, copy(rng), person, false, 0.0, 30.0)
+    spells = InterventionStudies.other_illness_spells(illness, copy(rng), person, false, 0.0, 30.0)
+    @test !isempty(times)
+    @test first.(spells) == times
+    @test all(s -> s[2] >= s[1], spells)
+    @test length(unique(last.(spells) .- first.(spells))) > 1
+    # A spell that began before `start` and is still running is kept.
+    late = InterventionStudies.other_illness_spells(LastingIllness(0.5, 100.0), copy(rng), person, false, 20.0, 30.0)
+    @test any(s -> s[1] < 20.0 <= s[2], late)
+
+    # The default spells have no length.
+    @test InterventionStudies.other_illness_spells(RecurrentIllness(0.5), copy(rng), person, false, 0.0, 30.0) ==
+        [(t, t) for t in InterventionStudies.other_illness_times(RecurrentIllness(0.5), copy(rng), person, false, 0.0, 30.0)]
+
+    # A missing or NaN start means never infected, and a missing end means still infected.
+    test = CurrentInfectionTest()
+    @test !InterventionStudies.test_positive(test, (infection_time = missing, clearance_time = missing), 3.0, false)
+    @test !InterventionStudies.test_positive(test, (infection_time = NaN, clearance_time = NaN), 3.0, false)
+    @test InterventionStudies.test_positive(test, (infection_time = 1.0, clearance_time = missing), 30.0, false)
+    @test !InterventionStudies.test_positive(test, (infection_time = 1.0, clearance_time = 5.0), 6.0, false)
+    @test InterventionStudies.test_positive(CausalTest(), (;), 1.0, true)
+
+    table = DataFrame(vaccinated = [false], event_time = [NaN])
+    @test_throws ArgumentError test_negative_data(rng, table; stop = 30.0, other_illness = 0.0, test = :current)
+end
