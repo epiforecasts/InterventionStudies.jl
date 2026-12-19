@@ -38,22 +38,21 @@ struct CumulativeHazardRatio <: AbstractEstimator end
 """
     IncidenceRateRatio(; entry = nothing)
 
-Efficacy as one minus the ratio of incidence rates, cases over person-time at
-risk, intervention over control, with a Wald interval on the log scale from
+Efficacy as one minus the ratio of incidence rates (cases over person-time at
+risk, intervention over control), with a Wald interval on the log scale from
 the Poisson variance of the case counts. Under a constant hazard this recovers
 the efficacy of a leaky vaccine at any length of follow-up. For an
 all-or-nothing vaccine it exceeds the protected proportion, increasingly with
-the length of follow-up: the protected stay in the denominator while the
-unprotected become cases.
+the length of follow-up, because the protected stay in the denominator while
+the unprotected become cases.
 
 The data have the columns `arm`, `time` and `event`, as [`trial_data`](@ref)
-returns them, and each row is at risk from the start of follow-up to its
-`time`. `entry` names a column of the time each row enters the risk set, for
-data in which follow-up starts at different times; a row is then at risk from
-`entry` to `time`. When the intervention arm has no cases the effect is 1,
-and when the control arm has none it is `-Inf`. The interval is `NaN` in both,
-as for [`AttackRateRatio`](@ref). All three are `NaN` when neither arm has
-cases.
+returns them. Each row is at risk from the start of follow-up to its `time`.
+`entry` names a column holding the time each row enters the risk set, for data
+in which follow-up starts at different times; a row is then at risk from
+`entry` to `time`. The effect is 1 when the intervention arm has no cases and
+`-Inf` when the control arm has none. The interval is `NaN` in both, as for
+[`AttackRateRatio`](@ref). All three are `NaN` when neither arm has cases.
 """
 struct IncidenceRateRatio <: AbstractEstimator
     entry::Union{Nothing, Symbol}
@@ -137,8 +136,8 @@ over control, with its standard error, for pooling estimates as
 [`InverseVarianceMeta`](@ref) does. With [`AttackRateRatio`](@ref),
 [`IncidenceRateRatio`](@ref) or [`CoxHazardRatio`](@ref), an arm without
 cases gives a log ratio of `-Inf` (the intervention arm) or `Inf` (the control
-arm) and an infinite standard error. The log ratio is `NaN` where the data give no estimate, such as when
-neither arm has cases. Its standard error is then `NaN` or infinite. Test
+arm) and an infinite standard error. The log ratio is `NaN` where the data give
+no estimate, such as when neither arm has cases. Its standard error is then `NaN` or infinite. Test
 both with `isfinite` before using them. An estimator written outside the
 package defines a method to be pooled; without one,
 [`InverseVarianceMeta`](@ref) throws an `ArgumentError`.
