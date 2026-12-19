@@ -187,4 +187,140 @@ end
     people = z^2 * (0.2 * 0.8 + 0.1 * 0.9) / 0.1^2
     @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.0) == ceil(Int, people / 10)
     @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.1) == ceil(Int, people / 10 * 1.9)
+
+    # The power is the inverse of the sample size: at the unrounded size it
+    # is the power the size was computed for.
+    @test cluster_power(0.2, 0.1; clusters = people / 10, cluster_size = 10, icc = 0.0) ≈ 0.8
+    @test cluster_power(0.2, 0.1; clusters = people / 10 * 1.9, cluster_size = 10, icc = 0.1) ≈ 0.8
+    @test cluster_power(0.1, 0.2; clusters = people, cluster_size = 1, icc = 0.0) ≈ 0.8
+    # By hand: 100 people in each arm, risks 0.3 and 0.15.
+    z = 0.15 / sqrt((0.3 * 0.7 + 0.15 * 0.85) / 100) - quantile(Normal(), 0.975)
+    @test cluster_power(0.3, 0.15; clusters = 100, cluster_size = 1, icc = 0.0) ≈ cdf(Normal(), z)
+    @test cluster_power(0.3, 0.15; clusters = 100, cluster_size = 1, icc = 0.0, alpha = 0.1) >
+        cluster_power(0.3, 0.15; clusters = 100, cluster_size = 1, icc = 0.0)
+    @test_throws ArgumentError cluster_power(0.2, 0.1; clusters = 0, cluster_size = 1, icc = 0.0)
+end
+
+@testset "cluster power against CRTSize" begin
+    # Clusters in each arm from `CRTSize::n4props(pe, pc, m, ICC, alpha, power)$n`
+    # in R (CRTSize 1.2), unrounded. Only sizes of 30 or more, below which
+    # n4props iterates on t quantiles. At that size the power is `power`.
+    # (risk_control, risk_intervention, cluster_size, icc, alpha, power, clusters)
+    reference = (
+        (0.1, 0.05, 5, 0.01, 0.05, 0.8, 89.79118416),
+        (0.3, 0.15, 5, 0.1, 0.05, 0.8, 32.96529488),
+        (0.1, 0.05, 5, 0.1, 0.05, 0.8, 120.8727479),
+        (0.1, 0.05, 20, 0.1, 0.05, 0.8, 62.59481588),
+        (0.1, 0.05, 100, 0.1, 0.05, 0.8, 47.05403401),
+        (0.3, 0.15, 5, 0.01, 0.01, 0.8, 36.4383807),
+        (0.1, 0.05, 5, 0.01, 0.01, 0.8, 133.6073959),
+        (0.1, 0.05, 20, 0.01, 0.01, 0.8, 38.21942335),
+        (0.3, 0.15, 5, 0.1, 0.01, 0.8, 49.05166633),
+        (0.1, 0.05, 5, 0.1, 0.01, 0.8, 179.8561099),
+        (0.1, 0.05, 20, 0.1, 0.01, 0.8, 93.13977119),
+        (0.1, 0.05, 100, 0.1, 0.01, 0.8, 70.0154142),
+        (0.3, 0.15, 5, 0.01, 0.05, 0.9, 32.78315995),
+        (0.1, 0.05, 5, 0.01, 0.05, 0.9, 120.2049198),
+        (0.1, 0.05, 20, 0.01, 0.05, 0.9, 34.38554197),
+        (0.3, 0.15, 5, 0.1, 0.05, 0.9, 44.13117686),
+        (0.1, 0.05, 5, 0.1, 0.05, 0.9, 161.8143151),
+        (0.1, 0.05, 20, 0.1, 0.05, 0.9, 83.79669891),
+        (0.1, 0.05, 100, 0.1, 0.05, 0.9, 62.99200125),
+        (0.3, 0.15, 5, 0.01, 0.01, 0.9, 46.42368797),
+        (0.1, 0.05, 5, 0.01, 0.01, 0.9, 170.2201892),
+        (0.1, 0.05, 20, 0.01, 0.01, 0.9, 48.69279451),
+        (0.3, 0.15, 5, 0.1, 0.01, 0.9, 62.49342611),
+        (0.1, 0.05, 5, 0.1, 0.01, 0.9, 229.1425624),
+        (0.3, 0.15, 20, 0.1, 0.01, 0.9, 32.36266709),
+        (0.1, 0.05, 20, 0.1, 0.01, 0.9, 118.6631127),
+        (0.1, 0.05, 100, 0.1, 0.01, 0.9, 89.20192608),
+    )
+    for (pc, pe, m, icc, alpha, power, clusters) in reference
+        @test cluster_power(pc, pe; clusters, cluster_size = m, icc, alpha) ≈ power rtol = 1.0e-8
+        @test cluster_power(pe, pc; clusters, cluster_size = m, icc, alpha) ≈ power rtol = 1.0e-8
+    end
+end
+
+@testset "cases needed" begin
+    # Brute force with binomial probabilities summed term by term: the smallest
+    # n at which rejecting for at most c cases in the intervention arm has
+    # size at most alpha and power at least `power`.
+    function by_hand(ve, ve0, a, alpha, power)
+        share(v) = a * (1 - v) / (a * (1 - v) + 1 - a)
+        p0, p1 = share(ve0), share(ve)
+        tail(n, c, p) = sum(binomial(big(n), k) * big(p)^k * big(1 - p)^(n - k) for k in 0:c)
+        for n in 1:1000
+            c = -1
+            while c + 1 <= n && tail(n, c + 1, p0) <= alpha
+                c += 1
+            end
+            c >= 0 && tail(n, c, p1) >= power && return n
+        end
+    end
+    for (ve, ve0, a, alpha, power) in (
+            (0.7, 0.3, 0.5, 0.05, 0.9), (0.7, 0.3, 0.5, 0.025, 0.9),
+            (0.6, 0.0, 0.5, 0.025, 0.9), (0.5, 0.2, 2 / 3, 0.025, 0.8),
+        )
+        @test cases_needed(ve; null_efficacy = ve0, allocation = a, alpha, power) ==
+            by_hand(ve, ve0, a, alpha, power)
+    end
+    # From R: the smallest n at which the largest count with
+    # `binom.test(x, n, p0, alternative = "less")$p.value <= alpha` has
+    # `pbinom(x, n, p1) >= power`.
+    # (efficacy, null_efficacy, allocation, alpha, power, cases)
+    reference = (
+        (0.5, 0, 1 / 2, 0.025, 0.8, 72),
+        (0.5, 0, 1 / 2, 0.025, 0.9, 92),
+        (0.5, 0, 1 / 2, 0.05, 0.8, 58),
+        (0.5, 0, 1 / 2, 0.05, 0.9, 78),
+        (0.5, 0, 2 / 3, 0.025, 0.8, 68),
+        (0.5, 0, 2 / 3, 0.025, 0.9, 94),
+        (0.5, 0, 2 / 3, 0.05, 0.8, 58),
+        (0.5, 0, 2 / 3, 0.05, 0.9, 79),
+        (0.5, 0.3, 1 / 2, 0.025, 0.8, 307),
+        (0.5, 0.3, 1 / 2, 0.025, 0.9, 400),
+        (0.5, 0.3, 1 / 2, 0.05, 0.8, 238),
+        (0.5, 0.3, 1 / 2, 0.05, 0.9, 331),
+        (0.5, 0.3, 2 / 3, 0.025, 0.8, 288),
+        (0.5, 0.3, 2 / 3, 0.025, 0.9, 376),
+        (0.5, 0.3, 2 / 3, 0.05, 0.8, 226),
+        (0.5, 0.3, 2 / 3, 0.05, 0.9, 310),
+        (0.7, 0, 1 / 2, 0.025, 0.8, 28),
+        (0.7, 0, 1 / 2, 0.025, 0.9, 35),
+        (0.7, 0, 1 / 2, 0.05, 0.8, 21),
+        (0.7, 0, 1 / 2, 0.05, 0.9, 28),
+        (0.7, 0, 2 / 3, 0.025, 0.8, 25),
+        (0.7, 0, 2 / 3, 0.025, 0.9, 33),
+        (0.7, 0, 2 / 3, 0.05, 0.8, 18),
+        (0.7, 0, 2 / 3, 0.05, 0.9, 25),
+        (0.7, 0.3, 1 / 2, 0.025, 0.8, 55),
+        (0.7, 0.3, 1 / 2, 0.025, 0.9, 69),
+        (0.7, 0.3, 1 / 2, 0.05, 0.8, 44),
+        (0.7, 0.3, 1 / 2, 0.05, 0.9, 60),
+        (0.7, 0.3, 2 / 3, 0.025, 0.8, 47),
+        (0.7, 0.3, 2 / 3, 0.025, 0.9, 62),
+        (0.7, 0.3, 2 / 3, 0.05, 0.8, 37),
+        (0.7, 0.3, 2 / 3, 0.05, 0.9, 53),
+        (0.9, 0, 1 / 2, 0.025, 0.8, 9),
+        (0.9, 0, 1 / 2, 0.025, 0.9, 12),
+        (0.9, 0, 1 / 2, 0.05, 0.8, 8),
+        (0.9, 0, 1 / 2, 0.05, 0.9, 11),
+        (0.9, 0, 2 / 3, 0.025, 0.8, 8),
+        (0.9, 0, 2 / 3, 0.025, 0.9, 10),
+        (0.9, 0, 2 / 3, 0.05, 0.8, 5),
+        (0.9, 0, 2 / 3, 0.05, 0.9, 7),
+        (0.9, 0.3, 1 / 2, 0.025, 0.8, 15),
+        (0.9, 0.3, 1 / 2, 0.025, 0.9, 19),
+        (0.9, 0.3, 1 / 2, 0.05, 0.8, 13),
+        (0.9, 0.3, 1 / 2, 0.05, 0.9, 17),
+        (0.9, 0.3, 2 / 3, 0.025, 0.8, 12),
+        (0.9, 0.3, 2 / 3, 0.025, 0.9, 14),
+        (0.9, 0.3, 2 / 3, 0.05, 0.8, 9),
+        (0.9, 0.3, 2 / 3, 0.05, 0.9, 11),
+    )
+    for (ve, ve0, a, alpha, power, n) in reference
+        @test cases_needed(ve; null_efficacy = ve0, allocation = a, alpha, power) == n
+    end
+    @test_throws ArgumentError cases_needed(0.3; null_efficacy = 0.3)
+    @test_throws ArgumentError cases_needed(1.0)
 end

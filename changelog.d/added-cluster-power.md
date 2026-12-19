@@ -1,0 +1,1 @@
+`cluster_power` gives the power of a trial comparing the risks of a case in two arms, for a given number of clusters or people in each arm, from the same normal approximation as `cluster_sample_size`.
