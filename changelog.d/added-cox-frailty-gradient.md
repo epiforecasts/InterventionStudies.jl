@@ -1,0 +1,1 @@
+`InterventionStudies.loglikelihood_gradient!` has a method for the likelihood of `cox_frailty_loglikelihood`. It gives the gradient in the log hazard ratio and the log frailties at a cost linear in the number of clusters, for a quasi-Newton optimiser such as LBFGS.
