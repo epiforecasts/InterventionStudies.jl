@@ -478,7 +478,7 @@ end
     @test InterventionStudies.other_illness_spells(RecurrentIllness(0.5), copy(rng), person, false, 0.0, 30.0) ==
         [(t, t) for t in InterventionStudies.other_illness_times(RecurrentIllness(0.5), copy(rng), person, false, 0.0, 30.0)]
 
-    # A missing or NaN start means never infected, and a missing end means still infected.
+    # A missing or NaN start means never infected; a missing end means still infected.
     test = CurrentInfectionTest()
     @test !InterventionStudies.test_positive(test, (infection_time = missing, clearance_time = missing), 3.0, false)
     @test !InterventionStudies.test_positive(test, (infection_time = NaN, clearance_time = NaN), 3.0, false)
