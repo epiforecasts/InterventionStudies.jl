@@ -1,0 +1,1 @@
+`IncidenceRateRatio` estimates efficacy as one minus the ratio of incidence rates over person-time, optionally from a column of entry times, with a Wald interval on the log scale, and defines `log_ratio_se`.
