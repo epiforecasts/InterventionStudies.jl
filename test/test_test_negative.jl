@@ -271,6 +271,14 @@ end
     one = estimate_effect(MantelHaenszelOddsRatio(), rows[rows.stratum .== 1, :])
     @test one.effect ≈ 1 - (12 * 90) / (60 * 40)
     @test all(isnan, values(estimate_effect(MantelHaenszelOddsRatio(), rows[.!rows.vaccinated, :])))
+
+    none = DataFrame(vaccinated = [true, true, false, false], test_positive = [false, false, true, false])
+    for (data, effect) in ((none, 1.0), (DataFrame(vaccinated = none.vaccinated, test_positive = [true, false, false, false]), -Inf))
+        mh = estimate_effect(MantelHaenszelOddsRatio(), data)
+        tn = estimate_effect(TestNegativeOddsRatio(), data)
+        @test mh.effect == effect
+        @test isequal(mh, tn)
+    end
 end
 
 @testset "each person draws from a stream of their own" begin

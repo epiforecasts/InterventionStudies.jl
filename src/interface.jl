@@ -66,6 +66,15 @@ method.
 function assign end
 
 """
+    assign(design, rng, unit) -> (; arm, intervention_time)
+
+Draw the allocation of the named `unit` of `design`: the value of the cluster
+attribute for [`Clusters`](@ref), the id of the person for
+[`Individuals`](@ref). The default calls `assign(design, rng)`.
+"""
+assign(design, rng, unit) = assign(design, rng)
+
+"""
     receives_intervention(design, allocation, rng) -> Bool
 
 Draw whether one person receives the intervention at the intervention time of
