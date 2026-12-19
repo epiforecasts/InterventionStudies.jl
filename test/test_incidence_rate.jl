@@ -47,8 +47,22 @@ using StableRNGs
     @test all(isnan, estimate_effect(IncidenceRateRatio(), empty))
     @test_throws ArgumentError estimate_effect(IncidenceRateRatio(), data; level = 1.5)
 
-    # Pooled by stratum.
-    stratified = hcat(data, DataFrame(stratum = [1, 2, 1, 2]))
+    # Pooled by stratum: inverse-variance combination of the log rate ratios,
+    # each with variance 1 / cases in the intervention arm + 1 / cases in the control arm.
+    second = DataFrame(
+        arm = ["intervention", "intervention", "control", "control", "control"],
+        time = [2.0, 3.0, 1.0, 1.0, 2.0], event = [true, true, true, true, true]
+    )
+    stratified = vcat(
+        hcat(data, DataFrame(stratum = fill(1, 4))),
+        hcat(second, DataFrame(stratum = fill(2, 5)))
+    )
     pooled = estimate_effect(InverseVarianceMeta(IncidenceRateRatio(); strata = :stratum), stratified)
-    @test pooled isa NamedTuple
+    log_ratios = [log((1 / 4) / (2 / 3)), log((2 / 5) / (3 / 4))]
+    weights = 1 ./ [1 / 1 + 1 / 2, 1 / 2 + 1 / 3]
+    log_ratio = sum(weights .* log_ratios) / sum(weights)
+    se = 1 / sqrt(sum(weights))
+    @test pooled.effect ≈ 1 - exp(log_ratio)
+    @test pooled.lower ≈ 1 - exp(log_ratio + z * se)
+    @test pooled.upper ≈ 1 - exp(log_ratio - z * se)
 end
