@@ -268,7 +268,8 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
     return tests
 end
 
-# An illness that ends at its onset covers its onset alone.
+# An illness that ends at its onset, or has no recovery time, covers its
+# onset alone.
 _ill_at((onset, recovery, _), t) = onset <= t && (t < recovery || t == onset)
 
 function _recovery(person, column, onset)
@@ -300,7 +301,9 @@ A test is positive when the person is infected at the time of the test, from
 the time in the column `from` until the time in the column `until` of the
 table. Illness from another cause is then positive in a person who is infected
 at the same time, and illness with the infection under study is negative once
-the person has recovered.
+the person has recovered. An infection whose time in `until` is `missing`,
+`NaN` or not after its time in `from` is present at its time in `from` alone,
+as the illness it causes covers its onset under [`DailyTesting`](@ref).
 """
 struct InfectionAtTest <: AbstractDiagnosticTest
     from::Symbol
@@ -325,8 +328,8 @@ tests_positive(::CauseOfIllness, rng::AbstractRNG, person, cause::Bool, time::Re
 
 function tests_positive(test::InfectionAtTest, rng::AbstractRNG, person, cause::Bool, time::Real)
     from, until = Tables.getcolumn(person, test.from), Tables.getcolumn(person, test.until)
-    (ismissing(from) || ismissing(until)) && return false
-    return from <= time < until
+    ismissing(from) && return false
+    return _ill_at((from, coalesce(until, from), nothing), time)
 end
 
 """

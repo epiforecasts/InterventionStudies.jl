@@ -316,6 +316,25 @@ InterventionStudies.tests_positive(test::ImperfectTest, rng, person, cause, time
     @test InterventionStudies.tests_positive(CauseOfIllness(), rng, person, true, 20.0)
     @test !InterventionStudies.tests_positive(CauseOfIllness(), rng, person, false, 5.0)
 
+    # An infection that ends when it starts, or has no recovery time, is
+    # present at its start alone, as the illness it causes covers its onset
+    # under daily testing.
+    for recovery in (NaN, missing, 0.0)
+        table = DataFrame(
+            vaccinated = [false], event_time = [0.0], infection_time = [0.0],
+            recovery_time = [recovery]
+        )
+        for test in (CauseOfIllness(), InfectionAtTest())
+            data = test_negative_data(
+                rng, table; stop = 2.5, other_illness = 0.0, testing = DailyTesting(), test
+            )
+            @test collect(zip(data.time, data.test_positive)) == [(0.0, true)]
+        end
+        ended = (infection_time = 0.0, recovery_time = recovery)
+        @test !InterventionStudies.tests_positive(infected, rng, ended, false, -0.1)
+        @test !InterventionStudies.tests_positive(infected, rng, ended, false, 0.1)
+    end
+
     # Everyone is ill from another cause from day 0 to 20, and the first half
     # are infected, without illness, from day 5 to 12. Their tests on those
     # days are positive under InfectionAtTest, and all negative by cause.
