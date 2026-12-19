@@ -68,9 +68,7 @@ end
     InterventionStudies.loglikelihood_gradient!(gradient, ℓ::CoxFrailtyLikelihood, beta, b)
 
 The log-likelihood `ℓ(beta, b)`, with its gradient written into `gradient`: the
-derivative in `beta` first, then those in the log frailties. The cost is linear
-in the number of clusters, where automatic differentiation in forward mode
-grows with the square of it.
+derivative in `beta` first, then those in the log frailties.
 """
 function loglikelihood_gradient!(gradient::AbstractVector, ℓ::CoxFrailtyLikelihood, beta::Real, b::AbstractVector{<:Real})
     length(gradient) == ℓ.n_clusters + 1 ||
