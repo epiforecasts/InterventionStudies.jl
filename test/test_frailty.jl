@@ -103,6 +103,22 @@ end
         @test ℓ(beta, b) ≈ (b[1]) + (beta + b[1]) - log(at_one) - log(at_two)
     end
 
+    @testset "gradient" begin
+        for (kwargs, d) in (
+                ((;), data), ((; strata = :stratum), data),
+                ((; entry = :entry, strata = :stratum), entry),
+            )
+            ℓ = cox_frailty_loglikelihood(d; cluster = :cluster, kwargs...)
+            x = [0.3; range(-0.5, 0.6; length = ℓ.n_clusters)]
+            gradient = zeros(length(x))
+            value = InterventionStudies.loglikelihood_gradient!(gradient, ℓ, x[1], x[2:end])
+            @test value ≈ ℓ(x[1], x[2:end])
+            @test gradient ≈ ForwardDiff.gradient(t -> ℓ(t[1], t[2:end]), x)
+        end
+        ℓ = cox_frailty_loglikelihood(data; cluster = :cluster)
+        @test_throws DimensionMismatch InterventionStudies.loglikelihood_gradient!(zeros(2), ℓ, 0.0, zeros(ℓ.n_clusters))
+    end
+
     @testset "log densities" begin
         b = [-0.8, 0.1, 0.5, 1.3]
         for variance in (0.05, 0.5, 3.0)

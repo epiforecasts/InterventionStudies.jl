@@ -65,6 +65,31 @@ function (ℓ::CoxFrailtyLikelihood)(beta::Real, b::AbstractVector{<:Real})
 end
 
 """
+    InterventionStudies.loglikelihood_gradient!(gradient, ℓ::CoxFrailtyLikelihood, beta, b)
+
+The log-likelihood `ℓ(beta, b)`, with its gradient written into `gradient`: the
+derivative in `beta` first, then those in the log frailties.
+"""
+function loglikelihood_gradient!(gradient::AbstractVector, ℓ::CoxFrailtyLikelihood, beta::Real, b::AbstractVector{<:Real})
+    length(gradient) == ℓ.n_clusters + 1 ||
+        throw(DimensionMismatch("gradient must have length $(ℓ.n_clusters + 1)"))
+    ll = ℓ(beta, b)
+    risk = exp(beta)
+    gradient[1] = ℓ.events_x
+    gradient[2:end] .= ℓ.events
+    for s in ℓ.sets
+        frailty = exp.(b[s.clusters])
+        treated = risk .* (s.at_risk_1 * frailty)
+        weights = s.at_risk_0 * frailty .+ treated
+        ratio = s.events ./ weights
+        gradient[1] -= sum(ratio .* treated)
+        contribution = (s.at_risk_0 .+ risk .* s.at_risk_1)' * ratio
+        gradient[s.clusters .+ 1] .-= contribution .* frailty
+    end
+    return ll
+end
+
+"""
     log_normal_frailty_logpdf(b, variance)
 
 The log density of the log frailties `b` under a log-normal frailty: each element
