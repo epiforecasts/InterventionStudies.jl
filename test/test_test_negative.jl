@@ -252,6 +252,19 @@ end
         @test one_test_per_person(StableRNG(1), tied) == one_test_per_person(StableRNG(1), tied[[2, 1], :])
     end
 
+    # Columns that `isless` cannot order still break ties, whatever the order
+    # of the rows, including a column mixing values of different types.
+    extras = (
+        [nothing, nothing], [1 + 2im, 1 - 2im], [Dict(:a => 1), Dict(:a => 2)],
+        Any[1, "a"], Any[2.5, "a", 1, :b, nothing, 'c', 1 // 2],
+    )
+    for extra in extras, positive in (false, true)
+        tied = DataFrame(person = 1, time = 2.0, test_positive = positive, extra = extra)
+        orders = [[reverse(eachindex(extra))]; [randperm(rng, length(extra)) for _ in 1:30]]
+        kept(order) = one_test_per_person(StableRNG(1), tied[order, :])
+        @test all(isequal(kept(eachindex(extra)), kept(order)) for order in orders)
+    end
+
     unknown = allowmissing(data, :person)
     unknown.person[2] = missing
     @test_throws "`person`" one_test_per_person(StableRNG(1), unknown)
