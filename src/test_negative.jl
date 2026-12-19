@@ -326,15 +326,10 @@ end
     one_test_per_person(rng, data; person = :person, time = :time,
                         test_positive = :test_positive)
 
-Keep one test of each person in `data`, as [`test_negative_data`](@ref)
-returns it. A person with a positive test keeps their earliest one, so that
-anyone who tests negative and later positive is a case. Anyone else keeps one
-of their negative tests, chosen at random.
-
-The choice for a person is seeded from one number drawn from `rng` and the
-value of their `person` column, so the same seed keeps the same test of a
-person whatever the order of the rows or the tests of other people. The result
-is a `DataFrame` of the kept rows, in their original order.
+Keep one test of each person in `data`: the earliest positive test, or else a
+random negative test. The choice is seeded from one number drawn from `rng` and
+the person's `person` value. Returns a `DataFrame` of the kept rows in their
+original order.
 """
 function one_test_per_person(
         rng::AbstractRNG, data; person::Symbol = :person, time::Symbol = :time,

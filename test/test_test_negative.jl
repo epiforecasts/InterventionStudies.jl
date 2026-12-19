@@ -389,8 +389,6 @@ end
     @test k.row[k.person .== 2] == [4]
     @test issorted(k.row)
 
-    # The same seed keeps the same test of a person whatever the row order
-    # and the tests of others.
     chosen = Set{Int}()
     for seed in 1:30
         a = one_test_per_person(StableRNG(seed), data)
