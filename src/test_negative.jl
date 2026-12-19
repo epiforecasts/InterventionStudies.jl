@@ -332,10 +332,12 @@ function test_negative_data(
         push!(seen, key)
         v = Tables.getcolumn(row, vaccinated) === true
         t = Tables.getcolumn(row, event_time)
+        infection_times = Float64[]
         if !_missing_time(t)
             finish = event_end === nothing ? t : coalesce(Tables.getcolumn(row, event_end), t)
             care = _stream(seed, key, :infection_care)
-            for s in testing_times(testing, t, finish, start, stop)
+            infection_times = testing_times(testing, t, finish, start, stop)
+            for s in infection_times
                 rand(care) < seeks_care(v, true, row) &&
                     add!(i, row, s, v, test_positive(test, row, s, true))
             end
@@ -343,7 +345,9 @@ function test_negative_data(
         care = _stream(seed, key, :other_care)
         spells = other_illness_spells(illness, _stream(seed, key, :other_illness), row, v, start, stop)
         times = unique!(sort!(reduce(vcat, (testing_times(testing, a, b, start, stop) for (a, b) in spells); init = Float64[])))
+        # A day already tested for the infection illness is not tested again.
         for s in times
+            s in infection_times && continue
             rand(care) < seeks_care(v, false, row) &&
                 add!(i, row, s, v, test_positive(test, row, s, false))
         end

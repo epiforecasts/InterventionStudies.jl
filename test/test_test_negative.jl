@@ -423,6 +423,20 @@ end
     )
     @test all(data.test_positive)
 
+    # Overlapping spells are tested once a day, with the infection taking precedence.
+    struct OverlapIllness <: InterventionStudies.AbstractOtherIllness end
+    InterventionStudies.other_illness_spells(::OverlapIllness, rng, person, vaccinated, start, stop) = [(9.0, 12.0)]
+    data = test_negative_data(
+        rng, infected; stop = 30.0, other_illness = OverlapIllness(), testing = TestEachDay(),
+        event_end = :event_end, test = CurrentInfectionTest()
+    )
+    @test data.time == 8.0:1.0:13.0
+    data = test_negative_data(
+        rng, infected; stop = 30.0, other_illness = OverlapIllness(), testing = TestEachDay(),
+        event_end = :event_end
+    )
+    @test data.time == 8.0:1.0:13.0 && all(data.test_positive)
+
     @test_throws ArgumentError test_negative_data(
         rng, infected; stop = 30.0, other_illness = 0.0, testing = :daily
     )
