@@ -267,6 +267,87 @@ function sample_participants(
     return DataFrame(data)[rows, :]
 end
 
+# A total preorder on values of any type, for breaking ties between rows:
+# values of a kind `isless` orders totally come first, kind by kind, and any
+# other value is ordered by its `repr`. Comparing each kind apart keeps the
+# order transitive in a column that mixes kinds.
+function _tie_kind(value)
+    value isa Union{Integer, AbstractFloat, Rational, AbstractIrrational} && return 1
+    value isa AbstractChar && return 2
+    value isa AbstractString && return 3
+    value isa Symbol && return 4
+    return 5
+end
+
+function _tie_cmp(a, b)
+    kind_a, kind_b = _tie_kind(a), _tie_kind(b)
+    kind_a == kind_b || return cmp(kind_a, kind_b)
+    kind_a == 5 && return cmp(repr(a), repr(b))
+    return isless(a, b) ? -1 : isless(b, a) ? 1 : 0
+end
+
+"""
+    one_test_per_person(rng, data; person = :person, time = :time,
+                        test_positive = :test_positive)
+
+Keep one test of each person in `data`: their first positive test, or one of
+their negative tests drawn at random if none is positive. A person who tests
+negative and later positive is then a case. `data` is any table Tables.jl
+reads, as [`test_negative_data`](@ref) returns it, and `person` names the
+column that identifies each person, with none missing. The result is a
+`DataFrame` of the kept rows, in their original order.
+
+Each person draws the negative test they keep from a generator of their own,
+seeded from one number drawn from `rng` and their value of `person`. Two calls
+from copies of the same `rng` then keep the same test of a person, whatever
+the order of the rows and whatever the tests of other people. Tests of one
+person at the same time are ordered by the values of their columns, in the
+order of the columns, so that which of them is kept depends only on the
+contents of the rows. Numbers, characters, strings and symbols are ordered
+with `isless`, each kind of value apart, and any other value by its `repr`.
+"""
+function one_test_per_person(
+        rng::AbstractRNG, data; person::Symbol = :person, time::Symbol = :time,
+        test_positive::Symbol = :test_positive
+    )
+    columns = Tables.columns(data)
+    ids = Tables.getcolumn(columns, person)
+    any(ismissing, ids) &&
+        throw(ArgumentError("the column named by `person` (`$person`) has missing values"))
+    times = Tables.getcolumn(columns, time)
+    positive = collect(Bool, Tables.getcolumn(columns, test_positive))
+    values_of = [Tables.getcolumn(columns, name) for name in Tables.columnnames(columns)]
+    function earlier(i, j)
+        isless(times[i], times[j]) && return true
+        isless(times[j], times[i]) && return false
+        for column in values_of
+            order = _tie_cmp(column[i], column[j])
+            order == 0 || return order < 0
+        end
+        return false
+    end
+    first_positive = Dict{eltype(ids), Int}()
+    negatives = Dict{eltype(ids), Vector{Int}}()
+    for i in eachindex(positive)
+        if positive[i]
+            j = get(first_positive, ids[i], 0)
+            (j == 0 || earlier(i, j)) && (first_positive[ids[i]] = i)
+        else
+            push!(get!(negatives, ids[i], Int[]), i)
+        end
+    end
+    seed = _stream_seed(rng)
+    rows = collect(values(first_positive))
+    for (id, own) in negatives
+        haskey(first_positive, id) && continue
+        # In a total order of the rows, so that the test drawn does not depend
+        # on the order of the rows.
+        sort!(own; lt = earlier)
+        push!(rows, own[rand(_stream(seed, id, :kept_test), eachindex(own))])
+    end
+    return DataFrame(data)[sort!(rows), :]
+end
+
 """
     match_test_negatives(rng, data; stratum, ratio = 1, person = nothing,
                          time = nothing, test_positive = :test_positive)

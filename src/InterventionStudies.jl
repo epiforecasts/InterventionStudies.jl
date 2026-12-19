@@ -23,7 +23,7 @@ export AbstractEstimator, AttackRateRatio, ScoreAttackRateRatio, CumulativeHazar
 export interval_cox_loglikelihood, IntervalCoxLikelihood, serology_data
 export InverseVarianceMeta
 export cox_frailty_loglikelihood, log_normal_frailty_logpdf, gamma_frailty_logpdf
-export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, MantelHaenszelOddsRatio, test_negative_data, cohort_data, sample_participants, match_test_negatives, case_ascertained_data
+export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, MantelHaenszelOddsRatio, test_negative_data, cohort_data, one_test_per_person, sample_participants, match_test_negatives, case_ascertained_data
 export AbstractCaseFinding, SymptomReports, HomeVisits, TriggeredVisits, find_cases
 export affordable_households, study_cost
 export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness
