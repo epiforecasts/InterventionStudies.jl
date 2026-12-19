@@ -504,3 +504,19 @@ end
     table = DataFrame(vaccinated = [false], event_time = [NaN])
     @test_throws ArgumentError test_negative_data(rng, table; stop = 30.0, other_illness = 0.0, test = :current)
 end
+
+struct _FixedIllness <: InterventionStudies.AbstractOtherIllness end
+InterventionStudies.other_illness_times(::_FixedIllness, rng, person, vaccinated, start, stop) = [2.0, 3.0]
+
+@testset "other illness on a day when the infection test was not made" begin
+    table = DataFrame(vaccinated = [false], event_time = [2.0], event_end = [3.0])
+    kw = (; stop = 10.0, other_illness = _FixedIllness(), event_end = :event_end)
+    # A person who does not seek care for the infection keeps the other-cause tests.
+    none = test_negative_data(StableRNG(1), table; kw..., testing = TestEachDay(), care_seeking = (v, p) -> p ? 0.0 : 1.0)
+    @test none.time == [2.0, 3.0]
+    # Both illnesses at one onset give a row each under TestAtOnset, one under TestEachDay.
+    both = test_negative_data(StableRNG(1), table; kw..., stop = 10.0)
+    @test count(==(2.0), both.time) == 2
+    daily = test_negative_data(StableRNG(1), table; kw..., testing = TestEachDay())
+    @test daily.time == [2.0, 3.0]
+end
