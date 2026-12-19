@@ -1,6 +1,9 @@
 using Documenter
+using DocumenterCitations
 using EpiBranch
 using InterventionStudies
+
+bib = CitationBibliography(joinpath(@__DIR__, "src", "refs.bib"); style = :authoryear)
 
 makedocs(;
     modules = [
@@ -10,12 +13,14 @@ makedocs(;
     sitename = "InterventionStudies.jl",
     authors = "epiforecasts contributors",
     format = Documenter.HTML(; prettyurls = get(ENV, "CI", nothing) == "true"),
+    plugins = [bib],
     pages = [
         "Home" => "index.md",
         "Fitting a model to a study" => "fitting.md",
         "Conditional logistic regression" => "conditional_logistic.md",
         "Extending" => "extending.md",
         "API reference" => "api.md",
+        "References" => "references.md",
     ]
 )
 

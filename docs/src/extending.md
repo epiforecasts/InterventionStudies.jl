@@ -71,3 +71,7 @@ An estimator is a subtype of `AbstractEstimator` with a method of `estimate_effe
 A sequential test on the score scale is a subtype of `AbstractScoreBoundary` with a method of `InterventionStudies.score_bounds(boundary, v)`. It returns the interval `(lower, upper)` of the score statistic within which a trial continues at the information `v`. `TriangularTest` and `OneSidedRepeatedTest` are the ones in the package. With that method `monitor` applies the boundary to the statistics of a trial, and `stopping_distribution` gives the probability of stopping at each look with each conclusion. `InterventionStudies.conclusion(boundary, z, v)` returns `:lower`, `:upper` or `:continue` for one look.
 
 The stopping rule of a single-arm trial with a binary outcome is a subtype of `AbstractSingleArmRule` with two methods. `InterventionStudies.conclusion(rule, successes, n)` returns the conclusion the trial stops with after `n` outcomes, as a `Symbol` of its own choosing, or `:continue`. `InterventionStudies.maximum_size(rule)` returns the number of outcomes by which the trial has always stopped. `SingleArmFutility` and `ThreeConclusionRule` are the ones in the package. `monitor` and `stopping_distribution` work with any such rule.
+
+## Citing works
+
+A work cited in a docstring or a documentation page has an entry in `docs/src/refs.bib`, built from the full text of the work, and is cited as `[Key](@citet)` in running text or `[Key](@cite)` in parentheses, with `Key` the key of its entry. The citation then links to its entry on the references page.
