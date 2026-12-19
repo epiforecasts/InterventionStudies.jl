@@ -108,9 +108,17 @@ function estimate_effect(::ScoreAttackRateRatio, c::ArmCounts; level::Real = 0.9
     ratio = (x1 / n1) / (x2 / n2)
     critical = quantile(Normal(), (1 + level) / 2)^2
     outside(θ) = _koopman_chisq(θ, x1, n1, x2, n2) > critical
-    # With no cases in one arm the estimate is 0 or `Inf`. The search for the
-    # other bound then starts from half a case in that arm, inside the interval.
+    # With no cases in one arm the estimate is 0 or `Inf`, and the search for
+    # the other bound starts from half a case in that arm. At a low level that
+    # ratio can lie outside the interval, so it moves towards the estimate,
+    # where the statistic goes to 0, until it is inside.
     start = (max(x1, 0.5) / n1) / (max(x2, 0.5) / n2)
+    if x1 == 0 || x2 == 0
+        towards_estimate = x1 == 0 ? 0.5 : 2.0
+        while outside(start)
+            start *= towards_estimate
+        end
+    end
     lower_ratio = x1 == 0 ? 0.0 : _score_bound(outside, start, 0.5)
     upper_ratio = x2 == 0 ? Inf : _score_bound(outside, start, 2.0)
     return (effect = 1 - ratio, lower = 1 - upper_ratio, upper = 1 - lower_ratio)

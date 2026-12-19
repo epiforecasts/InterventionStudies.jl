@@ -145,6 +145,55 @@ end
         estimate_effect(ScoreAttackRateRatio(), ArmCounts(0, 1, 2, 2))
 end
 
+# With no cases in one arm the finite bound is the ratio at which the score
+# statistic reaches the critical value, found here on a dense grid of log
+# ratios and refined by bisection. Below a level of about 0.7, half a case in
+# the empty arm already gives a ratio outside the interval.
+@testset "ScoreAttackRateRatio with an arm without cases" begin
+    function reference_bound(x1, n1, x2, n2, level)
+        critical = quantile(Normal(), (1 + level) / 2)^2
+        inside(θ) = InterventionStudies._koopman_chisq(θ, x1, n1, x2, n2) <= critical
+        grid = exp.(range(log(1.0e-8), log(1.0e8); length = 40_001))
+        # The interval reaches 0 when x1 == 0 and infinity when x2 == 0.
+        k = x1 == 0 ? findlast(inside, grid) : findfirst(inside, grid)
+        a, b = grid[k], x1 == 0 ? grid[k + 1] : grid[k - 1]
+        for _ in 1:100
+            m = sqrt(a * b)
+            inside(m) ? (a = m) : (b = m)
+        end
+        return a
+    end
+    tables = (
+        (0, 100, 3, 100), (3, 100, 0, 100), (0, 10, 1, 10),
+        (1, 10, 0, 10), (0, 20, 20, 20), (20, 20, 0, 20),
+    )
+    for level in (0.2, 0.5, 0.95), counts in tables
+        r = estimate_effect(ScoreAttackRateRatio(), ArmCounts(counts...); level)
+        bound = reference_bound(counts..., level)
+        if counts[1] == 0
+            @test r.upper == 1
+            @test isapprox(1 - r.lower, bound; rtol = 1.0e-8)
+        else
+            @test r.lower == -Inf
+            @test isapprox(1 - r.upper, bound; rtol = 1.0e-8)
+        end
+    end
+    # `riskscoreci` of the R package PropCIs 0.3-0 at level 0.5.
+    propcis = [
+        ((0, 100, 3, 100), (0.0, 0.151046731097)),
+        ((0, 10, 1, 10), (0.0, 0.440842250837)),
+        ((0, 20, 20, 20), (0.0, 0.0222411711064)),
+        ((3, 100, 0, 100), (6.62046767098, Inf)),
+        ((1, 10, 0, 10), (2.26838511531, Inf)),
+        ((20, 20, 0, 20), (44.9621867664, Inf)),
+    ]
+    for (counts, (lower_ratio, upper_ratio)) in propcis
+        r = estimate_effect(ScoreAttackRateRatio(), ArmCounts(counts...); level = 0.5)
+        @test isapprox(1 - r.upper, lower_ratio; rtol = 2.0e-4)
+        @test isapprox(1 - r.lower, upper_ratio; rtol = 2.0e-4)
+    end
+end
+
 # The score interval covers the true ratio at close to the nominal rate, also
 # when cases are few enough that an arm often has none.
 @testset "ScoreAttackRateRatio coverage" begin
