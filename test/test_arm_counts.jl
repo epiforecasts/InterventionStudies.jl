@@ -1,4 +1,5 @@
 using DataFrames
+using Random
 
 @testset "arm_counts" begin
     df = DataFrame(
@@ -15,4 +16,90 @@ using DataFrames
 
     @test_throws ArgumentError ArmCounts(3, 2, 0, 1)
     @test_throws ArgumentError ArmCounts(0, 2, -1, 1)
+end
+
+@testset "arm_counts at many analysis times" begin
+    rng = Xoshiro(3)
+    n = 300
+    times = [0.0, 1.0, 3.5, 10.0, 25.0, 60.0, 100.0, Inf]
+    event_time = [rand(rng) < 0.4 ? round(60 * rand(rng); digits = 1) : NaN for _ in 1:n]
+    event_time[1:3] .= [10.0, 0.0, 25.0]
+    table = DataFrame(
+        arm = rand(rng, ["intervention", "control", "other"], n),
+        event_time = event_time, cluster = rand(rng, 1:12, n), eligible = true,
+        enrolment_time = round.(20 .* rand(rng, n); digits = 1),
+        intervention_time = rand(rng, [5.0, 10.0, 20.0], n),
+        excluded = rand(rng, [true, false, missing], n)
+    )
+    reference(design; kwargs...) = [
+        arm_counts(trial_data(table, design; analysis_time = t, kwargs...); outcome = :event)
+            for t in times
+    ]
+    for (design, kwargs) in (
+            (IndividuallyRandomised(), (; end_of_follow_up = 70.0)),
+            (IndividuallyRandomised(), (; count_from = 10.0, end_of_follow_up = 50.0, exclude = :excluded)),
+            (IndividuallyRandomised(control_intervention_time = 40.0), (; end_of_follow_up = 50.0)),
+            (ClusterRandomised(), (; count_from = 3.0, end_of_follow_up = 80.0)),
+            (RingTrial(), (; count_until = 40.0)),
+            (RingTrial(), (; count_from = 0.0, count_until = 15.0, exclude = :excluded)),
+            (SteppedWedge(steps = 3, step_length = 10.0), (; end_of_follow_up = 55.0)),
+            (SteppedWedge(steps = 3, step_length = 10.0), (; count_from = 5.0, start = 2.0, end_of_follow_up = 55.0)),
+        )
+        @test arm_counts(table, design, times; kwargs...) == reference(design; kwargs...)
+    end
+    @test arm_counts(table, IndividuallyRandomised(), Float64[]; end_of_follow_up = 50.0) == ArmCounts[]
+    @test_throws ArgumentError arm_counts(table, IndividuallyRandomised(), times; count_from = -1.0)
+    @test_throws ArgumentError arm_counts(table, IndividuallyRandomised(), times)
+end
+
+struct ToyDesign <: InterventionStudies.AbstractDesign end
+struct ToySimulation end
+
+function InterventionStudies.analysis_data(table, ::ToyDesign; analysis_time = Inf, exclude = nothing, kwargs...)
+    seen = [t <= analysis_time && !(exclude !== nothing && x) for (t, x) in zip(table.time, table.index)]
+    return DataFrame(arm = table.arm[seen], event = table.event[seen])
+end
+
+function InterventionStudies.person_table(::ToySimulation, ::ToyDesign; event = :infection, columns = ())
+    return DataFrame(
+        arm = ["intervention", "control", "control", "intervention"],
+        time = [1.0, 2.0, 3.0, 4.0], event = [true, false, true, true],
+        index = [false, false, false, true]
+    )
+end
+
+@testset "arm_counts at many times for other designs, simulations and invalid input" begin
+    times = [0.0, 2.0, 5.0]
+    expected = [ArmCounts(0, 0, 0, 0), ArmCounts(1, 1, 0, 1), ArmCounts(1, 1, 1, 2)]
+    @test arm_counts(ToySimulation(), ToyDesign(), times) == expected
+
+    rng = Xoshiro(5)
+    n = 60
+    table = DataFrame(
+        arm = rand(rng, ["intervention", "control", missing], n),
+        event_time = rand(rng, [missing, NaN, 3.0, 8.0, 12.0], n),
+        cluster = rand(rng, 1:4, n), eligible = true,
+        enrolment_time = round.(5 .* rand(rng, n); digits = 1),
+        intervention_time = rand(rng, [2.0, 6.0], n),
+        label = string.(1:n)
+    )
+    times = [0.0, 4.0, 9.0, Inf]
+    for (design, kwargs) in (
+            (IndividuallyRandomised(), (; end_of_follow_up = 20.0, columns = (:label,))),
+            (RingTrial(), (; count_until = 15.0, columns = (:label,))),
+            (SteppedWedge(steps = 2, step_length = 5.0), (; end_of_follow_up = 20.0, columns = (:label,))),
+        )
+        reference = [
+            arm_counts(trial_data(table, design; analysis_time = t, kwargs...); outcome = :event)
+                for t in times
+        ]
+        @test arm_counts(table, design, times; kwargs...) == reference
+    end
+
+    sw = SteppedWedge(steps = 2, step_length = 5.0)
+    @test_throws ArgumentError arm_counts(table, sw, times; end_of_follow_up = 20.0, count_from = -1.0)
+    @test_throws ArgumentError arm_counts(table, sw, times; end_of_follow_up = 0.0)
+    @test_throws ArgumentError arm_counts(table, RingTrial(), times; count_from = -1.0, count_until = 5.0)
+    @test_throws ArgumentError arm_counts(table, RingTrial(), times; count_until = 5.0, count_from = 6.0)
+    @test_throws ArgumentError arm_counts(table, RingTrial(), times)
 end
