@@ -356,11 +356,12 @@ InterventionStudies.tests_positive(test::ImperfectTest, rng, person, cause, time
 
     # An infection that ends when it starts, or has no recovery time, is
     # present at its start alone, as the illness it causes covers its onset
-    # under daily testing.
+    # under daily testing. A second person, infected after `stop`, has a
+    # recovery time, as a column missing for everyone infected is an error.
     for recovery in (NaN, missing, 0.0)
         table = DataFrame(
-            vaccinated = [false], event_time = [0.0], infection_time = [0.0],
-            recovery_time = [recovery]
+            vaccinated = [false, false], event_time = [0.0, 50.0], infection_time = [0.0, 50.0],
+            recovery_time = [recovery, 51.0]
         )
         for test in (CauseOfIllness(), InfectionAtTest())
             data = test_negative_data(
@@ -395,6 +396,35 @@ InterventionStudies.tests_positive(test::ImperfectTest, rng, person, cause, time
     imperfect = test_negative_data(rng, table; stop = 30.0, other_illness = 0.0, test = ImperfectTest(0.7))
     @test nrow(imperfect) == 1000
     @test mean(imperfect.test_positive) ≈ 0.7 atol = 0.05
+end
+
+@testset "a column the testing or the test reads must be supplied" begin
+    rng = StableRNG(15)
+    table = DataFrame(
+        vaccinated = [false, true], event_time = [1.0, 2.0],
+        infection_time = [missing, missing], recovery_time = [missing, missing]
+    )
+    # Missing for everyone infected, the column was not supplied: an error,
+    # where it would otherwise give negative tests or one chance of a test.
+    @test_throws r"`infection_time`.*missing for every" test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
+    )
+    @test_throws r"`recovery_time`.*missing for every" test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting()
+    )
+    @test_throws r"`recovered_time`.*not a column" test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(until = :recovered_time)
+    )
+    # Neither is read by default.
+    @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0)) == 2
+    # Once supplied for one person, a missing value is a person without one.
+    table.infection_time = [1.0, missing]
+    table.recovery_time = [3.5, missing]
+    data = test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(), test = InfectionAtTest()
+    )
+    @test collect(zip(data.person, data.time, data.test_positive)) ==
+        [(1, 1.0, true), (1, 2.0, true), (1, 3.0, true), (2, 2.0, false)]
 end
 
 # A timing written outside the package that records the illnesses it is

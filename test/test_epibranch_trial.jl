@@ -112,6 +112,40 @@ end
     @test mean(filter(!isnan, differences)) ≈ 0 atol = 0.02
 end
 
+# The columns that DailyTesting and InfectionAtTest read by default come from
+# person_table.
+@testset "EpiBranch outbreak with daily tests of current infection" begin
+    model = ModelSpec(
+        HomogeneousProcess(; transmission_rate = 1.5, population_size = 2000);
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    table = person_table(simulate(model; n_initial = 20, rng = StableRNG(3)))
+    infected = .!isnan.(table.event_time)
+    @test count(infected) > 100
+    @test table.infection_time[infected] == table.event_time[infected]
+    @test all(table.recovery_time[infected] .> table.infection_time[infected])
+    @test all(isnan, table.infection_time[.!infected])
+    @test all(isnan, table.recovery_time[.!infected])
+
+    data = test_negative_data(
+        StableRNG(4), table; stop = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
+        testing = DailyTesting(), test = InfectionAtTest(), exclude = :index
+    )
+    rows = table[data.person, :]
+    @test data.test_positive == (rows.infection_time .<= data.time .< rows.recovery_time)
+    @test count(data.test_positive) > 100
+    # Without other illness, each infection of d days gives ceil(d) tests.
+    tested = test_negative_data(
+        StableRNG(4), table; stop = 200.0, other_illness = 0.0, testing = DailyTesting(),
+        test = InfectionAtTest(), exclude = :index
+    )
+    @test all(tested.test_positive)
+    kept = infected .& .!table.index
+    @test nrow(tested) == sum(ceil.(Int, table.recovery_time[kept] .- table.infection_time[kept]))
+end
+
 # A network model creates a person only once the outbreak reaches them. The
 # study table still has a row for everyone.
 @testset "EpiBranch network model with people the outbreak never reaches" begin

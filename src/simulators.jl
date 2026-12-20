@@ -47,6 +47,9 @@ The table has the columns
   default, or the event named by `event`), `NaN` for people without one;
 - `vaccinated`: `true` for people vaccinated in the simulation, for
   observational designs such as the test-negative design;
+- `infection_time`: the time of infection, `NaN` for people never infected;
+- `recovery_time`: the time an infection ends, by recovery or death, `Inf`
+  when nothing ends it and `NaN` for people never infected;
 
 and with a `design`
 

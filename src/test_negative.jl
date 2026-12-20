@@ -208,14 +208,23 @@ them, also gets one chance of a test at its onset. The cause of a test is the
 infection under study if illness with it covers the time of the test, and
 another cause otherwise; an illness that ends at its onset covers its onset.
 Illness with the infection under study lasts until the time in the column
-`until` of the table. Illness from other causes lasts as
-[`other_illness_episodes`](@ref) draws it.
+`until` of the table, which [`person_table`](@ref) gives as `recovery_time`.
+[`test_negative_data`](@ref) stops with an error when that column is absent
+or `missing` for every person with an `event_time`. Illness from other causes
+lasts as [`other_illness_episodes`](@ref) draws it.
 """
 struct DailyTesting <: AbstractTestTiming
     until::Symbol
 end
 
 DailyTesting(; until::Symbol = :recovery_time) = DailyTesting(until)
+
+# The columns of the table that a timing or a test reads for people with
+# illness from the infection under study. A column that is absent, or
+# `missing` for all of them, was not supplied, and is an error where it would
+# otherwise give negative tests or one chance of a test.
+_infection_columns(::Any) = ()
+_infection_columns(timing::DailyTesting) = (timing.until,)
 
 """
     illness_tests(timing, rng, person, illnesses, seeks_care, stop) -> Vector
@@ -320,6 +329,9 @@ at the same time, and illness with the infection under study is negative once
 the person has recovered. An infection whose time in `until` is `missing`,
 `NaN` or not after its time in `from` is present at its time in `from` alone,
 as the illness it causes covers its onset under [`DailyTesting`](@ref).
+[`person_table`](@ref) gives the default columns, `infection_time` and
+`recovery_time`. [`test_negative_data`](@ref) stops with an error when either
+column is absent or `missing` for every person with an `event_time`.
 """
 struct InfectionAtTest <: AbstractDiagnosticTest
     from::Symbol
@@ -328,6 +340,8 @@ end
 
 InfectionAtTest(; from::Symbol = :infection_time, until::Symbol = :recovery_time) =
     InfectionAtTest(from, until)
+
+_infection_columns(test::InfectionAtTest) = (test.from, test.until)
 
 """
     tests_positive(test, rng, person, cause, time) -> Bool
@@ -376,7 +390,9 @@ under study, `false` for another cause), or of vaccination status, cause of
 illness and the row of the person. `test`, an [`AbstractDiagnosticTest`](@ref),
 says which tests are positive: with [`CauseOfIllness`](@ref) those of illness
 with the infection under study, with [`InfectionAtTest`](@ref) those of a
-person infected at the time.
+person infected at the time. `DailyTesting` reads the time of recovery from
+`table`, and `InfectionAtTest` the times of infection and recovery, in columns
+that [`person_table`](@ref) supplies.
 
 Each person draws their illnesses, their care seeking and their test results
 from generators of their own, seeded from one number drawn from `rng`, the
@@ -408,6 +424,14 @@ function test_negative_data(
         name in Tables.columnnames(table) ||
             throw(ArgumentError("columns names `$name`, which is not a column of table"))
     end
+    read = unique!(Symbol[_infection_columns(testing)...; _infection_columns(test)...])
+    for name in read
+        name in Tables.columnnames(Tables.columns(table)) || throw(
+            ArgumentError("the testing or the test reads `$name`, which is not a column of table")
+        )
+    end
+    supplied = falses(length(read))
+    any_infected = false
     person_out, time_out, vaccinated_out, positive = Int[], Float64[], Bool[], Bool[]
     rows = Any[]
     illnesses = Tuple{Float64, Float64, Bool}[]
@@ -429,6 +453,10 @@ function test_negative_data(
         empty!(illnesses)
         if !ismissing(t) && isfinite(t)
             push!(illnesses, (t, t, true))
+            any_infected = true
+            for (k, name) in enumerate(read)
+                supplied[k] |= !ismissing(Tables.getcolumn(row, name))
+            end
         end
         for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, v, start, stop)
             push!(illnesses, (onset, recovery, false))
@@ -445,6 +473,15 @@ function test_negative_data(
             push!(vaccinated_out, v)
             push!(positive, tests_positive(test, results, row, cause, s))
             push!(rows, row)
+        end
+    end
+    if any_infected
+        for (name, given) in zip(read, supplied)
+            given || throw(
+                ArgumentError(
+                    "the testing or the test reads `$name`, which is missing for every person with an event time"
+                )
+            )
         end
     end
     data = DataFrame(
