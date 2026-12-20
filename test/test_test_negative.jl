@@ -137,6 +137,9 @@ end
         @test data.vaccinated == table.vaccinated[person]
         @test data.test_positive == positive
     end
+    @test_throws r"RecurrentIllness at a positive constant rate needs a finite `stop`" test_negative_data(
+        StableRNG(1), table; stop = Inf, other_illness = 0.1
+    )
 end
 
 # Lewnard, Tedijanto, Cowling and Lipsitch (2018) give the test-negative

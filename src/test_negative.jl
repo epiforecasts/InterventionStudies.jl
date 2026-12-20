@@ -96,6 +96,7 @@ end
 
 function other_illness_times(illness::RecurrentIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
     low, high = _cumulative_hazard(illness.hazard, start), _cumulative_hazard(illness.hazard, stop)
+    high == Inf && throw(ArgumentError("RecurrentIllness at a positive constant rate needs a finite `stop`: the number of its illnesses has no limit"))
     high > low || return Float64[]
     n = rand(rng, Poisson(high - low))
     return sort!([_time_at(illness.hazard, low + (high - low) * rand(rng)) for _ in 1:n])
@@ -417,8 +418,9 @@ with the infection under study, with [`InfectionAtTest`](@ref) those of a
 person infected at the time. `DailyTesting` reads the time of recovery from
 `table`, and `InfectionAtTest` the times of infection and recovery, in columns
 that [`person_table`](@ref) supplies. `stop` must be finite only for illness
-that would otherwise go on without end: an [`EpisodicIllness`](@ref) with a
-positive rate, and `DailyTesting` of an illness that never ends.
+that would otherwise go on without end: a [`RecurrentIllness`](@ref) or an
+[`EpisodicIllness`](@ref) at a positive constant rate, and `DailyTesting` of an
+illness that never ends.
 
 Each person draws their illnesses, their care seeking and their test results
 from generators of their own, seeded from one number drawn from `rng`, the
