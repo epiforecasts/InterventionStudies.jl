@@ -268,12 +268,8 @@ end
 
 @testset "daily testing" begin
     rng = StableRNG(12)
-    # DailyTesting reads the end of infection from the row of the person.
-    function tests(timing, illnesses, p; stop = 100.0)
-        ends = [r for (_, r, c) in illnesses if c]
-        person = isempty(ends) ? (;) : (; recovery_time = only(ends))
-        return InterventionStudies.illness_tests(timing, rng, person, illnesses, cause -> rand(rng) < p, stop)
-    end
+    tests(timing, illnesses, p; stop = 100.0) =
+        InterventionStudies.illness_tests(timing, rng, (;), illnesses, cause -> rand(rng) < p, stop)
 
     # One test at the onset of each illness.
     @test tests(TestAtOnset(), [(2.0, 9.0, true), (20.5, 30.0, false)], 1.0) == [(2.0, true), (20.5, false)]
@@ -283,6 +279,10 @@ end
     # starting at 20.5 and lasting 2.5 days.
     @test tests(DailyTesting(), [(2.0, 7.0, true), (20.5, 23.0, false)], 1.0) ==
         [(2.0, true), (3.0, true), (4.0, true), (5.0, true), (6.0, true), (20.5, false), (21.5, false), (22.5, false)]
+    # The end of the illness comes from the illnesses passed in, whatever the
+    # row of the person holds.
+    @test InterventionStudies.illness_tests(DailyTesting(), rng, (;), [(2.0, 5.0, true)], c -> true, 20.0) ==
+        [(2.0, true), (3.0, true), (4.0, true)]
     # A test is never after `stop`.
     @test tests(DailyTesting(), [(2.0, 4.5, true)], 1.0; stop = 3.5) == [(2.0, true), (3.0, true)]
     # In the data, the infection lasts until the time in the column `until`.
@@ -576,14 +576,26 @@ InterventionStudies.illness_tests(::SecondDayToEnd, rng, person, illnesses, seek
     second_day_tests(rng, person, illnesses, seeks_care, stop)
 InterventionStudies.infection_end_column(::SecondDayToEnd) = :recovery_time
 
-# A timing written outside the package that wraps another and forwards
-# only `illness_tests`.
+# Timings written outside the package that wrap another and forward both
+# columns: one passes the illnesses through, one clips the illness from the
+# infection under study to its first two days.
 struct Logged <: AbstractTestTiming
+    inner::Any
+end
+
+struct FirstTwoDays <: AbstractTestTiming
     inner::Any
 end
 
 InterventionStudies.illness_tests(l::Logged, rng, person, ill, sc, stop) =
     InterventionStudies.illness_tests(l.inner, rng, person, ill, sc, stop)
+InterventionStudies.illness_tests(f::FirstTwoDays, rng, person, ill, sc, stop) =
+    InterventionStudies.illness_tests(f.inner, rng, person, [(o, c ? min(r, o + 2) : r, c) for (o, r, c) in ill], sc, stop)
+
+for T in (Logged, FirstTwoDays)
+    @eval InterventionStudies.infection_start_column(t::$T) = InterventionStudies.infection_start_column(t.inner)
+    @eval InterventionStudies.infection_end_column(t::$T) = InterventionStudies.infection_end_column(t.inner)
+end
 
 # A test written outside the package that is positive from the start of
 # infection, with no end.
@@ -615,20 +627,12 @@ InterventionStudies.infection_start_column(::SinceInfection) = :infection_time
     # infection is not read.
     @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDay())) == 0
 
-    # DailyTesting reads the end of infection itself, so a wrapper that does
-    # not forward the method still tests daily, and an end that no check has
-    # caught stops with an error.
+    # A timing that wraps DailyTesting tests on the days of the illness it
+    # passes on.
     one = DataFrame(vaccinated = [false], event_time = [2.0], infection_time = [1.0], recovery_time = [6.0])
-    for testing in (DailyTesting(), Logged(DailyTesting()))
-        @test test_negative_data(StableRNG(1), one; stop = 20.0, other_illness = 0.0, testing).time ==
-            [2.0, 3.0, 4.0, 5.0]
-    end
-    for end_time in (Inf, NaN)
-        one.recovery_time = [end_time]
-        @test_throws r"DailyTesting reads `recovery_time`.*not finite.*forwards `infection_start_column` and `infection_end_column`" test_negative_data(
-            StableRNG(1), one; stop = 20.0, other_illness = 0.0, testing = Logged(DailyTesting())
-        )
-    end
+    one_tests(testing) = test_negative_data(StableRNG(1), one; stop = 20.0, other_illness = 0.0, testing).time
+    @test one_tests(Logged(DailyTesting())) == [2.0, 3.0, 4.0, 5.0]
+    @test one_tests(FirstTwoDays(DailyTesting())) == [2.0, 3.0]
 
     # A test that reads the start of infection gets the same check as
     # InfectionAtTest.
