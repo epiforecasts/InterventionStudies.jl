@@ -208,11 +208,12 @@ them, also gets one chance of a test at its onset. The cause of a test is the
 infection under study if illness with it covers the time of the test, and
 another cause otherwise; an illness that ends at its onset covers its onset.
 Illness with the infection under study lasts until the time in the column
-`until` of the table, which [`person_table`](@ref) gives as `recovery_time`.
+`until` of the table, which [`person_table`](@ref) gives as `recovery_time`,
+and an infection whose time there is `Inf` is tested daily until `stop`.
 [`test_negative_data`](@ref) stops with an error when that column is absent
-or has no value, `missing` or `NaN`, for every person with an `event_time`.
-Illness from other causes
-lasts as [`other_illness_episodes`](@ref) draws it.
+or has no finite value for any person with an `event_time`, as for a model
+that ends no infection. Illness from other causes lasts as
+[`other_illness_episodes`](@ref) draws it.
 """
 struct DailyTesting <: AbstractTestTiming
     until::Symbol
@@ -221,11 +222,14 @@ end
 DailyTesting(; until::Symbol = :recovery_time) = DailyTesting(until)
 
 # The columns of the table that a timing or a test reads for people with
-# illness from the infection under study. A column that is absent, or
-# `missing` or `NaN` for all of them, was not supplied, and is an error where
-# it would otherwise give negative tests or one chance of a test.
-_infection_columns(::Any) = ()
-_infection_columns(timing::DailyTesting) = (timing.until,)
+# illness from the infection under study: the times their infections start
+# and the times they end. A column that is absent, or for all of them
+# `missing` or `NaN` (a start) or not finite (an end), was not supplied, and
+# is an error where it would otherwise give negative tests, one chance of a
+# test, or infections that last until `stop`.
+_infection_starts(::Any) = ()
+_infection_ends(::Any) = ()
+_infection_ends(timing::DailyTesting) = (timing.until,)
 
 """
     illness_tests(timing, rng, person, illnesses, seeks_care, stop) -> Vector
@@ -299,6 +303,7 @@ end
 _ill_at((onset, recovery, _), t) = onset <= t && (t < recovery || t == onset)
 
 _has_value(x) = !ismissing(x) && !isnan(x)
+_is_finite(x) = !ismissing(x) && isfinite(x)
 
 function _recovery(person, column, onset)
     r = Tables.getcolumn(person, column)
@@ -331,11 +336,13 @@ table. Illness from another cause is then positive in a person who is infected
 at the same time, and illness with the infection under study is negative once
 the person has recovered. An infection whose time in `until` is `missing`,
 `NaN` or not after its time in `from` is present at its time in `from` alone,
-as the illness it causes covers its onset under [`DailyTesting`](@ref).
+as the illness it causes covers its onset under [`DailyTesting`](@ref), and
+one whose time in `until` is `Inf` is present from then on.
 [`person_table`](@ref) gives the default columns, `infection_time` and
 `recovery_time`. [`test_negative_data`](@ref) stops with an error when either
-column is absent or has no value, `missing` or `NaN`, for every person with an
-`event_time`.
+column is absent, when `from` has no value, `missing` or `NaN`, for every
+person with an `event_time`, and when `until` has no finite value for any of
+them, as for a model that ends no infection.
 """
 struct InfectionAtTest <: AbstractDiagnosticTest
     from::Symbol
@@ -345,7 +352,8 @@ end
 InfectionAtTest(; from::Symbol = :infection_time, until::Symbol = :recovery_time) =
     InfectionAtTest(from, until)
 
-_infection_columns(test::InfectionAtTest) = (test.from, test.until)
+_infection_starts(test::InfectionAtTest) = (test.from,)
+_infection_ends(test::InfectionAtTest) = (test.until,)
 
 """
     tests_positive(test, rng, person, cause, time) -> Bool
@@ -428,13 +436,14 @@ function test_negative_data(
         name in Tables.columnnames(table) ||
             throw(ArgumentError("columns names `$name`, which is not a column of table"))
     end
-    read = unique!(Symbol[_infection_columns(testing)...; _infection_columns(test)...])
-    for name in read
+    starts = unique!(Symbol[_infection_starts(testing)...; _infection_starts(test)...])
+    ends = unique!(Symbol[_infection_ends(testing)...; _infection_ends(test)...])
+    for name in union(starts, ends)
         name in Tables.columnnames(Tables.columns(table)) || throw(
             ArgumentError("the testing or the test reads `$name`, which is not a column of table")
         )
     end
-    supplied = falses(length(read))
+    starts_given, ends_given = falses(length(starts)), falses(length(ends))
     any_infected = false
     person_out, time_out, vaccinated_out, positive = Int[], Float64[], Bool[], Bool[]
     rows = Any[]
@@ -458,8 +467,11 @@ function test_negative_data(
         if !ismissing(t) && isfinite(t)
             push!(illnesses, (t, t, true))
             any_infected = true
-            for (k, name) in enumerate(read)
-                supplied[k] |= _has_value(Tables.getcolumn(row, name))
+            for (k, name) in enumerate(starts)
+                starts_given[k] |= _has_value(Tables.getcolumn(row, name))
+            end
+            for (k, name) in enumerate(ends)
+                ends_given[k] |= _is_finite(Tables.getcolumn(row, name))
             end
         end
         for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, v, start, stop)
@@ -480,10 +492,17 @@ function test_negative_data(
         end
     end
     if any_infected
-        for (name, given) in zip(read, supplied)
+        for (name, given) in zip(starts, starts_given)
             given || throw(
                 ArgumentError(
                     "the testing or the test reads `$name`, which has no value for any person with an event time: it is `missing` or `NaN` for all of them"
+                )
+            )
+        end
+        for (name, given) in zip(ends, ends_given)
+            given || throw(
+                ArgumentError(
+                    "the testing or the test reads `$name` as the end of infection, which has no finite value for any person with an event time. A simulated model ends infections only with a terminal step, such as recovery"
                 )
             )
         end

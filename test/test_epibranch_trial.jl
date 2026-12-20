@@ -144,6 +144,24 @@ end
     @test all(tested.test_positive)
     kept = infected .& .!table.index
     @test nrow(tested) == sum(ceil.(Int, table.recovery_time[kept] .- table.infection_time[kept]))
+
+    # A model without a terminal step ends no infection: the recovery time is
+    # `Inf` for everyone infected, an error where it would test each of them
+    # daily until `stop`.
+    endless = person_table(
+        simulate(
+            ModelSpec(HomogeneousProcess(; transmission_rate = 1.5, population_size = 2000));
+            n_initial = 20, rng = StableRNG(3)
+        )
+    )
+    infected = .!isnan.(endless.event_time)
+    @test count(infected) > 100
+    @test all(==(Inf), endless.recovery_time[infected])
+    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
+        @test_throws r"`recovery_time`.*no finite value.*terminal step" test_negative_data(
+            StableRNG(4), endless; stop = 200.0, other_illness = 0.0, testing, test, exclude = :index
+        )
+    end
 end
 
 # A network model creates a person only once the outbreak reaches them. The

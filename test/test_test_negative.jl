@@ -413,7 +413,7 @@ end
     @test_throws r"`infection_time`.*no value for any" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
     )
-    @test_throws r"`recovery_time`.*no value for any" test_negative_data(
+    @test_throws r"`recovery_time`.*no finite value for any" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting()
     )
     # `NaN`, which person_table gives for no value, counts as missing.
@@ -427,10 +427,28 @@ end
     unsupplied.infection_time = [1.0, NaN]
     unsupplied.recovery_time = [NaN, NaN]
     for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
-        @test_throws r"`recovery_time`.*no value for any" test_negative_data(
+        @test_throws r"`recovery_time`.*no finite value for any" test_negative_data(
             rng, unsupplied; stop = 10.0, other_illness = 0.0, testing, test
         )
     end
+    # An end of infection that is `Inf` for everyone infected, as person_table
+    # gives for a model that ends no infection, was not supplied either: each
+    # infection would otherwise last until `stop`.
+    unsupplied.recovery_time = [Inf, NaN]
+    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
+        @test_throws r"`recovery_time`.*no finite value for any.*terminal step" test_negative_data(
+            rng, unsupplied; stop = 10.0, other_illness = 0.0, testing, test
+        )
+    end
+    # Once finite for one person, `Inf` is an infection that lasts beyond
+    # `stop`, tested daily and positive until then.
+    unsupplied.infection_time = [1.0, 2.0]
+    unsupplied.recovery_time = [Inf, 4.0]
+    data = test_negative_data(
+        rng, unsupplied; stop = 6.0, other_illness = 0.0, testing = DailyTesting(), test = InfectionAtTest()
+    )
+    @test collect(zip(data.person, data.time, data.test_positive)) ==
+        vcat([(1, t, true) for t in 1.0:6.0], [(2, 2.0, true), (2, 3.0, true)])
     @test_throws r"`recovered_time`.*not a column" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(until = :recovered_time)
     )
