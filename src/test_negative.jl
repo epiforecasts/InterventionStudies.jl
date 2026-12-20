@@ -178,8 +178,8 @@ struct TestAtOnset <: AbstractTestingRule end
 testing_times(::TestAtOnset, onset, finish, start, stop) =
     start <= onset <= stop ? [Float64(onset)] : Float64[]
 
-# Whether a day on which the infection illness was tested is left out of the
-# tests of other illnesses. A rule of one test per illness keeps both.
+# Whether a day with a test of illness from the infection is left out of the
+# tests of other illness. A rule of one test per illness keeps both.
 _shares_days(::AbstractTestingRule) = true
 _shares_days(::TestAtOnset) = false
 
