@@ -1,0 +1,1 @@
+`arm_counts(source, design, analysis_times; kwargs...)` returns the `ArmCounts` of the analysis data at each of several analysis times, with the keywords of `trial_data`. Each design in the package counts all times in one pass over the study table.
