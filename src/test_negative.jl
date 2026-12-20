@@ -188,8 +188,8 @@ Supertype of the ways in which illness leads to tests in
 [`test_negative_data`](@ref). A new way subtypes it and adds a method of
 [`illness_tests`](@ref). A timing that wraps another one forwards
 [`infection_start_column`](@ref) and [`infection_end_column`](@ref) to it.
-Without them, the illness from the infection under study ends at its onset
-and [`test_negative_data`](@ref) checks no column.
+Without them, the illness from the infection under study has no known end,
+and [`DailyTesting`](@ref) stops with an error.
 """
 abstract type AbstractTestTiming end
 
@@ -251,7 +251,7 @@ end of infection, or `nothing` if it reads none, which is the default.
 or when it is not finite for any person with an `event_time` or a finite
 start of infection. For a timing, the illness from the infection under study
 that [`illness_tests`](@ref) receives ends at the time in this column, or at
-its onset if that time is earlier; without the column, it ends at its onset.
+its onset if that time is earlier; without the column, its end is `NaN`.
 A timing or test written outside the package that reads the end of
 infection defines this method. [`DailyTesting`](@ref) and
 [`InfectionAtTest`](@ref) define it.
@@ -266,11 +266,11 @@ Draw the tests of one person up to `stop` as `(time, cause)` pairs, `cause`
 being `true` for a test of illness with the infection under study.
 `illnesses` lists the illnesses of the person as `(onset, recovery, cause)`
 triples. The illness from the infection under study ends at the time in the
-column that [`infection_end_column`](@ref) of the timing names, and at its
-onset for a timing that names none. A timing that wraps another one forwards
-`infection_start_column` and `infection_end_column` to it. Without them, the
-illness from the infection under study ends at its onset and no column is
-checked.
+column that [`infection_end_column`](@ref) of the timing names, and its end
+is `NaN` for a timing that names none. A timing that needs the end of
+illness stops with an error on `NaN`, as [`DailyTesting`](@ref) does. A
+timing that wraps another one forwards `infection_start_column` and
+`infection_end_column` to it.
 `seeks_care(cause)` draws whether one chance of a test of illness of that
 cause is taken, from a generator of the person kept for that cause. `rng` is
 a generator of the person alone, for any other draw the timing makes, and
@@ -297,6 +297,12 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
     # Days are counted to `stop` while a spell lasts, which is for ever for
     # an illness that never ends, such as one from other causes written
     # outside the package.
+    any(s -> isnan(s[2]), spells) && throw(
+        ArgumentError(
+            "DailyTesting needs the end of every illness, and an illness from the infection has none: " *
+                "a timing that wraps DailyTesting forwards `infection_end_column` to it"
+        )
+    )
     !isfinite(stop) && any(s -> s[2] == Inf, spells) && throw(
         ArgumentError("DailyTesting needs a finite `stop` when an illness never ends")
     )
@@ -337,8 +343,7 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
     return tests
 end
 
-# An illness that ends at its onset, or has no recovery time, covers its
-# onset alone.
+# An illness that ends at its onset covers its onset alone.
 _ill_at((onset, recovery, _), t) = onset <= t && (t < recovery || t == onset)
 
 _has_value(x) = !ismissing(x) && !isnan(x)
@@ -410,7 +415,13 @@ tests_positive(::CauseOfIllness, rng::AbstractRNG, person, cause::Bool, time::Re
 function tests_positive(test::InfectionAtTest, rng::AbstractRNG, person, cause::Bool, time::Real)
     from, until = Tables.getcolumn(person, test.from), Tables.getcolumn(person, test.until)
     ismissing(from) && return false
-    return _ill_at((from, coalesce(until, from), nothing), time)
+    isfinite(from) && !_is_finite(until) && throw(
+        ArgumentError(
+            "InfectionAtTest needs a finite `$(test.until)` for every infected person, " *
+                "and one infected at $from has `$until`"
+        )
+    )
+    return _ill_at((from, until, nothing), time)
 end
 
 """
@@ -527,7 +538,9 @@ function test_negative_data(
         # person is counted.
         lacking && continue
         if ill
-            recovery = illness_end === nothing ? t : _recovery(row, illness_end, t)
+            # With no end column named, the end is unknown: a timing that
+            # needs it stops on the NaN.
+            recovery = illness_end === nothing ? NaN : _recovery(row, illness_end, t)
             push!(illnesses, (t, recovery, true))
         end
         for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, v, start, stop)

@@ -547,11 +547,11 @@ InterventionStudies.infection_end_column(r::RecordedTiming) = InterventionStudie
     @test sum(e -> count(!last, e), values(at_onset)) > n
     @test nrow(daily_data) != nrow(onset_data)
     # Daily testing reads the end of infection, which ends the illness from
-    # the infection under study; at onset it ends at its onset.
+    # the infection under study; testing at onset reads no end, which is NaN.
     @test all(e -> all(((o, r, c),) -> !c || (o, r) == (10.0, 16.0), e), values(daily))
-    @test all(e -> all(((o, r, c),) -> !c || (o, r) == (10.0, 10.0), e), values(at_onset))
-    ended_at_onset(illnesses) = Dict(k => [(o, c ? o : r, c) for (o, r, c) in e] for (k, e) in illnesses)
-    @test ended_at_onset(daily) == at_onset
+    @test all(e -> all(((o, r, c),) -> !c || (o == 10.0 && isnan(r)), e), values(at_onset))
+    end_unknown(illnesses) = Dict(k => [(o, c ? NaN : r, c) for (o, r, c) in e] for (k, e) in illnesses)
+    @test isequal(end_unknown(daily), at_onset)
     @test imperfect == daily
 
     # Nor do the tests of a person depend on the other people in the table.
@@ -597,6 +597,21 @@ for T in (Logged, FirstTwoDays)
     @eval InterventionStudies.infection_end_column(t::$T) = InterventionStudies.infection_end_column(t.inner)
 end
 
+# A timing and a test written outside the package that wrap another and
+# forward neither column.
+struct Unforwarded <: AbstractTestTiming
+    inner::Any
+end
+
+struct UnforwardedTest <: AbstractDiagnosticTest
+    inner::Any
+end
+
+InterventionStudies.illness_tests(u::Unforwarded, rng, person, ill, sc, stop) =
+    InterventionStudies.illness_tests(u.inner, rng, person, ill, sc, stop)
+InterventionStudies.tests_positive(u::UnforwardedTest, rng, person, cause, time) =
+    InterventionStudies.tests_positive(u.inner, rng, person, cause, time)
+
 # A test written outside the package that is positive from the start of
 # infection, with no end.
 struct SinceInfection <: AbstractDiagnosticTest end
@@ -623,8 +638,8 @@ InterventionStudies.infection_start_column(::SinceInfection) = :infection_time
     @test_throws r"`recovery_time` as the end of infection.*not finite for 1 person" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDayToEnd()
     )
-    # Without the method, the illness ends at its onset and the end of
-    # infection is not read.
+    # Without the method, the end of the illness is unknown, and no second
+    # day of illness is known to come before it.
     @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDay())) == 0
 
     # A timing that wraps DailyTesting tests on the days of the illness it
@@ -633,6 +648,17 @@ InterventionStudies.infection_start_column(::SinceInfection) = :infection_time
     one_tests(testing) = test_negative_data(StableRNG(1), one; stop = 20.0, other_illness = 0.0, testing).time
     @test one_tests(Logged(DailyTesting())) == [2.0, 3.0, 4.0, 5.0]
     @test one_tests(FirstTwoDays(DailyTesting())) == [2.0, 3.0]
+    # A wrapper that forwards neither column stops with an error, as the
+    # days of illness would otherwise end at its onset.
+    @test_throws r"DailyTesting needs the end of every illness.*forwards `infection_end_column`" one_tests(
+        Unforwarded(DailyTesting())
+    )
+    # A test that wraps InfectionAtTest without forwarding stops at the test
+    # of an infected person with no end of infection.
+    one.recovery_time = [NaN]
+    @test_throws r"InfectionAtTest needs a finite `recovery_time`.*infected at 1.0 has `NaN`" test_negative_data(
+        StableRNG(1), one; stop = 20.0, other_illness = 0.0, test = UnforwardedTest(InfectionAtTest())
+    )
 
     # A test that reads the start of infection gets the same check as
     # InfectionAtTest.
