@@ -452,7 +452,7 @@ end
     )
     @test data.time == 8.0:1.0:13.0 && all(data.test_positive)
 
-    # Days count as the same when the onsets do not share a fractional part.
+    # Onsets on the same calendar day count as one day, even with different fractional parts.
     struct OffsetIllness <: InterventionStudies.AbstractOtherIllness end
     InterventionStudies.other_illness_spells(::OffsetIllness, rng, person, vaccinated, start, stop) = [(9.5, 12.5)]
     data = test_negative_data(
