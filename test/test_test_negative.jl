@@ -520,3 +520,31 @@ InterventionStudies.other_illness_times(::_FixedIllness, rng, person, vaccinated
     daily = test_negative_data(StableRNG(1), table; kw..., testing = TestEachDay())
     @test daily.time == [2.0, 3.0]
 end
+
+@testset "one_test_per_person" begin
+    # Person 1: negative then positive; 2: two positives; 3: three negatives.
+    data = DataFrame(
+        person = [1, 1, 2, 2, 3, 3, 3], time = [1.0, 2.0, 5.0, 3.0, 1.0, 2.0, 3.0],
+        test_positive = [false, true, true, true, false, false, false],
+        row = 1:7,
+    )
+    k = one_test_per_person(StableRNG(1), data)
+    @test sort(unique(k.person)) == [1, 2, 3]
+    @test nrow(k) == 3
+    @test k.row[k.person .== 1] == [2]
+    @test k.row[k.person .== 2] == [4]
+    @test issorted(k.row)
+
+    chosen = Set{Int}()
+    for seed in 1:30
+        a = one_test_per_person(StableRNG(seed), data)
+        shuffled = data[[7, 3, 5, 1, 6, 2, 4], :]
+        b = one_test_per_person(StableRNG(seed), shuffled)
+        others = data[data.person .!= 1, :]
+        c = one_test_per_person(StableRNG(seed), others)
+        @test only(a.row[a.person .== 3]) == only(b.row[b.person .== 3]) ==
+            only(c.row[c.person .== 3])
+        push!(chosen, only(a.row[a.person .== 3]))
+    end
+    @test chosen == Set([5, 6, 7])
+end

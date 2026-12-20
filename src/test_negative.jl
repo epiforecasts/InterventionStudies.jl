@@ -490,6 +490,42 @@ function match_test_negatives(
 end
 
 """
+    one_test_per_person(rng, data; person = :person, time = :time,
+                        test_positive = :test_positive)
+
+Keep one test of each person in `data`: the earliest positive test, or else a
+random negative test. The choice is seeded from one number drawn from `rng` and
+the person's `person` value. Returns a `DataFrame` of the kept rows in their
+original order.
+"""
+function one_test_per_person(
+        rng::AbstractRNG, data; person::Symbol = :person, time::Symbol = :time,
+        test_positive::Symbol = :test_positive
+    )
+    columns = Tables.columns(data)
+    ids = Tables.getcolumn(columns, person)
+    times = Tables.getcolumn(columns, time)
+    positive = collect(Bool, Tables.getcolumn(columns, test_positive))
+    seed = _stream_seed(rng)
+    tests = Dict{Any, Vector{Int}}()
+    for i in eachindex(ids)
+        push!(get!(tests, ids[i], Int[]), i)
+    end
+    kept = Int[]
+    for (id, rows) in tests
+        cases = filter(i -> positive[i], rows)
+        if isempty(cases)
+            # Ordering by time makes the draw independent of the row order.
+            negatives = sort(rows; by = i -> times[i])
+            push!(kept, negatives[rand(_stream(seed, id, :one_test), 1:length(negatives))])
+        else
+            push!(kept, cases[argmin(times[cases])])
+        end
+    end
+    return DataFrame(data)[sort!(kept), :]
+end
+
+"""
     MantelHaenszelOddsRatio(; strata)
 
 Effectiveness as one minus the Mantel-Haenszel odds ratio pooled over the

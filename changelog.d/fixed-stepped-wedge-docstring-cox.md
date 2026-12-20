@@ -1,0 +1,1 @@
+The `SteppedWedge` docstring recommends `CoxHazardRatio(entry = :entry)` without strata by cluster. That model compares clusters that have crossed over with clusters that have not at the same calendar time.
