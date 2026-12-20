@@ -74,4 +74,4 @@ The stopping rule of a single-arm trial with a binary outcome is a subtype of `A
 
 ## Citing works
 
-A work cited in a docstring or a documentation page has an entry in `docs/src/refs.bib`, built from the full text of the work, and is cited as `[Key](@citet)` in running text or `[Key](@cite)` in parentheses, with `Key` the key of its entry. The citation then links to its entry on the references page.
+A work newly cited in a docstring or a documentation page gets an entry in `docs/src/refs.bib`, built from the full text of the work, and is cited as `[Key](@citet)` in running text or `[Key](@cite)` in parentheses, with `Key` the key of its entry. The citation then links to its entry on the references page. Citations still in plain text get entries as the full texts of their works come in.
