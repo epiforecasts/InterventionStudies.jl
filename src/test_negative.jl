@@ -343,7 +343,7 @@ function one_test_per_person(
         # In a total order of the rows, so that the test drawn does not depend
         # on the order of the rows.
         sort!(own; lt = earlier)
-        push!(rows, own[rand(_stream(seed, id, :kept_test), eachindex(own))])
+        push!(rows, own[rand(_stream(seed, id, :one_test), eachindex(own))])
     end
     return DataFrame(data)[sort!(rows), :]
 end
@@ -408,7 +408,10 @@ end
 
 Effectiveness as one minus the Mantel-Haenszel odds ratio pooled over the
 strata named by the `strata` column (one stratum if `nothing`), with a Wald
-interval on the log scale. Returns `NaN` when the pooled odds ratio is undefined.
+interval on the log scale. If the pooled numerator is zero but the
+denominator is not, the effect is 1 with a `NaN` interval. If the
+denominator is zero but the numerator is not, the effect is `-Inf`. If both
+are zero, everything is `NaN`.
 """
 struct MantelHaenszelOddsRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
@@ -439,7 +442,7 @@ function log_ratio_se(est::MantelHaenszelOddsRatio, data)
         PS_QR += p * s + q * r
         QS += q * s
     end
-    (R > 0 && S > 0) || return (NaN, NaN)
+    (R > 0 && S > 0) || return (log(R) - log(S), NaN)
     variance = PR / (2 * R^2) + PS_QR / (2 * R * S) + QS / (2 * S^2)
     return (log(R) - log(S), sqrt(variance))
 end

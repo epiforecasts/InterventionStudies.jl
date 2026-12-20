@@ -346,6 +346,14 @@ end
     one = estimate_effect(MantelHaenszelOddsRatio(), rows[rows.stratum .== 1, :])
     @test one.effect ≈ 1 - (12 * 90) / (60 * 40)
     @test all(isnan, values(estimate_effect(MantelHaenszelOddsRatio(), rows[.!rows.vaccinated, :])))
+
+    none = DataFrame(vaccinated = [true, true, false, false], test_positive = [false, false, true, false])
+    for (data, effect) in ((none, 1.0), (DataFrame(vaccinated = none.vaccinated, test_positive = [true, false, false, false]), -Inf))
+        mh = estimate_effect(MantelHaenszelOddsRatio(), data)
+        tn = estimate_effect(TestNegativeOddsRatio(), data)
+        @test mh.effect == effect
+        @test isequal(mh, tn)
+    end
 end
 
 @testset "each person draws from a stream of their own" begin
@@ -440,4 +448,32 @@ end
     @test nrow(cohort) == n
     @test estimate_effect(AttackRateRatio(), cohort) == estimate_effect(AttackRateRatio(), by_hand)
     @test estimate_effect(AttackRateRatio(), cohort).effect ≈ 0.5 atol = 0.1
+end
+
+@testset "one_test_per_person" begin
+    # Person 1: negative then positive; 2: two positives; 3: three negatives.
+    data = DataFrame(
+        person = [1, 1, 2, 2, 3, 3, 3], time = [1.0, 2.0, 5.0, 3.0, 1.0, 2.0, 3.0],
+        test_positive = [false, true, true, true, false, false, false],
+        row = 1:7,
+    )
+    k = one_test_per_person(StableRNG(1), data)
+    @test sort(unique(k.person)) == [1, 2, 3]
+    @test nrow(k) == 3
+    @test k.row[k.person .== 1] == [2]
+    @test k.row[k.person .== 2] == [4]
+    @test issorted(k.row)
+
+    chosen = Set{Int}()
+    for seed in 1:30
+        a = one_test_per_person(StableRNG(seed), data)
+        shuffled = data[[7, 3, 5, 1, 6, 2, 4], :]
+        b = one_test_per_person(StableRNG(seed), shuffled)
+        others = data[data.person .!= 1, :]
+        c = one_test_per_person(StableRNG(seed), others)
+        @test only(a.row[a.person .== 3]) == only(b.row[b.person .== 3]) ==
+            only(c.row[c.person .== 3])
+        push!(chosen, only(a.row[a.person .== 3]))
+    end
+    @test chosen == Set([5, 6, 7])
 end

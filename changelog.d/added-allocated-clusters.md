@@ -1,0 +1,1 @@
+Added `AllocatedClusters`, a design that takes the allocation of each named cluster from a dictionary. `assign(design, rng, unit)` draws the allocation of a named unit; its default calls `assign(design, rng)`.

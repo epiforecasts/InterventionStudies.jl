@@ -73,15 +73,9 @@ function _trial_data(
         end_of_follow_up::Real = Inf, analysis_time::Real = Inf,
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
-    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
     _check_columns(columns, (:arm, :time, :event, keys(extra_columns)...))
     extra_columns = merge(extra_columns, NamedTuple{Tuple(columns)}(Tuple(columns)))
-    start = design.intervention_time + count_from
-    stop = min(end_of_follow_up, design.control_intervention_time)
-    stop > start ||
-        throw(ArgumentError("follow-up must end after it starts"))
-    isfinite(stop) ||
-        throw(ArgumentError("follow-up needs a finite end_of_follow_up"))
+    start, stop = _follow_up(design, count_from, end_of_follow_up)
     stop = min(stop, analysis_time)
     arms, times, events = String[], Float64[], Bool[]
     extra = map(_ -> Any[], extra_columns)
@@ -105,6 +99,17 @@ function _trial_data(
     return DataFrame(
         (; arm = arms, time = times, event = events, map(_narrow, extra)...)
     )
+end
+
+function _follow_up(design, count_from, end_of_follow_up)
+    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    start = design.intervention_time + count_from
+    stop = min(end_of_follow_up, design.control_intervention_time)
+    stop > start ||
+        throw(ArgumentError("follow-up must end after it starts"))
+    isfinite(stop) ||
+        throw(ArgumentError("follow-up needs a finite end_of_follow_up"))
+    return start, stop
 end
 
 _narrow(v) = isempty(v) ? v : collect(mapreduce(typeof, promote_type, v), v)
@@ -199,7 +204,10 @@ counts in neither arm, and the person is not followed further. The keywords
 cluster of each person. Follow-up runs from `start` to `end_of_follow_up`, or
 to `analysis_time` for an interim analysis. `columns` names further columns of
 `table` to keep, repeated on both rows of a person.
-Analyse the data with `CoxHazardRatio(entry = :entry, strata = :cluster)`.
+Analyse the data with `CoxHazardRatio(entry = :entry)`, which compares
+clusters that have crossed over with clusters that have not at the same
+calendar time. Strata by cluster leave nothing to compare: at any time,
+everyone at risk in a cluster is in the same arm.
 """
 function analysis_data(
         table, design::SteppedWedge; event_time::Symbol = :event_time,

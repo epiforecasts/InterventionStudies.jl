@@ -1,3 +1,4 @@
+using Random
 using DataFrames
 
 @testset "SteppedWedge trial_data by hand" begin
@@ -26,8 +27,34 @@ using DataFrames
     table.entry = fill(100.0, 4)
     @test_throws ArgumentError trial_data(table, design; end_of_follow_up = 40.0, columns = (:entry,))
 
+    # On calendar time each cluster is in one arm at a time, so a Cox model
+    # compares clusters with each other. Within a cluster there is no
+    # comparison to make.
+    risk_sets = DataFrame(
+        cluster = repeat(1:4; inner = 50), intervention_time = repeat([10.0, 20.0, 30.0, 40.0]; inner = 50),
+        event_time = [isodd(i) ? 1.0 + 0.37i : NaN for i in 1:200],
+    )
+    data = trial_data(risk_sets, design; end_of_follow_up = 100.0)
+    @test isfinite(estimate_effect(CoxHazardRatio(entry = :entry), data).effect)
+    @test isnan(estimate_effect(CoxHazardRatio(entry = :entry, strata = :cluster), data).effect)
+
     # A case while the vaccine takes effect counts in neither arm.
     early = DataFrame(cluster = [1], intervention_time = [10.0], event_time = [12.0])
     data = trial_data(early, design; count_from = 5.0, end_of_follow_up = 40.0)
     @test data.arm == ["control"] && data.event == [false]
+end
+
+@testset "SteppedWedge analysis on calendar time" begin
+    design = SteppedWedge(steps = 4, first_step = 5.0, step_length = 5.0)
+    rng = Random.Xoshiro(1)
+    n = 400
+    table = DataFrame(
+        cluster = repeat(1:40, inner = 10),
+        intervention_time = repeat([crossover_time(design, 1 + (c % 4)) for c in 1:40], inner = 10),
+        event_time = [rand(rng) < 0.6 ? 40 * rand(rng) : NaN for _ in 1:n],
+    )
+    data = trial_data(table, design; end_of_follow_up = 40.0)
+    @test isfinite(estimate_effect(CoxHazardRatio(entry = :entry), data).effect)
+    stratified = estimate_effect(CoxHazardRatio(entry = :entry, strata = :cluster), data)
+    @test !isfinite(stratified.effect)
 end

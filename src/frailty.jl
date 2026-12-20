@@ -65,6 +65,39 @@ function (ℓ::CoxFrailtyLikelihood)(beta::Real, b::AbstractVector{<:Real})
 end
 
 """
+    InterventionStudies.loglikelihood_gradient!(gradient, ℓ::CoxFrailtyLikelihood, beta, b)
+
+The log partial likelihood `ℓ(beta, b)` with frailties, with its gradient
+written into `gradient`: the derivative in `beta` first, then those in the log
+frailties `b`. The cost grows with the number of event times times the number
+of clusters, where automatic differentiation in forward mode multiplies that
+again by the number of clusters. It accepts the dual numbers of automatic
+differentiation, so the Jacobian of the gradient gives the Hessian.
+"""
+function loglikelihood_gradient!(
+        gradient::AbstractVector, ℓ::CoxFrailtyLikelihood, beta::Real, b::AbstractVector{<:Real}
+    )
+    length(b) == ℓ.n_clusters ||
+        throw(DimensionMismatch("expected $(ℓ.n_clusters) log frailties, got $(length(b))"))
+    length(gradient) == ℓ.n_clusters + 1 ||
+        throw(DimensionMismatch("gradient must have length $(ℓ.n_clusters + 1)"))
+    risk = exp(beta)
+    total = beta * ℓ.events_x + sum(b[k] * d for (k, d) in pairs(ℓ.events))
+    gradient[1] = ℓ.events_x
+    gradient[2:end] .= ℓ.events
+    for s in ℓ.sets
+        frailty = exp.(b[s.clusters])
+        treated = s.at_risk_1 * frailty
+        weights = s.at_risk_0 * frailty .+ risk .* treated
+        total -= sum(s.events .* log.(weights))
+        share = s.events ./ weights
+        gradient[1] -= risk * sum(share .* treated)
+        gradient[1 .+ s.clusters] .-= frailty .* (s.at_risk_0' * share .+ risk .* (s.at_risk_1' * share))
+    end
+    return total
+end
+
+"""
     log_normal_frailty_logpdf(b, variance)
 
 The log density of the log frailties `b` under a log-normal frailty: each element

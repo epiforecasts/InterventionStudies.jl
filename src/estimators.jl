@@ -53,24 +53,44 @@ end
 IncidenceRateRatio(; entry::Union{Nothing, Symbol} = nothing) = IncidenceRateRatio(entry)
 
 """
+    ScoreAttackRateRatio()
+
+Efficacy as one minus the ratio of attack rates (intervention over control),
+as [`AttackRateRatio`](@ref), with the score interval of [Koopman1984](@citet): the
+ratios at which the Pearson chi-squared statistic of the two arms, with the
+risks estimated under that ratio, stays within the quantile of `level`.
+
+The estimate is that of [`AttackRateRatio`](@ref): 1 when the intervention
+arm has no cases and `-Inf` when the control arm has none. Unlike the Wald
+interval, the score interval stays defined when one arm has no cases, which is
+common in a small trial or one during a declining epidemic: its upper bound is
+then 1, or its lower bound `-Inf`. All three are
+`NaN` when neither arm has cases or an arm has no participants.
+"""
+struct ScoreAttackRateRatio <: AbstractEstimator end
+
+"""
     estimate_effect(estimator, counts::ArmCounts; level = 0.95)
 
 Estimate efficacy from the cases and participants of each arm. Returns a named
-tuple `(effect, lower, upper)`, with the interval at `level`. The interval is
-`NaN` when an arm has no cases, and for [`CumulativeHazardRatio`](@ref) also
-when every participant in an arm is a case.
+tuple `(effect, lower, upper)`, with the interval at `level`. The interval of
+[`AttackRateRatio`](@ref) and [`CumulativeHazardRatio`](@ref) is `NaN` when an
+arm has no cases, and that of [`CumulativeHazardRatio`](@ref) also when every
+participant in an arm is a case. [`ScoreAttackRateRatio`](@ref) gives an
+interval in both.
 """
 function estimate_effect end
 
 """
-    estimate_effect(estimator::Union{AttackRateRatio, CumulativeHazardRatio}, data; level = 0.95)
+    estimate_effect(estimator::Union{AttackRateRatio, CumulativeHazardRatio, ScoreAttackRateRatio}, data; level = 0.95)
 
 Estimate efficacy from analysis data with the columns `arm` and `event`, as
 [`trial_data`](@ref) returns, by counting the cases and participants of each
 arm.
 """
 function estimate_effect(
-        est::Union{AttackRateRatio, CumulativeHazardRatio}, data; level::Real = 0.95
+        est::Union{AttackRateRatio, CumulativeHazardRatio, ScoreAttackRateRatio}, data;
+        level::Real = 0.95
     )
     return estimate_effect(est, arm_counts(data; outcome = :event); level)
 end
@@ -79,6 +99,59 @@ function estimate_effect(
         est::Union{AttackRateRatio, CumulativeHazardRatio}, c::ArmCounts; level::Real = 0.95
     )
     return _effect_interval(log_ratio_se(est, c)..., level)
+end
+
+function estimate_effect(::ScoreAttackRateRatio, c::ArmCounts; level::Real = 0.95)
+    0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
+    x1, n1, x2, n2 = c.cases_intervention, c.n_intervention, c.cases_control, c.n_control
+    (x1 + x2 == 0 || n1 == 0 || n2 == 0) && return (effect = NaN, lower = NaN, upper = NaN)
+    ratio = (x1 / n1) / (x2 / n2)
+    critical = quantile(Normal(), (1 + level) / 2)^2
+    outside(θ) = _koopman_chisq(θ, x1, n1, x2, n2) > critical
+    # With no cases in one arm the estimate is 0 or `Inf`, and the search for
+    # the other bound starts from half a case in that arm. At a low level that
+    # ratio can lie outside the interval, so it moves towards the estimate,
+    # where the statistic goes to 0, until it is inside.
+    start = (max(x1, 0.5) / n1) / (max(x2, 0.5) / n2)
+    if x1 == 0 || x2 == 0
+        towards_estimate = x1 == 0 ? 0.5 : 2.0
+        while outside(start)
+            start *= towards_estimate
+        end
+    end
+    lower_ratio = x1 == 0 ? 0.0 : _score_bound(outside, start, 0.5)
+    upper_ratio = x2 == 0 ? Inf : _score_bound(outside, start, 2.0)
+    return (effect = 1 - ratio, lower = 1 - upper_ratio, upper = 1 - lower_ratio)
+end
+
+# The Pearson chi-squared statistic of Koopman (1984) at the ratio of risks
+# `θ`, with the risk of the control arm estimated under that ratio: the smaller
+# root of the quadratic from the score equation of the constrained likelihood.
+function _koopman_chisq(θ, x1, n1, x2, n2)
+    a = θ * (n1 + n2)
+    b = θ * (n1 + x2) + x1 + n2
+    p2 = (b - sqrt(max(b^2 - 4a * (x1 + x2), 0.0))) / (2a)
+    p1 = θ * p2
+    # With no cases or only cases in an arm, the term is written so that it
+    # stays finite as the constrained risk reaches 0 or 1.
+    term(x, n, p) = x == n ? n * (1 - p) / p :
+        x == 0 ? n * p / (1 - p) : (x - n * p)^2 / (n * p * (1 - p))
+    return term(x1, n1, p1) + term(x2, n2, p2)
+end
+
+# The ratio at which `outside` turns true, searched from `estimate` outwards by
+# the factor `step` and then by bisection on the log scale.
+function _score_bound(outside, estimate, step)
+    inner, outer = estimate, estimate * step
+    while !outside(outer)
+        inner, outer = outer, outer * step
+    end
+    for _ in 1:200
+        middle = sqrt(inner * outer)
+        outside(middle) ? (outer = middle) : (inner = middle)
+        abs(log(outer / inner)) < 1.0e-12 && break
+    end
+    return sqrt(inner * outer)
 end
 
 """

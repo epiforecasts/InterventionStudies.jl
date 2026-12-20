@@ -1,0 +1,1 @@
+The documentation of `SteppedWedge` and its analysis data no longer recommends a Cox model with strata by cluster. On calendar time everyone at risk in a cluster is in the same arm. Such a model has nothing to compare and returns `NaN`. `CoxHazardRatio(entry = :entry)` compares the clusters with each other.
