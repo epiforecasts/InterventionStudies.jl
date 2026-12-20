@@ -132,7 +132,8 @@ ill at `rate` per unit time and is well again `duration` later, a number or
 a distribution drawn for each illness. Each person is ill at time 0 with
 probability `ill_at_start`, for a new draw of `duration`. Over long follow-up
 the share of people who are ill approaches `rate * d / (1 + rate * d)` for a
-mean duration `d`.
+mean duration `d`. With a positive `rate`, [`test_negative_data`](@ref) needs
+a finite `stop`.
 """
 struct EpisodicIllness{D} <: AbstractOtherIllness
     rate::Float64
@@ -157,9 +158,12 @@ _draw_duration(d::Real, rng) = Float64(d)
 _draw_duration(d::UnivariateDistribution, rng) = Float64(rand(rng, d))
 
 function other_illness_episodes(illness::EpisodicIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
+    illness.rate > 0 && !isfinite(stop) && throw(
+        ArgumentError("EpisodicIllness with a positive rate needs a finite `stop`: its illnesses recur without end")
+    )
     episodes = Tuple{Float64, Float64}[]
     onset = rand(rng) < illness.ill_at_start ? 0.0 : _next_onset(illness, rng, 0.0)
-    while onset <= stop
+    while isfinite(onset) && onset <= stop
         recovery = onset + _draw_duration(illness.duration, rng)
         recovery >= start && push!(episodes, (onset, recovery))
         onset = _next_onset(illness, rng, recovery)
@@ -209,7 +213,8 @@ infection under study if illness with it covers the time of the test, and
 another cause otherwise; an illness that ends at its onset covers its onset.
 Illness with the infection under study lasts until the time in the column
 `until` of the table, which [`person_table`](@ref) gives as `recovery_time`,
-and an infection whose time there is `Inf` is tested daily until `stop`.
+and an infection whose time there is `Inf` is tested daily until `stop`,
+which must then be finite.
 [`test_negative_data`](@ref) stops with an error when that column is absent
 or has no finite value for any person with an `event_time`, as for a model
 that ends no infection. Illness from other causes lasts as
@@ -260,6 +265,13 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
             (onset, cause ? _recovery(person, timing.until, onset) : max(recovery, onset), cause)
                 for (onset, recovery, cause) in illnesses
         ]; by = first
+    )
+    # Days are counted to `stop` while a spell lasts, which is for ever for
+    # an illness that never ends.
+    !isfinite(stop) && any(s -> s[2] == Inf, spells) && throw(
+        ArgumentError(
+            "DailyTesting needs a finite `stop` when an illness never ends, such as an infection whose `$(timing.until)` is `Inf`"
+        )
     )
     tests = Tuple{Float64, Bool}[]
     i = 1
@@ -381,8 +393,8 @@ end
                        testing = TestAtOnset(), test = CauseOfIllness(),
                        exclude = nothing, columns = (), id = :id)
 
-The data of a test-negative study: one row per test between `start` and a
-finite `stop`, with the columns `person` (the row of the person in `table`), `time`
+The data of a test-negative study: one row per test between `start` and
+`stop`, with the columns `person` (the row of the person in `table`), `time`
 (the time of the test), `vaccinated` and `test_positive`. `columns` names
 further columns of `table` to keep, such as the cluster of each person.
 
@@ -404,7 +416,9 @@ says which tests are positive: with [`CauseOfIllness`](@ref) those of illness
 with the infection under study, with [`InfectionAtTest`](@ref) those of a
 person infected at the time. `DailyTesting` reads the time of recovery from
 `table`, and `InfectionAtTest` the times of infection and recovery, in columns
-that [`person_table`](@ref) supplies.
+that [`person_table`](@ref) supplies. `stop` must be finite only for illness
+that would otherwise go on without end: an [`EpisodicIllness`](@ref) with a
+positive rate, and `DailyTesting` of an illness that never ends.
 
 Each person draws their illnesses, their care seeking and their test results
 from generators of their own, seeded from one number drawn from `rng`, the
@@ -425,7 +439,6 @@ function test_negative_data(
         exclude::Union{Nothing, Symbol} = nothing, columns = (), id::Symbol = :id
     )
     stop > start || throw(ArgumentError("stop must be after start"))
-    isfinite(stop) || throw(ArgumentError("stop must be finite"))
     illness = _other_illness(other_illness)
     seeks_care = _care_seeking(care_seeking)
     kept = Symbol.(collect(columns))

@@ -101,12 +101,41 @@ end
     @test_throws ArgumentError test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.01, columns = (:missing_column,)
     )
-    # Follow-up has an end, as illness that lasts recurs without one.
+    # Illness that lasts recurs without end, so needs follow-up that ends.
     one = DataFrame(vaccinated = [false], event_time = [1.0], recovery_time = [5.0])
     for testing in (TestAtOnset(), DailyTesting())
-        @test_throws ArgumentError test_negative_data(
+        @test_throws r"EpisodicIllness.*finite `stop`" test_negative_data(
             rng, one; stop = Inf, other_illness = EpisodicIllness(0.1, 3.0), testing
         )
+    end
+    # So does daily testing of an infection that never ends.
+    lasting = DataFrame(vaccinated = [false, true], event_time = [1.0, 2.0], recovery_time = [Inf, 4.0])
+    @test_throws r"DailyTesting.*finite `stop`" test_negative_data(
+        rng, lasting; stop = Inf, other_illness = 0.0, testing = DailyTesting()
+    )
+    # Illnesses that end, or do not recur, need no end of follow-up.
+    @test test_negative_data(
+        rng, one; stop = Inf, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0),
+        testing = DailyTesting()
+    ).time == [0.0, 1.0, 2.0, 3.0, 4.0]
+end
+
+@testset "test_negative_data without an end of follow-up" begin
+    table = DataFrame(vaccinated = [false, true, false], event_time = [1.0, 2.0, NaN])
+    for (illness, person, time, positive) in (
+            (0.0, [1, 2], [1.0, 2.0], [true, true]),
+            (
+                ImmunisingIllness(0.1), [1, 1, 2, 2, 3],
+                [1.0, 5.84825436814858, 2.0, 6.669688605370426, 15.494689872825221],
+                [true, false, true, false, false],
+            ),
+            (RecurrentIllness([0.1, 0.1, 0.1]), [1, 2], [1.0, 2.0], [true, true]),
+        )
+        data = test_negative_data(StableRNG(1), table; stop = Inf, other_illness = illness)
+        @test data.person == person
+        @test data.time == time
+        @test data.vaccinated == table.vaccinated[person]
+        @test data.test_positive == positive
     end
 end
 
