@@ -6,9 +6,12 @@
 
 import DocumenterCitations
 
+# The given name is converted from TeX first, as the built-in `_initial` does, so
+# that `{\AA}se` gives "Å." rather than "A.". `tex_to_markdown` also returns the
+# name in composed Unicode form, so an accented initial stays one character.
 function _initials(given)
     initials = String[]
-    for word in split(given)
+    for word in split(DocumenterCitations.tex_to_markdown(given))
         parts = split(word, "-")
         letters = [string(part[findfirst(isletter, part)], ".") for part in parts if any(isletter, part)]
         isempty(letters) || push!(initials, join(letters, "-"))
