@@ -317,18 +317,22 @@ end
     @test length(unique(data.person)) / 5000 ≈ 1 - 0.8^5 atol = 0.02
 
     # Infection without a recovery time at the onset of other illness gives
-    # one test then, which is positive.
+    # one test then, which is positive. A second person, infected after
+    # `stop`, has a recovery time, as a column with no value for anyone
+    # infected is an error.
     onset = test_negative_data(
-        rng, DataFrame(vaccinated = [false], event_time = [0.0], recovery_time = [NaN]);
+        rng, DataFrame(vaccinated = [false, false], event_time = [0.0, 50.0], recovery_time = [NaN, 51.0]);
         stop = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
     )
+    onset = onset[onset.person .== 1, :]
     @test sort(collect(zip(onset.time, onset.test_positive))) == [(0.0, true), (1.0, false), (2.0, false)]
     # Infection without a recovery time between the days of other illness
     # gives one test at its onset, which is positive.
     inside = test_negative_data(
-        rng, DataFrame(vaccinated = [false], event_time = [1.5], recovery_time = [NaN]);
+        rng, DataFrame(vaccinated = [false, false], event_time = [1.5, 50.0], recovery_time = [NaN, 51.0]);
         stop = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
     )
+    inside = inside[inside.person .== 1, :]
     @test sort(collect(zip(inside.time, inside.test_positive))) ==
         [(0.0, false), (1.0, false), (1.5, true), (2.0, false)]
 end
@@ -406,12 +410,27 @@ end
     )
     # Missing for everyone infected, the column was not supplied: an error,
     # where it would otherwise give negative tests or one chance of a test.
-    @test_throws r"`infection_time`.*missing for every" test_negative_data(
+    @test_throws r"`infection_time`.*no value for any" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
     )
-    @test_throws r"`recovery_time`.*missing for every" test_negative_data(
+    @test_throws r"`recovery_time`.*no value for any" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting()
     )
+    # `NaN`, which person_table gives for no value, counts as missing.
+    unsupplied = DataFrame(
+        vaccinated = [false, true], event_time = [1.0, 2.0],
+        infection_time = [NaN, NaN], recovery_time = [3.0, NaN]
+    )
+    @test_throws r"`infection_time`.*no value for any" test_negative_data(
+        rng, unsupplied; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
+    )
+    unsupplied.infection_time = [1.0, NaN]
+    unsupplied.recovery_time = [NaN, NaN]
+    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
+        @test_throws r"`recovery_time`.*no value for any" test_negative_data(
+            rng, unsupplied; stop = 10.0, other_illness = 0.0, testing, test
+        )
+    end
     @test_throws r"`recovered_time`.*not a column" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(until = :recovered_time)
     )

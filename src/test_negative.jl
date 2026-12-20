@@ -210,7 +210,8 @@ another cause otherwise; an illness that ends at its onset covers its onset.
 Illness with the infection under study lasts until the time in the column
 `until` of the table, which [`person_table`](@ref) gives as `recovery_time`.
 [`test_negative_data`](@ref) stops with an error when that column is absent
-or `missing` for every person with an `event_time`. Illness from other causes
+or has no value, `missing` or `NaN`, for every person with an `event_time`.
+Illness from other causes
 lasts as [`other_illness_episodes`](@ref) draws it.
 """
 struct DailyTesting <: AbstractTestTiming
@@ -221,8 +222,8 @@ DailyTesting(; until::Symbol = :recovery_time) = DailyTesting(until)
 
 # The columns of the table that a timing or a test reads for people with
 # illness from the infection under study. A column that is absent, or
-# `missing` for all of them, was not supplied, and is an error where it would
-# otherwise give negative tests or one chance of a test.
+# `missing` or `NaN` for all of them, was not supplied, and is an error where
+# it would otherwise give negative tests or one chance of a test.
 _infection_columns(::Any) = ()
 _infection_columns(timing::DailyTesting) = (timing.until,)
 
@@ -297,6 +298,8 @@ end
 # onset alone.
 _ill_at((onset, recovery, _), t) = onset <= t && (t < recovery || t == onset)
 
+_has_value(x) = !ismissing(x) && !isnan(x)
+
 function _recovery(person, column, onset)
     r = Tables.getcolumn(person, column)
     return ismissing(r) || isnan(r) ? onset : max(Float64(r), onset)
@@ -331,7 +334,8 @@ the person has recovered. An infection whose time in `until` is `missing`,
 as the illness it causes covers its onset under [`DailyTesting`](@ref).
 [`person_table`](@ref) gives the default columns, `infection_time` and
 `recovery_time`. [`test_negative_data`](@ref) stops with an error when either
-column is absent or `missing` for every person with an `event_time`.
+column is absent or has no value, `missing` or `NaN`, for every person with an
+`event_time`.
 """
 struct InfectionAtTest <: AbstractDiagnosticTest
     from::Symbol
@@ -455,7 +459,7 @@ function test_negative_data(
             push!(illnesses, (t, t, true))
             any_infected = true
             for (k, name) in enumerate(read)
-                supplied[k] |= !ismissing(Tables.getcolumn(row, name))
+                supplied[k] |= _has_value(Tables.getcolumn(row, name))
             end
         end
         for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, v, start, stop)
@@ -479,7 +483,7 @@ function test_negative_data(
         for (name, given) in zip(read, supplied)
             given || throw(
                 ArgumentError(
-                    "the testing or the test reads `$name`, which is missing for every person with an event time"
+                    "the testing or the test reads `$name`, which has no value for any person with an event time: it is `missing` or `NaN` for all of them"
                 )
             )
         end
