@@ -213,12 +213,10 @@ them, also gets one chance of a test at its onset. The cause of a test is the
 infection under study if illness with it covers the time of the test, and
 another cause otherwise; an illness that ends at its onset covers its onset.
 Illness with the infection under study lasts until the time in the column
-`until` of the table, which [`person_table`](@ref) gives as `recovery_time`,
-and an infection whose time there is `Inf` is tested daily until `stop`,
-which must then be finite.
+`until` of the table, which [`person_table`](@ref) gives as `recovery_time`.
 [`test_negative_data`](@ref) stops with an error when that column is absent
-or has no finite value for any person with an `event_time`, as for a model
-that ends no infection. Illness from other causes lasts as
+or is not finite for any person with an `event_time`, as for a model in
+which some cases never recover. Illness from other causes lasts as
 [`other_illness_episodes`](@ref) draws it.
 """
 struct DailyTesting <: AbstractTestTiming
@@ -229,10 +227,9 @@ DailyTesting(; until::Symbol = :recovery_time) = DailyTesting(until)
 
 # The columns of the table that a timing or a test reads for people with
 # illness from the infection under study: the times their infections start
-# and the times they end. A column that is absent, or for all of them
-# `missing` or `NaN` (a start) or not finite (an end), was not supplied, and
-# is an error where it would otherwise give negative tests, one chance of a
-# test, or infections that last until `stop`.
+# and the times they end. Each of these people needs a start that is not
+# `missing` or `NaN` and a finite end: without one, the infection would give
+# negative tests, one chance of a test, or tests until `stop`.
 _infection_starts(::Any) = ()
 _infection_ends(::Any) = ()
 _infection_ends(timing::DailyTesting) = (timing.until,)
@@ -268,11 +265,10 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
         ]; by = first
     )
     # Days are counted to `stop` while a spell lasts, which is for ever for
-    # an illness that never ends.
+    # an illness that never ends, such as one from other causes written
+    # outside the package.
     !isfinite(stop) && any(s -> s[2] == Inf, spells) && throw(
-        ArgumentError(
-            "DailyTesting needs a finite `stop` when an illness never ends, such as an infection whose `$(timing.until)` is `Inf`"
-        )
+        ArgumentError("DailyTesting needs a finite `stop` when an illness never ends")
     )
     tests = Tuple{Float64, Bool}[]
     i = 1
@@ -318,10 +314,7 @@ _ill_at((onset, recovery, _), t) = onset <= t && (t < recovery || t == onset)
 _has_value(x) = !ismissing(x) && !isnan(x)
 _is_finite(x) = !ismissing(x) && isfinite(x)
 
-function _recovery(person, column, onset)
-    r = Tables.getcolumn(person, column)
-    return ismissing(r) || isnan(r) ? onset : max(Float64(r), onset)
-end
+_recovery(person, column, onset) = max(Float64(Tables.getcolumn(person, column)), onset)
 
 """
     AbstractDiagnosticTest
@@ -347,15 +340,14 @@ A test is positive when the person is infected at the time of the test, from
 the time in the column `from` until the time in the column `until` of the
 table. Illness from another cause is then positive in a person who is infected
 at the same time, and illness with the infection under study is negative once
-the person has recovered. An infection whose time in `until` is `missing`,
-`NaN` or not after its time in `from` is present at its time in `from` alone,
-as the illness it causes covers its onset under [`DailyTesting`](@ref), and
-one whose time in `until` is `Inf` is present from then on.
+the person has recovered. An infection whose time in `until` is not after
+its time in `from` is present at its time in `from` alone, as the illness it
+causes covers its onset under [`DailyTesting`](@ref).
 [`person_table`](@ref) gives the default columns, `infection_time` and
 `recovery_time`. [`test_negative_data`](@ref) stops with an error when either
-column is absent, when `from` has no value, `missing` or `NaN`, for every
-person with an `event_time`, and when `until` has no finite value for any of
-them, as for a model that ends no infection.
+column is absent, when `from` is `missing` or `NaN` for any person with an
+`event_time`, and when `until` is not finite for any of them, as for a model
+in which some cases never recover.
 """
 struct InfectionAtTest <: AbstractDiagnosticTest
     from::Symbol
@@ -417,10 +409,11 @@ says which tests are positive: with [`CauseOfIllness`](@ref) those of illness
 with the infection under study, with [`InfectionAtTest`](@ref) those of a
 person infected at the time. `DailyTesting` reads the time of recovery from
 `table`, and `InfectionAtTest` the times of infection and recovery, in columns
-that [`person_table`](@ref) supplies. `stop` must be finite only for illness
-that would otherwise go on without end: a [`RecurrentIllness`](@ref) or an
-[`EpisodicIllness`](@ref) at a positive constant rate, and `DailyTesting` of an
-illness that never ends.
+that [`person_table`](@ref) supplies. Each person with an `event_time` then
+needs a time of infection that is not `missing` or `NaN` and a finite time of
+recovery. `stop` must be finite only for illness that would otherwise go on
+without end: a [`RecurrentIllness`](@ref) or an [`EpisodicIllness`](@ref) at a
+positive constant rate, and `DailyTesting` of an illness that never ends.
 
 Each person draws their illnesses, their care seeking and their test results
 from generators of their own, seeded from one number drawn from `rng`, the
@@ -458,8 +451,7 @@ function test_negative_data(
             ArgumentError("the testing or the test reads `$name`, which is not a column of table")
         )
     end
-    starts_given, ends_given = falses(length(starts)), falses(length(ends))
-    any_infected = false
+    starts_lacking, ends_lacking = zeros(Int, length(starts)), zeros(Int, length(ends))
     person_out, time_out, vaccinated_out, positive = Int[], Float64[], Bool[], Bool[]
     rows = Any[]
     illnesses = Tuple{Float64, Float64, Bool}[]
@@ -481,13 +473,20 @@ function test_negative_data(
         empty!(illnesses)
         if !ismissing(t) && isfinite(t)
             push!(illnesses, (t, t, true))
-            any_infected = true
+            lacking = false
             for (k, name) in enumerate(starts)
-                starts_given[k] |= _has_value(Tables.getcolumn(row, name))
+                _has_value(Tables.getcolumn(row, name)) && continue
+                starts_lacking[k] += 1
+                lacking = true
             end
             for (k, name) in enumerate(ends)
-                ends_given[k] |= _is_finite(Tables.getcolumn(row, name))
+                _is_finite(Tables.getcolumn(row, name)) && continue
+                ends_lacking[k] += 1
+                lacking = true
             end
+            # Their tests are not drawn: the study is refused once every such
+            # person is counted.
+            lacking && continue
         end
         for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, v, start, stop)
             push!(illnesses, (onset, recovery, false))
@@ -506,21 +505,19 @@ function test_negative_data(
             push!(rows, row)
         end
     end
-    if any_infected
-        for (name, given) in zip(starts, starts_given)
-            given || throw(
-                ArgumentError(
-                    "the testing or the test reads `$name`, which has no value for any person with an event time: it is `missing` or `NaN` for all of them"
-                )
+    for (name, n) in zip(starts, starts_lacking)
+        n == 0 || throw(
+            ArgumentError(
+                "the testing or the test reads `$name` as the start of infection, which is `missing` or `NaN` for $(_people(n)) with an event time"
             )
-        end
-        for (name, given) in zip(ends, ends_given)
-            given || throw(
-                ArgumentError(
-                    "the testing or the test reads `$name` as the end of infection, which has no finite value for any person with an event time. A simulated model ends infections only with a terminal step, such as recovery"
-                )
+        )
+    end
+    for (name, n) in zip(ends, ends_lacking)
+        n == 0 || throw(
+            ArgumentError(
+                "the testing or the test reads `$name` as the end of infection, which is not finite for $(_people(n)) with an event time. A simulated model ends an infection only with a terminal step, such as recovery, which every case must reach"
             )
-        end
+        )
     end
     data = DataFrame(
         person = person_out, time = time_out, vaccinated = vaccinated_out,
@@ -531,6 +528,8 @@ function test_negative_data(
     end
     return data
 end
+
+_people(n) = n == 1 ? "1 person" : "$n people"
 
 _care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))

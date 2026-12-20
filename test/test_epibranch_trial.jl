@@ -157,9 +157,31 @@ end
     infected = .!isnan.(endless.event_time)
     @test count(infected) > 100
     @test all(==(Inf), endless.recovery_time[infected])
+    n = count(infected .& .!endless.index)
     for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
-        @test_throws r"`recovery_time`.*no finite value.*terminal step" test_negative_data(
+        @test_throws Regex("`recovery_time`.*not finite for $n people.*terminal step") test_negative_data(
             StableRNG(4), endless; stop = 200.0, other_illness = 0.0, testing, test, exclude = :index
+        )
+    end
+
+    # Recovery counted from the onset of symptoms ends no asymptomatic
+    # infection, so an error for these cases alone.
+    asymptomatic = person_table(
+        simulate(
+            ModelSpec(
+                HomogeneousProcess(; transmission_rate = 1.5, population_size = 2000);
+                attributes = clinical_presentation(incubation_period = Gamma(2.0, 2.0), prob_asymptomatic = 0.3),
+                progression = [Recovery(delay = Exponential(5.0))]
+            );
+            n_initial = 20, rng = StableRNG(3)
+        )
+    )
+    infected = .!isnan.(asymptomatic.event_time) .& .!asymptomatic.index
+    n = count(infected .& isinf.(asymptomatic.recovery_time))
+    @test 0 < n < count(infected)
+    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
+        @test_throws Regex("`recovery_time`.*not finite for $n people.*terminal step") test_negative_data(
+            StableRNG(4), asymptomatic; stop = 200.0, other_illness = 0.0, testing, test, exclude = :index
         )
     end
 end

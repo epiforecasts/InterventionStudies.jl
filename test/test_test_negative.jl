@@ -28,6 +28,12 @@ function InterventionStudies.other_illness_times(
     return start .+ (stop - start) .* sort!(rand(rng, rand(rng, Poisson(rate * (stop - start)))))
 end
 
+# Illness from other causes, written outside the package, that never ends.
+struct EndlessIllness <: AbstractOtherIllness end
+
+InterventionStudies.other_illness_episodes(::EndlessIllness, rng, person, vaccinated, start, stop) =
+    [(1.0, Inf)]
+
 @testset "illness from other causes" begin
     @test_throws ArgumentError RecurrentIllness(-0.1)
     @test_throws ArgumentError ImmunisingIllness([0.1, Inf])
@@ -108,11 +114,11 @@ end
             rng, one; stop = Inf, other_illness = EpisodicIllness(0.1, 3.0), testing
         )
     end
-    # So does daily testing of an infection that never ends.
-    lasting = DataFrame(vaccinated = [false, true], event_time = [1.0, 2.0], recovery_time = [Inf, 4.0])
+    # So does daily testing of an illness that never ends.
     @test_throws r"DailyTesting.*finite `stop`" test_negative_data(
-        rng, lasting; stop = Inf, other_illness = 0.0, testing = DailyTesting()
+        rng, one; stop = Inf, other_illness = EndlessIllness(), testing = DailyTesting()
     )
+    @test test_negative_data(rng, one; stop = 3.5, other_illness = EndlessIllness(), testing = DailyTesting()).time == [1.0, 2.0, 3.0]
     # Illnesses that end, or do not recur, need no end of follow-up.
     @test test_negative_data(
         rng, one; stop = Inf, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0),
@@ -277,10 +283,10 @@ end
     # never after `stop`.
     @test tests(DailyTesting(until = :r), [(2.0, 2.0, true)], 1.0; person = (r = 4.5,), stop = 3.5) ==
         [(2.0, true), (3.0, true)]
-    # Without a recovery time, illness with the infection gives one chance.
-    @test tests(DailyTesting(), [(2.0, 2.0, true)], 1.0; person = (recovery_time = NaN,)) == [(2.0, true)]
-    @test tests(DailyTesting(), [(2.0, 2.0, true)], 1.0; person = (recovery_time = missing,)) == [(2.0, true)]
-    @test tests(DailyTesting(), [(1.0, 8.0, false), (2.0, 2.0, true)], 1.0; person = (recovery_time = NaN,)) ==
+    # Infection that ends at its onset, or before it, gives one chance.
+    @test tests(DailyTesting(), [(2.0, 2.0, true)], 1.0; person = (recovery_time = 2.0,)) == [(2.0, true)]
+    @test tests(DailyTesting(), [(2.0, 2.0, true)], 1.0; person = (recovery_time = 1.0,)) == [(2.0, true)]
+    @test tests(DailyTesting(), [(1.0, 8.0, false), (2.0, 2.0, true)], 1.0; person = (recovery_time = 2.0,)) ==
         [(1.0, false), (2.0, true), (3.0, false), (4.0, false), (5.0, false), (6.0, false), (7.0, false)]
     # An illness that ends at its onset gives one chance of a test.
     @test tests(DailyTesting(), [(20.5, 20.5, false)], 1.0) == [(20.5, false)]
@@ -289,10 +295,10 @@ end
         [(3.0, false), (4.0, false), (5.0, false), (6.0, true), (7.0, true), (8.0, true), (9.0, true)]
     # Illness that ends at its onset is one spell with illness starting at the
     # same time, in either order, and the test then is of the infection.
-    nan = (recovery_time = NaN,)
-    @test tests(DailyTesting(), [(5.0, 5.0, true), (5.0, 8.0, false)], 1.0; person = nan) ==
+    at(t) = (recovery_time = t,)
+    @test tests(DailyTesting(), [(5.0, 5.0, true), (5.0, 8.0, false)], 1.0; person = at(5.0)) ==
         [(5.0, true), (6.0, false), (7.0, false)]
-    @test tests(DailyTesting(), [(5.0, 8.0, false), (5.0, 5.0, true)], 1.0; person = nan) ==
+    @test tests(DailyTesting(), [(5.0, 8.0, false), (5.0, 5.0, true)], 1.0; person = at(5.0)) ==
         [(5.0, true), (6.0, false), (7.0, false)]
     @test tests(DailyTesting(), [(5.0, 5.0, false), (5.0, 8.0, false)], 1.0) ==
         [(5.0, false), (6.0, false), (7.0, false)]
@@ -301,17 +307,17 @@ end
     # tested then.
     @test tests(DailyTesting(), [(0.0, 2.5, false), (2.5, 4.0, false)], 1.0) ==
         [(0.0, false), (1.0, false), (2.0, false), (3.0, false)]
-    @test tests(DailyTesting(), [(0.0, 2.0, false), (2.0, 2.0, true)], 1.0; person = nan) ==
+    @test tests(DailyTesting(), [(0.0, 2.0, false), (2.0, 2.0, true)], 1.0; person = at(2.0)) ==
         [(0.0, false), (1.0, false), (2.0, true)]
     # An illness that no day of its spell covers gets one chance of a test at
     # its onset, inside another illness or at its end.
-    @test tests(DailyTesting(), [(0.0, 3.0, false), (1.5, 1.5, true)], 1.0; person = nan) ==
+    @test tests(DailyTesting(), [(0.0, 3.0, false), (1.5, 1.5, true)], 1.0; person = at(1.5)) ==
         [(0.0, false), (1.0, false), (1.5, true), (2.0, false)]
-    @test tests(DailyTesting(), [(0.0, 2.5, false), (2.5, 2.5, true)], 1.0; person = nan) ==
+    @test tests(DailyTesting(), [(0.0, 2.5, false), (2.5, 2.5, true)], 1.0; person = at(2.5)) ==
         [(0.0, false), (1.0, false), (2.0, false), (2.5, true)]
     # Two such illnesses at one time give one chance, and an illness that a
     # day after `stop` covers gets none.
-    @test tests(DailyTesting(), [(0.0, 3.0, false), (1.5, 1.5, true), (1.5, 1.5, false)], 1.0; person = nan) ==
+    @test tests(DailyTesting(), [(0.0, 3.0, false), (1.5, 1.5, true), (1.5, 1.5, false)], 1.0; person = at(1.5)) ==
         [(0.0, false), (1.0, false), (1.5, true), (2.0, false)]
     @test tests(DailyTesting(), [(0.0, 3.0, false), (2.2, 2.2, true)], 1.0; person = (recovery_time = 4.0,), stop = 2.5) ==
         [(0.0, false), (1.0, false), (2.0, false)]
@@ -324,7 +330,7 @@ end
     # An illness of d days gives ceil(d) chances of a test whatever its onset,
     # with onsets and durations as EpisodicIllness draws them.
     onset = 2.666460197183762
-    @test length(tests(DailyTesting(), [(onset, onset + 15.0, false)], 1.0; person = nan)) == 15
+    @test length(tests(DailyTesting(), [(onset, onset + 15.0, false)], 1.0)) == 15
     draws = StableRNG(14)
     @test all(1:200_000) do _
         onset, d = 365 * rand(draws), Float64(rand(draws, Poisson(7)))
@@ -348,23 +354,19 @@ end
     @test all(in((10.0, 11.0, 12.0, 13.0, 14.0)), data.time)
     @test length(unique(data.person)) / 5000 ≈ 1 - 0.8^5 atol = 0.02
 
-    # Infection without a recovery time at the onset of other illness gives
-    # one test then, which is positive. A second person, infected after
-    # `stop`, has a recovery time, as a column with no value for anyone
-    # infected is an error.
+    # Infection that ends at the onset of other illness gives one test then,
+    # which is positive.
     onset = test_negative_data(
-        rng, DataFrame(vaccinated = [false, false], event_time = [0.0, 50.0], recovery_time = [NaN, 51.0]);
+        rng, DataFrame(vaccinated = [false], event_time = [0.0], recovery_time = [0.0]);
         stop = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
     )
-    onset = onset[onset.person .== 1, :]
     @test sort(collect(zip(onset.time, onset.test_positive))) == [(0.0, true), (1.0, false), (2.0, false)]
-    # Infection without a recovery time between the days of other illness
+    # Infection that ends at its onset between the days of other illness
     # gives one test at its onset, which is positive.
     inside = test_negative_data(
-        rng, DataFrame(vaccinated = [false, false], event_time = [1.5, 50.0], recovery_time = [NaN, 51.0]);
+        rng, DataFrame(vaccinated = [false], event_time = [1.5], recovery_time = [1.5]);
         stop = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
     )
-    inside = inside[inside.person .== 1, :]
     @test sort(collect(zip(inside.time, inside.test_positive))) ==
         [(0.0, false), (1.0, false), (1.5, true), (2.0, false)]
 end
@@ -390,14 +392,12 @@ InterventionStudies.tests_positive(test::ImperfectTest, rng, person, cause, time
     @test InterventionStudies.tests_positive(CauseOfIllness(), rng, person, true, 20.0)
     @test !InterventionStudies.tests_positive(CauseOfIllness(), rng, person, false, 5.0)
 
-    # An infection that ends when it starts, or has no recovery time, is
-    # present at its start alone, as the illness it causes covers its onset
-    # under daily testing. A second person, infected after `stop`, has a
-    # recovery time, as a column missing for everyone infected is an error.
-    for recovery in (NaN, missing, 0.0)
+    # An infection that ends when it starts, or before, is present at its
+    # start alone, as the illness it causes covers its onset under daily
+    # testing.
+    for recovery in (0.0, -1.0)
         table = DataFrame(
-            vaccinated = [false, false], event_time = [0.0, 50.0], infection_time = [0.0, 50.0],
-            recovery_time = [recovery, 51.0]
+            vaccinated = [false], event_time = [0.0], infection_time = [0.0], recovery_time = [recovery]
         )
         for test in (CauseOfIllness(), InfectionAtTest())
             data = test_negative_data(
@@ -434,66 +434,56 @@ InterventionStudies.tests_positive(test::ImperfectTest, rng, person, cause, time
     @test mean(imperfect.test_positive) ≈ 0.7 atol = 0.05
 end
 
-@testset "a column the testing or the test reads must be supplied" begin
+@testset "every infected person needs the times the testing or the test reads" begin
     rng = StableRNG(15)
     table = DataFrame(
-        vaccinated = [false, true], event_time = [1.0, 2.0],
-        infection_time = [missing, missing], recovery_time = [missing, missing]
+        vaccinated = [false, true, false], event_time = [1.0, 2.0, NaN],
+        infection_time = [1.0, 2.0, NaN], recovery_time = [3.5, 4.0, NaN]
     )
-    # Missing for everyone infected, the column was not supplied: an error,
-    # where it would otherwise give negative tests or one chance of a test.
-    @test_throws r"`infection_time`.*no value for any" test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
-    )
-    @test_throws r"`recovery_time`.*no finite value for any" test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting()
-    )
-    # `NaN`, which person_table gives for no value, counts as missing.
-    unsupplied = DataFrame(
-        vaccinated = [false, true], event_time = [1.0, 2.0],
-        infection_time = [NaN, NaN], recovery_time = [3.0, NaN]
-    )
-    @test_throws r"`infection_time`.*no value for any" test_negative_data(
-        rng, unsupplied; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
-    )
-    unsupplied.infection_time = [1.0, NaN]
-    unsupplied.recovery_time = [NaN, NaN]
-    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
-        @test_throws r"`recovery_time`.*no finite value for any" test_negative_data(
-            rng, unsupplied; stop = 10.0, other_illness = 0.0, testing, test
-        )
-    end
-    # An end of infection that is `Inf` for everyone infected, as person_table
-    # gives for a model that ends no infection, was not supplied either: each
-    # infection would otherwise last until `stop`.
-    unsupplied.recovery_time = [Inf, NaN]
-    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
-        @test_throws r"`recovery_time`.*no finite value for any.*terminal step" test_negative_data(
-            rng, unsupplied; stop = 10.0, other_illness = 0.0, testing, test
-        )
-    end
-    # Once finite for one person, `Inf` is an infection that lasts beyond
-    # `stop`, tested daily and positive until then.
-    unsupplied.infection_time = [1.0, 2.0]
-    unsupplied.recovery_time = [Inf, 4.0]
-    data = test_negative_data(
-        rng, unsupplied; stop = 6.0, other_illness = 0.0, testing = DailyTesting(), test = InfectionAtTest()
-    )
-    @test collect(zip(data.person, data.time, data.test_positive)) ==
-        vcat([(1, t, true) for t in 1.0:6.0], [(2, 2.0, true), (2, 3.0, true)])
-    @test_throws r"`recovered_time`.*not a column" test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(until = :recovered_time)
-    )
-    # Neither is read by default.
-    @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0)) == 2
-    # Once supplied for one person, a missing value is a person without one.
-    table.infection_time = [1.0, missing]
-    table.recovery_time = [3.5, missing]
     data = test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(), test = InfectionAtTest()
     )
     @test collect(zip(data.person, data.time, data.test_positive)) ==
-        [(1, 1.0, true), (1, 2.0, true), (1, 3.0, true), (2, 2.0, false)]
+        [(1, 1.0, true), (1, 2.0, true), (1, 3.0, true), (2, 2.0, true), (2, 3.0, true)]
+    # An infection that never ends, as person_table gives for a case that
+    # reaches no terminal step, or without an end, is an error: it would
+    # otherwise be tested until `stop`, or present at its onset alone.
+    for (recovery, n) in (([Inf, NaN, NaN], "2 people"), ([Inf, 4.0, NaN], "1 person"), ([3.5, missing, NaN], "1 person"))
+        table.recovery_time = recovery
+        for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
+            @test_throws Regex("`recovery_time` as the end of infection.*not finite for $n.*terminal step") test_negative_data(
+                rng, table; stop = 10.0, other_illness = 0.0, testing, test
+            )
+        end
+    end
+    @test_throws r"`until` as the end.*1 person" test_negative_data(
+        rng, rename(table, :recovery_time => :until); stop = 10.0, other_illness = 0.0,
+        testing = DailyTesting(until = :until)
+    )
+    # The same holds for the start of infection, which is `missing` or `NaN`.
+    table.recovery_time = [3.5, 4.0, NaN]
+    for (infection, n) in (([NaN, 2.0, NaN], "1 person"), ([missing, missing, NaN], "2 people"))
+        table.infection_time = infection
+        @test_throws Regex("`infection_time` as the start of infection.*`missing` or `NaN` for $n") test_negative_data(
+            rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
+        )
+    end
+    # A person without an event time, or excluded, needs neither.
+    table.infection_time = [1.0, 2.0, NaN]
+    table.recovery_time = [3.5, Inf, NaN]
+    table.excluded = [false, true, false]
+    @test nrow(
+        test_negative_data(
+            rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(),
+            test = InfectionAtTest(), exclude = :excluded
+        )
+    ) == 3
+    @test_throws r"`recovered_time`.*not a column" test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(until = :recovered_time)
+    )
+    # Neither is read by default.
+    table.infection_time = [missing, missing, NaN]
+    @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0)) == 2
 end
 
 # A timing written outside the package that records the illnesses it is

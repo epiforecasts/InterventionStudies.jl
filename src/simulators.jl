@@ -48,8 +48,9 @@ The table has the columns
 - `vaccinated`: `true` for people vaccinated in the simulation, for
   observational designs such as the test-negative design;
 - `infection_time`: the time of infection, `NaN` for people never infected;
-- `recovery_time`: the time an infection ends, by recovery or death, `Inf`
-  when nothing ends it and `NaN` for people never infected;
+- `recovery_time`: the time an infection ends, by recovery or death, `NaN`
+  for people never infected and `Inf` for a case that reaches no terminal
+  step, which [`DailyTesting`](@ref) and [`InfectionAtTest`](@ref) refuse;
 
 and with a `design`
 
