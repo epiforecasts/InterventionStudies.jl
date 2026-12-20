@@ -282,6 +282,17 @@ end
     ever = mean(!isempty(tests(DailyTesting(), [(0.0, d, false)], p)) for _ in 1:20_000)
     @test ever ≈ 1 - (1 - p)^d atol = 0.01
 
+    # An illness of d days gives ceil(d) chances of a test whatever its onset,
+    # with onsets and durations as EpisodicIllness draws them.
+    onset = 2.666460197183762
+    @test length(tests(DailyTesting(), [(onset, onset + 15.0, false)], 1.0; person = nan)) == 15
+    draws = StableRNG(14)
+    @test all(1:200_000) do _
+        onset, d = 365 * rand(draws), Float64(rand(draws, Poisson(7)))
+        chances = length(tests(DailyTesting(), [(onset, onset + d, false)], 1.0; stop = 400.0))
+        chances == max(ceil(Int, d), 1)
+    end
+
     # In the data, each person is tested daily while ill, with the infection
     # under study until their recovery time.
     n = 20_000

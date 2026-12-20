@@ -260,12 +260,15 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
         end
         spell = view(spells, i:j)
         # Days are counted past `stop` far enough to know which illnesses
-        # starting by `stop` a day covers.
+        # starting by `stop` a day covers. Each day is the first onset plus a
+        # whole number of days, the same sum as a recovery that many days
+        # after that onset.
         days = Float64[]
-        t = spells[i][1]
+        first_onset = spells[i][1]
+        t = first_onset
         while t <= stop + 1 && any(s -> _ill_at(s, t), spell)
             push!(days, t)
-            t += 1
+            t = first_onset + length(days)
         end
         times = vcat(
             days,
