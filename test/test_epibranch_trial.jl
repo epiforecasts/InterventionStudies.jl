@@ -184,6 +184,34 @@ end
             StableRNG(4), asymptomatic; stop = 200.0, other_illness = 0.0, testing, test, exclude = :index
         )
     end
+
+    # Counting cases from the onset of symptoms, these infections have no
+    # event time, and InfectionAtTest still reads them when they are tested
+    # for illness from another cause.
+    onset = person_table(
+        simulate(
+            ModelSpec(
+                HomogeneousProcess(; transmission_rate = 1.5, population_size = 2000);
+                attributes = clinical_presentation(incubation_period = Gamma(2.0, 2.0), prob_asymptomatic = 0.3),
+                progression = [Recovery(delay = Exponential(5.0))]
+            );
+            n_initial = 20, rng = StableRNG(3)
+        ); event = :onset
+    )
+    kept = .!onset.index
+    @test all(isfinite, onset.recovery_time[kept .& .!isnan.(onset.event_time)])
+    n = count(kept .& .!isnan.(onset.infection_time) .& isinf.(onset.recovery_time))
+    @test n > 0
+    @test_throws Regex("`recovery_time`.*not finite for $n people.*terminal step") test_negative_data(
+        StableRNG(4), onset; stop = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
+        test = InfectionAtTest(), exclude = :index
+    )
+    # DailyTesting by cause reads the end of illness with the infection alone.
+    @test nrow(
+        test_negative_data(
+            StableRNG(4), onset; stop = 200.0, other_illness = 0.0, testing = DailyTesting(), exclude = :index
+        )
+    ) > 0
 end
 
 # A network model creates a person only once the outbreak reaches them. The

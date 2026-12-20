@@ -468,7 +468,24 @@ end
             rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
         )
     end
-    # A person without an event time, or excluded, needs neither.
+    # An infection without illness needs an end when the test reads it, and a
+    # person whom both rules reach is counted once.
+    table.infection_time = [1.0, 2.0, 3.0]
+    table.recovery_time = [Inf, 4.0, Inf]
+    @test_throws r"`recovery_time` as the end of infection.*not finite for 2 people" test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
+    )
+    @test_throws r"`recovery_time` as the end of infection.*not finite for 2 people" test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(), test = InfectionAtTest()
+    )
+    table.recovery_time = [3.5, 4.0, missing]
+    @test_throws r"`recovery_time` as the end of infection.*not finite for 1 person" test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
+    )
+    # Testing by cause reads the end of illness with the infection alone.
+    @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting())) == 5
+    # A person without an event time or a start of infection, or excluded,
+    # needs neither.
     table.infection_time = [1.0, 2.0, NaN]
     table.recovery_time = [3.5, Inf, NaN]
     table.excluded = [false, true, false]
