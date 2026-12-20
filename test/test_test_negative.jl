@@ -612,6 +612,11 @@ InterventionStudies.illness_tests(u::Unforwarded, rng, person, ill, sc, stop) =
 InterventionStudies.tests_positive(u::UnforwardedTest, rng, person, cause, time) =
     InterventionStudies.tests_positive(u.inner, rng, person, cause, time)
 
+# Illness from other causes written outside the package with no end.
+struct NoEnd <: AbstractOtherIllness end
+InterventionStudies.other_illness_times(::NoEnd, rng, person, v, start, stop) = [3.0]
+InterventionStudies.other_illness_episodes(::NoEnd, rng, person, v, start, stop) = [(3.0, NaN)]
+
 # A test written outside the package that is positive from the start of
 # infection, with no end.
 struct SinceInfection <: AbstractDiagnosticTest end
@@ -652,6 +657,12 @@ InterventionStudies.infection_start_column(::SinceInfection) = :infection_time
     # days of illness would otherwise end at its onset.
     @test_throws r"DailyTesting needs the end of every illness.*forwards `infection_end_column`" one_tests(
         Unforwarded(DailyTesting())
+    )
+    # Illness from another cause with no end is an error of its own, also in
+    # a person who was never infected.
+    @test_throws r"`other_illness_episodes` gave an illness from another cause a `NaN` end" test_negative_data(
+        StableRNG(1), DataFrame(vaccinated = [false], event_time = [NaN], infection_time = [NaN], recovery_time = [NaN]);
+        stop = 10.0, other_illness = NoEnd(), testing = DailyTesting()
     )
     # A test that wraps InfectionAtTest without forwarding stops at the test
     # of an infected person with no end of infection.

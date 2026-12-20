@@ -33,7 +33,8 @@ Draw the illnesses of one person from the other causes of `illness` as
 The arguments are those of [`other_illness_times`](@ref). The default takes
 each time that `other_illness_times` draws as an illness that ends at its
 onset. An illness that lasts, such as [`EpisodicIllness`](@ref), defines this
-method, which [`DailyTesting`](@ref) reads.
+method, which [`DailyTesting`](@ref) reads. A recovery must not be `NaN`:
+[`DailyTesting`](@ref) stops with an error on one.
 """
 other_illness_episodes(illness, rng, person, vaccinated, start, stop) =
     [(t, t) for t in other_illness_times(illness, rng, person, vaccinated, start, stop)]
@@ -297,7 +298,12 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
     # Days are counted to `stop` while a spell lasts, which is for ever for
     # an illness that never ends, such as one from other causes written
     # outside the package.
-    any(s -> isnan(s[2]), spells) && throw(
+    any(s -> !s[3] && isnan(s[2]), spells) && throw(
+        ArgumentError(
+            "DailyTesting needs the end of every illness, and `other_illness_episodes` gave an illness from another cause a `NaN` end"
+        )
+    )
+    any(s -> s[3] && isnan(s[2]), spells) && throw(
         ArgumentError(
             "DailyTesting needs the end of every illness, and an illness from the infection has none: " *
                 "a timing that wraps DailyTesting forwards `infection_end_column` to it"
