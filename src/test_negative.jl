@@ -217,7 +217,11 @@ Illness with the infection under study lasts until the time in the column
 [`person_table`](@ref) gives as `recovery_time`.
 [`test_negative_data`](@ref) stops with an error when that column is absent
 or is not finite for any person with an `event_time`, as for a model in
-which some cases never recover. Illness from other causes lasts as
+which some cases never recover. `DailyTesting` reads this column from the
+row of the person itself, and stops with an error when it is absent or not
+finite, as can happen when a timing that wraps `DailyTesting` does not
+forward [`infection_start_column`](@ref) and [`infection_end_column`](@ref)
+to it and so skips the check. Illness from other causes lasts as
 [`other_illness_episodes`](@ref) draws it.
 """
 struct DailyTesting <: AbstractTestTiming
@@ -264,7 +268,10 @@ being `true` for a test of illness with the infection under study.
 `illnesses` lists the illnesses of the person as `(onset, recovery, cause)`
 triples. The illness from the infection under study ends at the time in the
 column that [`infection_end_column`](@ref) of the timing names, and at its
-onset for a timing that names none.
+onset for a timing that names none. [`DailyTesting`](@ref) reads that end
+from `person` itself, so it tests daily when called from a timing that wraps
+it; such a timing forwards `infection_start_column` and
+`infection_end_column` to get the checks of [`test_negative_data`](@ref).
 `seeks_care(cause)` draws whether one chance of a test of illness of that
 cause is taken, from a generator of the person kept for that cause. `rng` is
 a generator of the person alone, for any other draw the timing makes, and
@@ -282,9 +289,11 @@ function illness_tests(::TestAtOnset, rng::AbstractRNG, person, illnesses, seeks
 end
 
 function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses, seeks_care, stop::Real)
+    # The end of infection is read from the row, which reaches this method
+    # whether or not a timing that wraps it forwards `infection_end_column`.
     spells = sort!(
         [
-            (onset, max(recovery, onset), cause)
+            (onset, cause ? _infection_end(timing, person, onset) : max(recovery, onset), cause)
                 for (onset, recovery, cause) in illnesses
         ]; by = first
     )
@@ -329,6 +338,21 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
         i = j + 1
     end
     return tests
+end
+
+# `test_negative_data` has checked the column when the timing declares it.
+# A wrapper that does not forward `infection_end_column` skips that check,
+# and an end that is absent or not finite would otherwise test the person
+# every day to `stop`.
+function _infection_end(timing::DailyTesting, person, onset)
+    column = timing.until
+    end_time = column in Tables.columnnames(person) ? Tables.getcolumn(person, column) : missing
+    _is_finite(end_time) || throw(
+        ArgumentError(
+            "DailyTesting reads `$column` as the end of infection, which is absent or not finite for a person with an event time. A timing that wraps DailyTesting forwards `infection_start_column` and `infection_end_column` to it, so that test_negative_data checks every person first"
+        )
+    )
+    return _recovery(person, column, onset)
 end
 
 # An illness that ends at its onset, or has no recovery time, covers its
