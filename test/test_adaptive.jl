@@ -17,7 +17,7 @@ using StableRNGs
     )
     probability(rule, s) = InterventionStudies.allocation_probability(rule, rng, s)
 
-    # The example of Johnson et al. (2021): 20% of the intervention arm and
+    # The example of Johnson et al. (2022): 20% of the intervention arm and
     # 80% of the control arm are cases. The RSIHR rule allocates two to one, and
     # the Neyman rule equally because the variances are equal.
     example = summary((20, 80), (100, 100))
@@ -77,7 +77,7 @@ using StableRNGs
     q = 5 / 6
     @test probability(thompson(), one_each) ≈ sqrt(q) / (sqrt(q) + sqrt(1 - q)) atol = 0.005
     # An exponent that grows with the share of the trial that has passed, as
-    # in Johnson et al. (2021): no adaptation on day 0, and the posterior
+    # in Johnson et al. (2022): no adaptation on day 0, and the posterior
     # probability itself from the expected end.
     by_day = thompson(exponent = s -> min(s.day / 100, 1))
     @test probability(by_day, summary((0, 1), (1, 1); day = 0)) == 0.5
