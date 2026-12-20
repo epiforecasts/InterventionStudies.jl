@@ -44,13 +44,15 @@ The table has the columns
 - `id`: the person;
 - `index`: `true` for the cases that started the outbreak, which analyses leave out;
 - `event_time`: the time of the event that counts as a case (infection by
-  default, or the event named by `event`), `NaN` for people without one;
+  default, or the event named by `event`), `NaN` for people without one,
+  including people whose infection was stopped before the event;
 - `vaccinated`: `true` for people vaccinated in the simulation, for
   observational designs such as the test-negative design;
 - `infection_time`: the time of infection, `NaN` for people never infected;
-- `recovery_time`: the time an infection ends, by recovery or death, `NaN`
-  for people never infected and `Inf` for a case that reaches no terminal
-  step, which [`DailyTesting`](@ref) and [`InfectionAtTest`](@ref) refuse;
+- `recovery_time`: the end of infection, by recovery or death or at the time
+  an intervention stopped the infection, `NaN` for people never infected and
+  `Inf` for a case that reaches no terminal step and is not stopped, which
+  [`DailyTesting`](@ref) and [`InfectionAtTest`](@ref) refuse;
 
 and with a `design`
 

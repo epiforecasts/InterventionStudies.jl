@@ -212,6 +212,43 @@ end
             StableRNG(4), onset; stop = 200.0, other_illness = 0.0, testing = DailyTesting(), exclude = :index
         )
     ) > 0
+
+    # Post-exposure vaccination stops an infection before onset and undoes the
+    # steps after it, recovery included: the infection ends at the stop.
+    stopped = simulate(
+        ModelSpec(
+            HomogeneousProcess(; transmission_rate = 1.5, population_size = 500);
+            attributes = clinical_presentation(incubation_period = Gamma(4.0, 2.0)),
+            progression = [Recovery(delay = Exponential(5.0), from = :infection)],
+            interventions = [
+                ContactTracing(OnSymptomOnset(), 0.9, Exponential(0.5), Quarantine(duration = 0.0)),
+                RingVaccination(leaky_efficacy = 0.0, post_exposure_efficacy = 0.9),
+            ]
+        );
+        n_initial = 20, rng = StableRNG(3)
+    )
+    people = individuals(stopped)
+    table = person_table(stopped)
+    @test table.id == [ind.id for ind in people]
+    stop_time = [EpiBranch.infection_aborted_time(ind) for ind in people]
+    undone = isfinite.(stop_time) .& isinf.(outcome_time.(people))
+    @test count(undone) > 0
+    @test table.recovery_time[undone] == stop_time[undone]
+    infected = .!isnan.(table.infection_time)
+    @test all(isfinite, table.recovery_time[infected])
+    @test all(table.recovery_time[infected] .<= stop_time[infected])
+    # A step the stop undid is no event.
+    recovered = person_table(stopped; event = :recovered)
+    @test all(isnan, recovered.event_time[undone])
+    @test all(isfinite, filter(!isnan, recovered.event_time))
+    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (DailyTesting(), InfectionAtTest()), (TestAtOnset(), InfectionAtTest()))
+        @test nrow(
+            test_negative_data(
+                StableRNG(4), table; stop = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
+                testing, test, exclude = :index
+            )
+        ) > 0
+    end
 end
 
 # A network model creates a person only once the outbreak reaches them. The

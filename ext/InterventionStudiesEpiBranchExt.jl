@@ -1,8 +1,8 @@
 module InterventionStudiesEpiBranchExt
 
 using EpiBranch: EpiBranch, AbstractIntervention, ModelSpec, SimulationState,
-    individuals, is_infected, is_traced, is_vaccinated, group_attribute, outcome_time,
-    realise!, simulate
+    individuals, infection_aborted_time, is_infected, is_traced, is_vaccinated,
+    group_attribute, outcome_time, realise!, simulate
 using DataFrames: DataFrame
 using Distributions: Poisson
 using Random: AbstractRNG
@@ -131,8 +131,7 @@ function InterventionStudies.person_table(
         event_time = [_event_time(ind, event) for ind in people],
         vaccinated = [is_vaccinated(ind) for ind in people],
         infection_time = [is_infected(ind) ? float(ind.infection_time) : NaN for ind in people],
-        # The end of the case, by recovery or death, is when it stops being infected.
-        recovery_time = [is_infected(ind) ? float(outcome_time(ind)) : NaN for ind in people],
+        recovery_time = [_infection_end(ind) for ind in people],
     )
     design === nothing || _allocation_columns!(table, people, allocation_unit(design))
     for key in columns
@@ -257,11 +256,20 @@ function _adaptive_data(state, participants, count_from, end_of_follow_up)
     return DataFrame(; arm, entry, time, event, enrolment)
 end
 
+# A step the person never reaches, such as one an aborted infection undoes,
+# keeps an infinite time: it is no event.
 function _event_time(ind, event::Symbol)
     is_infected(ind) || return NaN
     event === :infection && return float(ind.infection_time)
     t = get(ind.state, Symbol(event, :_time), NaN)
-    return t isa Real ? float(t) : NaN
+    return t isa Real && isfinite(t) ? float(t) : NaN
+end
+
+# An infection ends with recovery or death, or when an intervention stops it:
+# the abort undoes the steps after it, the outcome included.
+function _infection_end(ind)
+    is_infected(ind) || return NaN
+    return float(min(outcome_time(ind), infection_aborted_time(ind)))
 end
 
 end
