@@ -3,7 +3,11 @@ using DocumenterCitations
 using EpiBranch
 using InterventionStudies
 
-bib = CitationBibliography(joinpath(@__DIR__, "src", "refs.bib"); style = :authoryear)
+include("authoryear_initials.jl")
+
+bib = CitationBibliography(
+    joinpath(@__DIR__, "src", "refs.bib"); style = :authoryear_initials
+)
 
 makedocs(;
     modules = [
