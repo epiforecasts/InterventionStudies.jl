@@ -1,3 +1,4 @@
+using Random
 using DataFrames
 
 @testset "SteppedWedge trial_data by hand" begin
@@ -41,4 +42,19 @@ using DataFrames
     early = DataFrame(cluster = [1], intervention_time = [10.0], event_time = [12.0])
     data = trial_data(early, design; count_from = 5.0, end_of_follow_up = 40.0)
     @test data.arm == ["control"] && data.event == [false]
+end
+
+@testset "SteppedWedge analysis on calendar time" begin
+    design = SteppedWedge(steps = 4, first_step = 5.0, step_length = 5.0)
+    rng = Random.Xoshiro(1)
+    n = 400
+    table = DataFrame(
+        cluster = repeat(1:40, inner = 10),
+        intervention_time = repeat([crossover_time(design, 1 + (c % 4)) for c in 1:40], inner = 10),
+        event_time = [rand(rng) < 0.6 ? 40 * rand(rng) : NaN for _ in 1:n],
+    )
+    data = trial_data(table, design; end_of_follow_up = 40.0)
+    @test isfinite(estimate_effect(CoxHazardRatio(entry = :entry), data).effect)
+    stratified = estimate_effect(CoxHazardRatio(entry = :entry, strata = :cluster), data)
+    @test !isfinite(stratified.effect)
 end
