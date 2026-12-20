@@ -101,6 +101,13 @@ end
     @test_throws ArgumentError test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.01, columns = (:missing_column,)
     )
+    # Follow-up has an end, as illness that lasts recurs without one.
+    one = DataFrame(vaccinated = [false], event_time = [1.0], recovery_time = [5.0])
+    for testing in (TestAtOnset(), DailyTesting())
+        @test_throws ArgumentError test_negative_data(
+            rng, one; stop = Inf, other_illness = EpisodicIllness(0.1, 3.0), testing
+        )
+    end
 end
 
 # Lewnard, Tedijanto, Cowling and Lipsitch (2018) give the test-negative

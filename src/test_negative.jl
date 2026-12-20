@@ -355,8 +355,8 @@ end
                        testing = TestAtOnset(), test = CauseOfIllness(),
                        exclude = nothing, columns = (), id = :id)
 
-The data of a test-negative study: one row per test between `start` and
-`stop`, with the columns `person` (the row of the person in `table`), `time`
+The data of a test-negative study: one row per test between `start` and a
+finite `stop`, with the columns `person` (the row of the person in `table`), `time`
 (the time of the test), `vaccinated` and `test_positive`. `columns` names
 further columns of `table` to keep, such as the cluster of each person.
 
@@ -397,6 +397,7 @@ function test_negative_data(
         exclude::Union{Nothing, Symbol} = nothing, columns = (), id::Symbol = :id
     )
     stop > start || throw(ArgumentError("stop must be after start"))
+    isfinite(stop) || throw(ArgumentError("stop must be finite"))
     illness = _other_illness(other_illness)
     seeks_care = _care_seeking(care_seeking)
     kept = Symbol.(collect(columns))
