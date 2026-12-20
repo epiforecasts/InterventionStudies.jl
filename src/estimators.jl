@@ -56,7 +56,7 @@ IncidenceRateRatio(; entry::Union{Nothing, Symbol} = nothing) = IncidenceRateRat
     ScoreAttackRateRatio()
 
 Efficacy as one minus the ratio of attack rates (intervention over control),
-as [`AttackRateRatio`](@ref), with the score interval of Koopman (1984): the
+as [`AttackRateRatio`](@ref), with the score interval of [Koopman1984](@citet): the
 ratios at which the Pearson chi-squared statistic of the two arms, with the
 risks estimated under that ratio, stays within the quantile of `level`.
 

@@ -55,7 +55,7 @@ end
     RSIHRAllocation(; bounds = (0.1, 0.9))
 
 Response-adaptive allocation by the rule of Rosenberger, Stallard, Ivanova,
-Harper and Ricks (2001) for a binary outcome, as Johnson et al. (2022) apply it
+Harper and Ricks (2001) for a binary outcome, as [Johnson2022](@citet) apply it
 to a vaccine trial. With `p` the share of participants of an arm without a case
 so far, the probability of allocating to the intervention arm is
 `sqrt(p_intervention) / (sqrt(p_intervention) + sqrt(p_control))`, kept within
@@ -193,7 +193,7 @@ The exponent can also be a function of the `summary` that
 trial. Allocation then stays near 0.5 early on, when the posterior rests on few
 cases. Thall and Wathen use the participants so far over twice the planned
 number, `s -> sum(s.participants) / (2 * 500)` for a trial of 500 participants.
-Johnson et al. (2022) use the day of the update over the expected length of the
+[Johnson2022](@citet) use the day of the update over the expected length of the
 trial, `s -> min(s.day / 100, 1)` for a trial of 100 days.
 """
 struct ThompsonAllocation{O <: AbstractOutcomeModel, E} <: AbstractAllocationRule
