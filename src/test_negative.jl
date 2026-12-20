@@ -213,7 +213,8 @@ them, also gets one chance of a test at its onset. The cause of a test is the
 infection under study if illness with it covers the time of the test, and
 another cause otherwise; an illness that ends at its onset covers its onset.
 Illness with the infection under study lasts until the time in the column
-`until` of the table, which [`person_table`](@ref) gives as `recovery_time`.
+`until` of the table, its [`infection_end_column`](@ref), which
+[`person_table`](@ref) gives as `recovery_time`.
 [`test_negative_data`](@ref) stops with an error when that column is absent
 or is not finite for any person with an `event_time`, as for a model in
 which some cases never recover. Illness from other causes lasts as
@@ -225,14 +226,35 @@ end
 
 DailyTesting(; until::Symbol = :recovery_time) = DailyTesting(until)
 
-# The columns of the table that a timing or a test reads for people with
-# illness from the infection under study: the times their infections start
-# and the times they end. Each of these people needs a start that is not
-# `missing` or `NaN` and a finite end: without one, the infection would give
-# negative tests, one chance of a test, or tests until `stop`.
-_infection_starts(::Any) = ()
-_infection_ends(::Any) = ()
-_infection_ends(timing::DailyTesting) = (timing.until,)
+"""
+    infection_start_column(x) -> Union{Symbol, Nothing}
+
+The column of the table that the timing or diagnostic test `x` reads as the
+start of infection, or `nothing` if it reads none, which is the default.
+[`test_negative_data`](@ref) stops with an error when the column is absent,
+or when it is `missing` or `NaN` for any person with an `event_time`. A
+timing or test written outside the package that reads the start of
+infection defines this method, so that a person without one stops the study
+with an error. [`InfectionAtTest`](@ref) defines it.
+"""
+infection_start_column(::Any) = nothing
+
+"""
+    infection_end_column(x) -> Union{Symbol, Nothing}
+
+The column of the table that the timing or diagnostic test `x` reads as the
+end of infection, or `nothing` if it reads none, which is the default.
+[`test_negative_data`](@ref) stops with an error when the column is absent,
+or when it is not finite for any person with an `event_time` or a finite
+start of infection. For a timing, the illness from the infection under study
+that [`illness_tests`](@ref) receives ends at the time in this column, or at
+its onset if that time is earlier; without the column, it ends at its onset.
+A timing or test written outside the package that reads the end of
+infection defines this method. [`DailyTesting`](@ref) and
+[`InfectionAtTest`](@ref) define it.
+"""
+infection_end_column(::Any) = nothing
+infection_end_column(timing::DailyTesting) = timing.until
 
 """
     illness_tests(timing, rng, person, illnesses, seeks_care, stop) -> Vector
@@ -240,7 +262,9 @@ _infection_ends(timing::DailyTesting) = (timing.until,)
 Draw the tests of one person up to `stop` as `(time, cause)` pairs, `cause`
 being `true` for a test of illness with the infection under study.
 `illnesses` lists the illnesses of the person as `(onset, recovery, cause)`
-triples, with the illness from the infection under study ending at its onset.
+triples. The illness from the infection under study ends at the time in the
+column that [`infection_end_column`](@ref) of the timing names, and at its
+onset for a timing that names none.
 `seeks_care(cause)` draws whether one chance of a test of illness of that
 cause is taken, from a generator of the person kept for that cause. `rng` is
 a generator of the person alone, for any other draw the timing makes, and
@@ -260,7 +284,7 @@ end
 function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses, seeks_care, stop::Real)
     spells = sort!(
         [
-            (onset, cause ? _recovery(person, timing.until, onset) : max(recovery, onset), cause)
+            (onset, max(recovery, onset), cause)
                 for (onset, recovery, cause) in illnesses
         ]; by = first
     )
@@ -344,11 +368,12 @@ the person has recovered. An infection whose time in `until` is not after
 its time in `from` is present at its time in `from` alone, as the illness it
 causes covers its onset under [`DailyTesting`](@ref).
 [`person_table`](@ref) gives the default columns, `infection_time` and
-`recovery_time`. [`test_negative_data`](@ref) stops with an error when either
-column is absent, when `from` is `missing` or `NaN` for any person with an
-`event_time`, and when `until` is not finite for any person with an
-`event_time` or a finite time in `from`, as for a model in which some cases
-never recover.
+`recovery_time`, which are its [`infection_start_column`](@ref) and
+[`infection_end_column`](@ref). [`test_negative_data`](@ref) stops with an
+error when either column is absent, when `from` is `missing` or `NaN` for any
+person with an `event_time`, and when `until` is not finite for any person
+with an `event_time` or a finite time in `from`, as for a model in which some
+cases never recover.
 """
 struct InfectionAtTest <: AbstractDiagnosticTest
     from::Symbol
@@ -358,8 +383,8 @@ end
 InfectionAtTest(; from::Symbol = :infection_time, until::Symbol = :recovery_time) =
     InfectionAtTest(from, until)
 
-_infection_starts(test::InfectionAtTest) = (test.from,)
-_infection_ends(test::InfectionAtTest) = (test.until,)
+infection_start_column(test::InfectionAtTest) = test.from
+infection_end_column(test::InfectionAtTest) = test.until
 
 """
     tests_positive(test, rng, person, cause, time) -> Bool
@@ -368,7 +393,9 @@ Whether `test` is positive for one test of the person whose row is `person`,
 of illness from the infection under study if `cause` is `true` and from
 another cause otherwise, at `time`. `rng` is a generator of the person alone,
 for a test whose result is random, such as one that misses some infections.
-Every [`AbstractDiagnosticTest`](@ref) defines this method.
+Every [`AbstractDiagnosticTest`](@ref) defines this method. A test that reads
+the start or end of infection from `person` also defines
+[`infection_start_column`](@ref) or [`infection_end_column`](@ref).
 """
 function tests_positive end
 
@@ -446,8 +473,9 @@ function test_negative_data(
         name in Tables.columnnames(table) ||
             throw(ArgumentError("columns names `$name`, which is not a column of table"))
     end
-    starts = unique!(Symbol[_infection_starts(testing)...; _infection_starts(test)...])
-    ends = unique!(Symbol[_infection_ends(testing)...; _infection_ends(test)...])
+    starts = _columns(infection_start_column(testing), infection_start_column(test))
+    ends = _columns(infection_end_column(testing), infection_end_column(test))
+    illness_end = infection_end_column(testing)
     for name in union(starts, ends)
         name in Tables.columnnames(Tables.columns(table)) || throw(
             ArgumentError("the testing or the test reads `$name`, which is not a column of table")
@@ -474,7 +502,6 @@ function test_negative_data(
         t = Tables.getcolumn(row, event_time)
         empty!(illnesses)
         ill = !ismissing(t) && isfinite(t)
-        ill && push!(illnesses, (t, t, true))
         lacking = false
         for (k, name) in enumerate(starts)
             (!ill || _has_value(Tables.getcolumn(row, name))) && continue
@@ -493,6 +520,10 @@ function test_negative_data(
         # Their tests are not drawn: the study is refused once every such
         # person is counted.
         lacking && continue
+        if ill
+            recovery = illness_end === nothing ? t : _recovery(row, illness_end, t)
+            push!(illnesses, (t, recovery, true))
+        end
         for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, v, start, stop)
             push!(illnesses, (onset, recovery, false))
         end
@@ -533,6 +564,8 @@ function test_negative_data(
     end
     return data
 end
+
+_columns(names...) = unique!(Symbol[name for name in names if name !== nothing])
 
 _people(n) = n == 1 ? "1 person" : "$n people"
 
