@@ -452,6 +452,15 @@ end
     )
     @test data.time == 8.0:1.0:13.0 && all(data.test_positive)
 
+    # Days count as the same when the onsets do not share a fractional part.
+    struct OffsetIllness <: InterventionStudies.AbstractOtherIllness end
+    InterventionStudies.other_illness_spells(::OffsetIllness, rng, person, vaccinated, start, stop) = [(9.5, 12.5)]
+    data = test_negative_data(
+        rng, infected; stop = 30.0, other_illness = OffsetIllness(), testing = TestEachDay(),
+        event_end = :event_end
+    )
+    @test data.time == 8.0:1.0:13.0
+
     # Care seeking for other illness does not depend on the person's own infection.
     struct LongIllness <: InterventionStudies.AbstractOtherIllness end
     InterventionStudies.other_illness_spells(::LongIllness, rng, person, vaccinated, start, stop) = [(9.0, 29.0)]
