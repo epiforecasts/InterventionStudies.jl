@@ -1,0 +1,1 @@
+The Pocock spending function is tested against an independent closed-form first boundary and the five-look boundaries, and the simulation compares the share stopping with the spending formula written out in the test.
