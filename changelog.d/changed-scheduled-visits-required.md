@@ -1,1 +1,1 @@
-A case-finding method must define `scheduled_visits`; there is no default of zero, and `study_cost` raises a `MethodError` without it.
+A case-finding method must now define `scheduled_visits`. The default of zero is gone, and `study_cost` raises a `MethodError` without the method.
