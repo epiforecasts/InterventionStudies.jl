@@ -90,7 +90,7 @@ function EpiBranch.trace_contacts!(r::_RingAllocation, state, infector, contacts
     rings = get!(() -> Pair{Int, Any}[], infector.state, :rings_passed)
     if isempty(rings) || first(rings[1]) != infector.id
         rng = EpiBranch.stream(state.rng, infector.id, :ring_allocation)
-        pushfirst!(rings, infector.id => assign(r.design, rng))
+        pushfirst!(rings, infector.id => assign(r.design, rng, infector.id))
         for (ring, member) in get(infector.state, :ring_allocations, ())
             length(rings) < _RING_DEPTH || break
             any(q -> first(q) == ring, rings) || push!(rings, ring => member.allocation)
@@ -174,6 +174,11 @@ end
 function InterventionStudies.simulate_trial(
         rng::AbstractRNG, model::ModelSpec, design::AdaptiveTrial, intervention;
         end_of_follow_up::Real, event::Symbol = :infection, kwargs...
+    )
+    intervention isa Union{AbstractIntervention, AbstractVector{<:AbstractIntervention}} && throw(
+        ArgumentError(
+            "an adaptive trial needs a builder `when -> intervention`; got $(typeof(intervention))"
+        )
     )
     end_of_follow_up > design.enrolment_end || throw(
         ArgumentError("end_of_follow_up must be after enrolment ends")

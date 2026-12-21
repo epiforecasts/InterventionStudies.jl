@@ -52,3 +52,31 @@ end
     @test_throws ArgumentError add_design(outbreak, RingTrial(), [iso])
     @test add_design(outbreak, RingTrial(), when -> iso) isa ModelSpec
 end
+
+struct NamedRings <: AbstractDesign
+    units::Vector{Int}
+end
+InterventionStudies.allocation_unit(::NamedRings) = Rings()
+function InterventionStudies.assign(d::NamedRings, rng, unit)
+    push!(d.units, unit)
+    return (arm = :intervention, intervention_time = 0.0)
+end
+
+@testset "EpiBranch ring allocation passes the id of the index case as the unit" begin
+    design = NamedRings(Int[])
+    outbreak = ModelSpec(
+        BranchingProcess(Poisson(5.0), Exponential(10.0));
+        attributes = [clinical_presentation(incubation_period = LogNormal(1.0, 0.4))],
+        interventions = [
+            ContactTracing(;
+                probability = 1.0, delay = Exponential(1.0),
+                eligibility = OnSymptomOnset(), action = FlagOnly(), depth = 1
+            ),
+        ]
+    )
+    model = add_design(outbreak, design, when -> RingVaccination(; leaky_efficacy = 0.7, dose_delay = when))
+    state = simulate(model; max_cases = 100, rng = StableRNG(2))
+    @test !isempty(design.units)
+    @test allunique(design.units)
+    @test all(id -> id in (ind.id for ind in state.individuals), design.units)
+end

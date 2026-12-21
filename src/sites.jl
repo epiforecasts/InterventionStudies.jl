@@ -21,34 +21,3 @@ function site_hazards(
         ) for s in unique(sites[keep])
     )
 end
-
-"""
-    site_risk(hazard, start, follow_up)
-
-The risk of infection from day `start` to day `start + follow_up - 1` for a
-person uninfected at the start, `1 - exp(-H)` with `H` the sum of the daily
-`hazard` over those days (no infection after the last day of `hazard`).
-"""
-function site_risk(hazard::AbstractVector{<:Real}, start::Integer, follow_up::Integer)
-    start >= 0 || throw(ArgumentError("start must not be negative"))
-    follow_up >= 1 || throw(ArgumentError("follow_up must be at least 1"))
-    return -expm1(-sum(_hazard_on(hazard, d) for d in start:(start + follow_up - 1)))
-end
-
-"""
-    rank_sites(scenarios, start, follow_up)
-
-The sites ordered from the highest mean risk of infection over follow-up to
-the lowest, with the mean taken over `scenarios`, a collection of `Dict`s
-from site to daily hazards, such as [`site_hazards`](@ref) gives for each of
-many simulated or forecast epidemics. Ranking on an ensemble of forecasts is
-how Dean et al. (2020) propose choosing sites for a vaccine trial.
-"""
-function rank_sites(scenarios, start::Integer, follow_up::Integer)
-    isempty(scenarios) && throw(ArgumentError("scenarios must not be empty"))
-    sites = unique(Iterators.flatten(keys(s) for s in scenarios))
-    mean_risk(site) = mean(
-        haskey(s, site) ? site_risk(s[site], start, follow_up) : 0.0 for s in scenarios
-    )
-    return sort(sites; by = mean_risk, rev = true)
-end

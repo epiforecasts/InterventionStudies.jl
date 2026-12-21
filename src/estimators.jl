@@ -92,7 +92,7 @@ function estimate_effect(
         est::Union{AttackRateRatio, CumulativeHazardRatio, ScoreAttackRateRatio}, data;
         level::Real = 0.95
     )
-    return estimate_effect(est, arm_counts(data; outcome = :event); level)
+    return estimate_effect(est, _data_counts(data); level)
 end
 
 function estimate_effect(
@@ -173,7 +173,7 @@ function log_ratio_se(estimator::AbstractEstimator, data)
 end
 
 log_ratio_se(est::Union{AttackRateRatio, CumulativeHazardRatio}, data) =
-    log_ratio_se(est, arm_counts(data; outcome = :event))
+    log_ratio_se(est, _data_counts(data))
 
 function log_ratio_se(::AttackRateRatio, c::ArmCounts)
     log_ratio = log(c.cases_intervention / c.n_intervention) - log(c.cases_control / c.n_control)
@@ -211,7 +211,7 @@ estimate_effect(est::IncidenceRateRatio, data; level::Real = 0.95) =
 
 function log_ratio_se(est::IncidenceRateRatio, data)
     columns = Tables.columntable(data)
-    x = [string(a) == "intervention" for a in columns.arm]
+    x = _intervention_rows(columns.arm)
     time = Float64.(columns.time)
     event = collect(Bool, columns.event)
     entry = est.entry === nothing ? zeros(length(x)) :

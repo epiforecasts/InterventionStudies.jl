@@ -134,7 +134,7 @@ function interval_cox_loglikelihood(
     columns = Tables.columntable(data)
     n = length(Tables.getcolumn(columns, lower))
     cross = crossover === nothing ?
-        [string(a) == "intervention" ? -Inf : Inf for a in columns.arm] :
+        [i ? -Inf : Inf for i in _intervention_rows(columns.arm)] :
         Float64.(Tables.getcolumn(columns, crossover))
     lo = Float64.(Tables.getcolumn(columns, lower))
     hi = Float64.(Tables.getcolumn(columns, upper))
