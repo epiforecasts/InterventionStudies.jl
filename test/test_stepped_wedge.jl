@@ -20,6 +20,13 @@ using DataFrames
     @test data.event == [true, false, true, true, false, false]
     @test data.cluster == [1, 1, 1, 2, 2, 2]
 
+    # A person whose `exclude` column is true is left out.
+    table.gone = [false, true, false, false]
+    left = trial_data(table, design; count_from = 5.0, end_of_follow_up = 40.0, exclude = :gone)
+    @test left.cluster == [1, 2, 2, 2]
+    @test left.time == [5.0, 12.0, 30.0, 40.0]
+    select!(table, Not(:gone))
+
     # A further column is repeated on both rows of a person.
     table.age = [30, 40, 50, 60]
     kept = trial_data(table, design; count_from = 5.0, end_of_follow_up = 40.0, columns = (:age,))
@@ -37,6 +44,18 @@ using DataFrames
     data = trial_data(risk_sets, design; end_of_follow_up = 100.0)
     @test isfinite(estimate_effect(CoxHazardRatio(entry = :entry), data).effect)
     @test isnan(estimate_effect(CoxHazardRatio(entry = :entry, strata = :cluster), data).effect)
+
+    # Events at the boundaries: at crossover, at crossover + count_from, just after it, and at start.
+    edges = DataFrame(
+        cluster = [1, 1, 1, 1], intervention_time = fill(10.0, 4),
+        event_time = [10.0, 15.0, 15.5, 2.0],
+    )
+    data = trial_data(edges, design; start = 2.0, count_from = 5.0, end_of_follow_up = 40.0)
+    @test data.person == [1, 2, 3, 3]
+    @test data.arm == ["control", "control", "control", "intervention"]
+    @test data.entry == [2.0, 2.0, 2.0, 15.0]
+    @test data.time == [10.0, 10.0, 10.0, 15.5]
+    @test data.event == [true, false, false, true]
 
     # A case while the vaccine takes effect counts in neither arm.
     early = DataFrame(cluster = [1], intervention_time = [10.0], event_time = [12.0])

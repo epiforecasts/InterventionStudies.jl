@@ -61,3 +61,33 @@ end
     # A ring whose follow-up has not started by the analysis is left out.
     @test trial_data(rings, RingTrial(); count_from = 2.0, count_until = 20.0, analysis_time = 9.0).cluster == [1]
 end
+
+@testset "looks held by group_sequential" begin
+    table = DataFrame(
+        arm = ["intervention", "control", "control", "control", "intervention", "control"],
+        event_time = [1.0, 2.0, 3.0, 15.0, 25.0, 26.0],
+    )
+    monitor(; kwargs...) = group_sequential(
+        table, IndividuallyRandomised(), CoxHazardRatio();
+        analysis_times = [5.0, 10.0, 20.0, 30.0], end_of_follow_up = 30.0, kwargs...
+    )
+    # The analysis at 10 adds no case and is skipped.
+    looks = monitor(planned_events = 6).looks
+    @test looks.time == [5.0, 20.0, 30.0]
+    @test looks.events == [3, 4, 6]
+    @test looks.information == [0.5, 4 / 6, 1.0]
+    # Later looks leave the earlier boundaries unchanged.
+    @test looks.boundary ≈ sequential_boundaries(looks.information)
+
+    # The first analysis with planned_events cases is the last look, with information 1.
+    result = monitor(planned_events = 4)
+    @test result.looks.time == [5.0, 20.0]
+    @test result.looks.events == [3, 4]
+    @test result.looks.information == [0.75, 1.0]
+    @test result.look == 2
+    @test result.time == 20.0
+    @test result.looks.boundary[2] ≈ last(sequential_boundaries([0.75, 1.0]))
+
+    # Interim information just below one is not capped.
+    @test monitor(planned_events = 4.04).looks.information == [3 / 4.04, 4 / 4.04, 1.0]
+end

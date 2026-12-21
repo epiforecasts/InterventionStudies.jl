@@ -394,3 +394,15 @@ end
     wrong = (msb - msw) / (msb + ((N - sum(abs2, sizes) / N) / df - 1) * msw)
     @test !isapprox(wrong, ρ; atol = 1.0e-4)
 end
+
+@testset "An allocation other than one half sets the share in the intervention arm" begin
+    for design in (
+            IndividuallyRandomised(allocation = 0.2),
+            ClusterRandomised(allocation = 0.2),
+            RingTrial(allocation = 0.2),
+        )
+        rng = StableRNG(1)
+        share = mean(InterventionStudies.assign(design, rng).arm === :intervention for _ in 1:100_000)
+        @test share ≈ 0.2 atol = 0.005
+    end
+end
