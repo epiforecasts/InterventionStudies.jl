@@ -8,9 +8,6 @@ using StableRNGs
     # Five equally spaced looks, as tabulated by gsDesign and ldbounds.
     @test sequential_boundaries([0.2, 0.4, 0.6, 0.8, 1.0]) ≈
         [4.877, 3.357, 2.68, 2.29, 2.031] atol = 2.0e-3
-    # Pocock spending: the first boundary has a closed form, and the whole
-    # vector is the package's output, which agrees with the Lan-DeMets Pocock
-    # boundaries of gsDesign and ldbounds for five equal looks.
     pocock = sequential_boundaries([0.2, 0.4, 0.6, 0.8, 1.0]; spending = PocockSpending())
     @test first(pocock) ≈ quantile(Normal(), 1 - (0.05 / 2) * log(1 + (exp(1) - 1) * 0.2)) atol = 1.0e-6
     @test first(pocock) ≈ 2.43798 atol = 1.0e-4
