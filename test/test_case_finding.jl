@@ -137,6 +137,7 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         @test affordable_households(100_000; enrolment_cost = 360, visit_cost = 120, visits = 0.5) == 238
         @test affordable_households(100; enrolment_cost = 360) == 0
         @test_throws ArgumentError affordable_households(100; enrolment_cost = 0)
+        @test_throws ArgumentError affordable_households(-1; enrolment_cost = 1)
         @test_throws ArgumentError affordable_households(100; enrolment_cost = 360, visits = -1)
 
         costs = (enrolment_cost = 360, visit_cost = 120)

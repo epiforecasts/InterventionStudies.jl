@@ -58,6 +58,7 @@ end
     @test abs(oc.bias) < 0.02
     @test oc.coverage >= 0.85
     @test oc.power == 1
+    @test_throws ArgumentError operating_characteristics(rng -> nothing, 0; truth = 0.5)
 
     # Deferred vaccination of the control arm ends follow-up for both arms.
     deferred = IndividuallyRandomised(control_intervention_time = 3.0)

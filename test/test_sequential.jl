@@ -70,4 +70,5 @@ end
     b = sequential_boundaries([0.25, 0.5, 0.75, 1.0])
     @test crossing_probability(b, [0.25, 0.5, 0.75, 1.0]) ≈ 0.05 atol = 1.0e-6
     @test_throws ArgumentError crossing_probability([1.96], [0.5, 1.0])
+    @test_throws ArgumentError crossing_probability([-1.0, 2.0], [0.5, 1.0])
 end

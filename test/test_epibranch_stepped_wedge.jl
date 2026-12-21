@@ -51,6 +51,14 @@ end
     @test 0.03 <= small / 100 <= 0.2
     bad = DataFrame(arm = ["intervention", "control"], cluster = [1, 1], eligible = [true, true], event_time = [1.0, NaN])
     @test_throws ArgumentError permutation_test(rng, bad, design, ClusterRiskRatio(); allocation = :arm, end_of_follow_up = 2.0)
+    valid = DataFrame(
+        arm = repeat(["intervention", "control"]; inner = 20), cluster = repeat(1:2; inner = 20),
+        eligible = trues(40), event_time = fill(NaN, 40),
+    )
+    @test_throws ArgumentError permutation_test(
+        rng, valid, ClusterRandomised(), ClusterRiskRatio();
+        allocation = :arm, n_permutations = 0, end_of_follow_up = 2.0
+    )
 end
 
 @testset "permutation test with every case in one arm" begin

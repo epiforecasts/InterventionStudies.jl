@@ -187,6 +187,7 @@ end
     people = z^2 * (0.2 * 0.8 + 0.1 * 0.9) / 0.1^2
     @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.0) == ceil(Int, people / 10)
     @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.1) == ceil(Int, people / 10 * 1.9)
+    @test_throws ArgumentError cluster_sample_size(0.2, 0.2; cluster_size = 10, icc = 0.0)
 
     # The power is the inverse of the sample size: at the unrounded size it
     # is the power the size was computed for.

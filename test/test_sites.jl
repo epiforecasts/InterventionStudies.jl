@@ -9,4 +9,5 @@
         Dict(:a => fill(0.003, 50), :b => fill(0.01, 50)),
     ]
     @test rank_sites(scenarios, 0, 30) == [:b, :c, :a]
+    @test_throws ArgumentError rank_sites(Dict{Symbol, Vector{Float64}}[], 0, 10)
 end
