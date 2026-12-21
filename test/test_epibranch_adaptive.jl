@@ -194,3 +194,21 @@ end
     @test maximum(length_of_follow_up[.!data.event]) == 30
     @test sum(data.event) < sum(onset.data.event)
 end
+
+@testset "adaptive trials leave out people whose follow-up ends by their entry" begin
+    model = ModelSpec(
+        HouseholdProcess(
+            ones(Int, 2000), Exponential(1.0);
+            introductions = IntroductionHazard(rate = 0.005, until = 200.0)
+        );
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    design = AdaptiveTrial(; enrolment_rate = 20, enrolment_end = 30, count_from = 10)
+    vaccine(when) = MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6)
+    data = simulate_trial(StableRNG(2), model, design, vaccine; end_of_follow_up = 35).data
+    @test nrow(data) > 0
+    @test all(data.time .> data.entry)
+    @test estimate_effect(CoxHazardRatio(entry = :entry), data).effect isa Real
+end
