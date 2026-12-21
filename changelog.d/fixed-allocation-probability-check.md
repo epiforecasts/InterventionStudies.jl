@@ -1,1 +1,1 @@
-A rule that returns an allocation probability outside 0 to 1, or `NaN`, now makes `simulate_trial` for an `AdaptiveTrial` throw an `ArgumentError` naming the rule, where it used to use the value as it came.
+`simulate_trial` for an `AdaptiveTrial` now throws an `ArgumentError` naming the rule if the rule returns an allocation probability outside 0 to 1, or `NaN`. It used to use the value unchecked.
