@@ -5,14 +5,22 @@ using ExplicitImports
 using StableRNGs
 using Statistics
 
-# The design and the simulator in testutils are evaluated in a scope with only
-# `using InterventionStudies`, as a package outside it would have them.
-const OUTSIDE_FILES = [joinpath(@__DIR__, "testutils", f) for f in ("outside_design.jl", "outside_simulator.jl")]
+# What is in testutils is evaluated in a scope with only
+# `using InterventionStudies`, as a package outside it would have it.
+const OUTSIDE_NAMES = (
+    "outside_design.jl", "outside_simulator.jl", "outside_illness.jl", "outside_timing.jl",
+    "outside_diagnostic_test.jl", "outside_case_finding.jl", "outside_estimator.jl",
+    "outside_allocation_rule.jl", "outside_outcome_model.jl", "outside_score_boundary.jl",
+    "outside_single_arm_rule.jl", "outside_spending.jl",
+)
+const OUTSIDE_FILES = [joinpath(@__DIR__, "testutils", f) for f in OUTSIDE_NAMES]
 module OutsideScope
     using InterventionStudies
+    using Distributions: Beta, Normal, quantile
     using Random: randexp
-    include(joinpath(@__DIR__, "testutils", "outside_design.jl"))
-    include(joinpath(@__DIR__, "testutils", "outside_simulator.jl"))
+    for file in Main.OUTSIDE_FILES
+        include(file)
+    end
 end
 
 @testset "A simulator written outside the package" begin
@@ -93,6 +101,132 @@ end
     overall(coverage) = (1 - coverage * efficacy) * final_size(r0, coverage * efficacy)
     @test median(attack["intervention"]) ≈ overall(high) atol = 0.02
     @test median(attack["control"]) ≈ overall(low) atol = 0.02
+end
+
+@testset "the other kinds of component written outside the package" begin
+    @testset "illness, timing and diagnostic test in a test-negative study" begin
+        n = 20_000
+        table = DataFrame(
+            vaccinated = iseven.(1:n), event_time = fill(NaN, n), recovery_time = fill(NaN, n)
+        )
+        illness = OutsideScope.VaccineSensitiveIllness(0.04, 0.01)
+        timing = OutsideScope.FirstTestOnly(DailyTesting())
+        data = test_negative_data(StableRNG(1), table; stop = 50.0, other_illness = illness, testing = timing)
+        # A person is tested at most once, and falls ill at least once with
+        # the probability of an exponential time to the first illness.
+        @test allunique(data.person)
+        @test !any(data.test_positive)
+        tested(v) = count(data.vaccinated .== v) / count(table.vaccinated .== v)
+        @test tested(true) ≈ 1 - exp(-0.01 * 50) atol = 0.02
+        @test tested(false) ≈ 1 - exp(-0.04 * 50) atol = 0.02
+
+        infected = DataFrame(
+            vaccinated = falses(5000), event_time = fill(10.0, 5000), recovery_time = fill(15.0, 5000)
+        )
+        data = test_negative_data(
+            StableRNG(2), infected; stop = 50.0, other_illness = OutsideScope.VaccineSensitiveIllness(0.0, 0.0),
+            testing = timing, test = OutsideScope.ImperfectTest(0.7)
+        )
+        @test nrow(data) == 5000
+        @test mean(data.test_positive) ≈ 0.7 atol = 0.03
+        # The wrapped timing reads the end of illness from the column it names.
+        @test_throws ArgumentError test_negative_data(
+            StableRNG(2), select(infected, Not(:recovery_time)); stop = 50.0, other_illness = illness, testing = timing
+        )
+    end
+
+    @testset "a way of finding cases" begin
+        data = DataFrame(
+            arm = ["control", "control", "intervention", "intervention"], cluster = [1, 1, 2, 2],
+            time = [3.0, 10.0, 1.0, 10.0], event = [true, false, true, false],
+        )
+        method = OutsideScope.EndOfFollowUpSerology()
+        found = find_cases(StableRNG(1), data, method)
+        @test found.event == data.event
+        @test found.visits == zeros(Int, 4)
+        # Two households, each recruited at 360 with one scheduled visit at 120.
+        @test study_cost(found, method; enrolment_cost = 360, visit_cost = 120) == 2 * (360 + 120)
+    end
+
+    @testset "an estimator and its pooling" begin
+        counts(cases_i, n_i, cases_c, n_c) = DataFrame(
+            arm = [fill("intervention", n_i); fill("control", n_c)],
+            event = [1:n_i .<= cases_i; 1:n_c .<= cases_c], time = 1.0,
+        )
+        estimator = OutsideScope.SmoothedRiskRatio()
+        data = counts(10, 100, 25, 100)
+        a, b = 10.5, 25.5
+        log_ratio = log(a / 101) - log(b / 101)
+        se = sqrt(1 / a - 1 / 101 + 1 / b - 1 / 101)
+        @test InterventionStudies.log_ratio_se(estimator, data) == (log_ratio, se)
+        @test estimate_effect(estimator, data).effect ≈ 1 - exp(log_ratio)
+        # An arm without cases has an estimate.
+        @test isfinite(estimate_effect(estimator, counts(0, 100, 25, 100)).effect)
+        strata = vcat(
+            insertcols(data, :stratum => 1), insertcols(counts(30, 200, 50, 150), :stratum => 2)
+        )
+        pooled = estimate_effect(InverseVarianceMeta(estimator; strata = :stratum), strata)
+        parts = [InterventionStudies.log_ratio_se(estimator, strata[strata.stratum .== s, :]) for s in 1:2]
+        weights = [1 / p[2]^2 for p in parts]
+        @test pooled.effect ≈ 1 - exp(sum(weights .* first.(parts)) / sum(weights))
+    end
+
+    @testset "an allocation rule and an outcome model" begin
+        better = (
+            cases = (intervention = 2, control = 30), participants = (intervention = 100, control = 100),
+            person_time = (intervention = 1000.0, control = 1000.0), day = 30,
+        )
+        rule = OutsideScope.ChaseTheLeader(0.8)
+        @test InterventionStudies.allocation_probability(rule, StableRNG(1), better) == 0.8
+
+        outbreak = ModelSpec(
+            HomogeneousProcess(; transmission_rate = 2.0, population_size = 3000);
+            progression = [
+                Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
+            ]
+        )
+        vaccine(when) = MassVaccination(; eligibility_time = when, leaky_efficacy = 1.0)
+        design = AdaptiveTrial(; rule, enrolment_rate = 30, enrolment_end = 30)
+        run = simulate_trial(StableRNG(3), outbreak, design, vaccine; end_of_follow_up = 100, n_initial = 10)
+        @test all(p -> p in (0.5, 0.8), run.allocation)
+        @test first(run.allocation) == 0.5
+        @test nrow(run.data) > 0
+
+        outcome = OutsideScope.JeffreysBinary()
+        @test probability_of_superiority(StableRNG(1), better; outcome) > 0.99
+        @test probability_of_superiority(StableRNG(1), better; outcome, draws = 100_000) ≈
+            probability_of_superiority(StableRNG(1), better; outcome = BinaryOutcome(), draws = 100_000) atol = 0.01
+        thompson = ThompsonAllocation(; outcome, bounds = (0.1, 0.9))
+        @test InterventionStudies.allocation_probability(thompson, StableRNG(1), better) > 0.5
+    end
+
+    @testset "stopping rules and a spending function" begin
+        critical = quantile(Normal(), 0.975)
+        boundary = OutsideScope.ConstantZBoundary(critical)
+        v = [0.25, 0.5, 0.75, 1.0]
+        @test monitor(boundary, [0.1, 0.2, 3.0, 0.0], v) == (look = 3, conclusion = :upper)
+        @test monitor(boundary, [0.1, 0.2, 0.3, 0.2], v) == (look = 4, conclusion = :continue)
+        distribution = stopping_distribution(boundary, v)
+        @test sum(distribution.probability) ≈ 1
+        # Testing at the 5% level at four looks stops more often than 5% of trials.
+        @test 1 - only(distribution.probability[distribution.conclusion .== :continue]) ≈
+            crossing_probability(fill(critical, 4), v) atol = 1.0e-3
+
+        rule = OutsideScope.FirstSuccesses(3, 10)
+        p = 0.3
+        stopping = stopping_distribution(rule, p)
+        @test sum(stopping.probability) ≈ 1
+        @test only(stopping.probability[(stopping.n .== 3) .& (stopping.conclusion .== :success)]) ≈ p^3
+        @test monitor(rule, [false, true, true, true]) == (n = 4, conclusion = :success)
+
+        # Spending in proportion to the information puts the first of two looks at
+        # the boundary that spends half of the type I error.
+        spending = OutsideScope.LinearSpending()
+        bounds = sequential_boundaries([0.5, 1.0]; spending)
+        @test only(sequential_boundaries([1.0]; spending)) ≈ critical atol = 1.0e-6
+        @test 2 * (1 - cdf(Normal(), bounds[1])) ≈ 0.05 / 2 atol = 1.0e-4
+        @test crossing_probability(bounds, [0.5, 1.0]) ≈ 0.05 atol = 1.0e-4
+    end
 end
 
 @testset "outside code reaches InterventionStudies only through public names" begin
