@@ -38,6 +38,18 @@ using DataFrames
     @test isfinite(estimate_effect(CoxHazardRatio(entry = :entry), data).effect)
     @test isnan(estimate_effect(CoxHazardRatio(entry = :entry, strata = :cluster), data).effect)
 
+    # Events at the boundaries: at crossover, at crossover + count_from, just after it, and at start.
+    edges = DataFrame(
+        cluster = [1, 1, 1, 1], intervention_time = fill(10.0, 4),
+        event_time = [10.0, 15.0, 15.5, 2.0],
+    )
+    data = trial_data(edges, design; start = 2.0, count_from = 5.0, end_of_follow_up = 40.0)
+    @test data.person == [1, 2, 3, 3]
+    @test data.arm == ["control", "control", "control", "intervention"]
+    @test data.entry == [2.0, 2.0, 2.0, 15.0]
+    @test data.time == [10.0, 10.0, 10.0, 15.5]
+    @test data.event == [true, false, false, true]
+
     # A case while the vaccine takes effect counts in neither arm.
     early = DataFrame(cluster = [1], intervention_time = [10.0], event_time = [12.0])
     data = trial_data(early, design; count_from = 5.0, end_of_follow_up = 40.0)
