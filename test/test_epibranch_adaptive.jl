@@ -77,7 +77,6 @@ InterventionStudies.allocation_probability(r::BadAllocation, rng, s) = r.value
     @test false_positives["thompson"][1] > 0.4
     @test false_positives["thompson"][2] < 0.1
 
-    # A rule that returns a probability outside 0 to 1, or NaN, is an error.
     for bad in (NaN, -0.1, 1.1)
         design = AdaptiveTrial(;
             rule = BadAllocation(bad), interval = 7, enrolment_rate = 20, enrolment_end = 28
