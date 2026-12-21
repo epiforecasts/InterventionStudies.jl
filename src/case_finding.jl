@@ -22,7 +22,6 @@ function find_case end
 
 The number of home visits `method` makes to every household, whatever its
 contacts report; zero for a method that visits only because of a contact.
-Every [`AbstractCaseFinding`](@ref) defines this method.
 """
 function scheduled_visits end
 
