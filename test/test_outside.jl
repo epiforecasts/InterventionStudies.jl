@@ -9,11 +9,11 @@ using Statistics
 # `using InterventionStudies`, as a package outside it would have it.
 const OUTSIDE_FILES = [
     joinpath(@__DIR__, "testutils", f) for f in (
-        "outside_design.jl", "outside_simulator.jl", "outside_illness.jl", "outside_timing.jl",
-        "outside_diagnostic_test.jl", "outside_case_finding.jl", "outside_estimator.jl",
-        "outside_allocation_rule.jl", "outside_outcome_model.jl", "outside_score_boundary.jl",
-        "outside_single_arm_rule.jl", "outside_spending.jl",
-    )
+            "outside_design.jl", "outside_simulator.jl", "outside_illness.jl", "outside_timing.jl",
+            "outside_diagnostic_test.jl", "outside_case_finding.jl", "outside_estimator.jl",
+            "outside_allocation_rule.jl", "outside_outcome_model.jl", "outside_score_boundary.jl",
+            "outside_single_arm_rule.jl", "outside_spending.jl",
+        )
 ]
 module OutsideScope
     using InterventionStudies
