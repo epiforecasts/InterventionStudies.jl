@@ -1,3 +1,4 @@
+using Distributions
 using StableRNGs
 
 @testset "adaptive trials" begin
@@ -69,6 +70,15 @@ using StableRNGs
         person_time = (intervention = 0.0, control = 0.0), day = 0,
     )
     @test probability_of_superiority(rng, rates; draws = 200_000) ≈ 3 / 4 atol = 0.005
+    # With unequal person-time and one case in each arm the posteriors are
+    # Gamma(2, 1 / 2) and Gamma(2, 1 / 4), so P(r1 < r0) = cdf(Beta(2, 2), 2 / 6) = 7 / 27.
+    timed = (
+        cases = (intervention = 1, control = 1), participants = (intervention = 1, control = 1),
+        person_time = (intervention = 1.0, control = 3.0), day = 0,
+    )
+    @test InterventionStudies.arm_posterior(RateOutcome(), timed, :control) == Gamma(2, 1 / 4)
+    @test InterventionStudies.arm_posterior(RateOutcome(), timed, :intervention) == Gamma(2, 1 / 2)
+    @test probability_of_superiority(rng, timed; draws = 200_000) ≈ 7 / 27 atol = 0.005
     wide = (0.0, 1.0)
     thompson(; kwargs...) = ThompsonAllocation(; outcome = binary, bounds = wide, draws = 200_000, kwargs...)
     @test probability(thompson(exponent = 1), one_each) ≈ 5 / 6 atol = 0.005
