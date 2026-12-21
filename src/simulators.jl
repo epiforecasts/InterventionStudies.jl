@@ -12,20 +12,22 @@ at the intervention time of their unit. A simulator that supports
 design built on them, including designs written outside this package.
 
 `intervention` belongs to the simulator. The design decides only who receives
-it and when. With EpiBranch.jl loaded, `model` is an `EpiBranch.ModelSpec`,
-and every person gets the attributes `:arm` and `:intervention_time`.
-`intervention` is then an EpiBranch intervention, or a vector of them, that
-acts on one arm by reading these attributes, for instance in its eligibility
-rule. It can also be a function that builds the intervention from a `(rng,
-individual)` callable returning the intervention time of each person:
+it and when. With EpiBranch.jl loaded, `model` is an `EpiBranch.ModelSpec`.
+For [`Individuals`](@ref) and [`Clusters`](@ref) every person gets the
+attributes `:arm` and `:intervention_time`, and `intervention` can be an
+EpiBranch intervention, or a vector of them, that acts on one arm by reading
+these attributes, for instance in its eligibility rule. `intervention` can
+also be a function that builds the intervention from a `(rng, individual)`
+callable returning the intervention time of each person:
 
 ```julia
 add_design(model, IndividuallyRandomised(),
     when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6))
 ```
 
-For [`Rings`](@ref) the callable returns the delay from enrolment, the
-`dose_delay` of a `RingVaccination`. The rings are the contacts traced by a
+[`Rings`](@ref) set no such attributes, so `intervention` must be a function
+like this one, otherwise an `ArgumentError` is raised. The callable returns the
+delay from enrolment, the `dose_delay` of a `RingVaccination`. The rings are the contacts traced by a
 `ContactTracing` among the interventions of `model`.
 """
 function add_design end

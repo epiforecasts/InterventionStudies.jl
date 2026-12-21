@@ -1,0 +1,1 @@
+`add_design` with a `Rings` design raises an `ArgumentError` when `intervention` is not a builder `when -> ...`, where it used to fail later with a `KeyError` on `:arm`, and its docstring now says that only `Individuals` and `Clusters` set `:arm` and `:intervention_time`.
