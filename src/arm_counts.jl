@@ -69,8 +69,8 @@ function arm_counts(
     )
     keep = isempty(columns) ? (;) : (; columns)
     Tables.istable(source) && return _arm_counts(source, design, analysis_times; keep..., kwargs...)
-    table = person_table(source, design; event, keep...)
-    return _arm_counts(table, design, analysis_times; exclude = :index, keep..., kwargs...)
+    table = _without_index(person_table(source, design; event, keep...))
+    return _arm_counts(table, design, analysis_times; keep..., kwargs...)
 end
 
 function _arm_counts(table, design, analysis_times; kwargs...)

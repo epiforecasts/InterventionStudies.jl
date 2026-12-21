@@ -53,6 +53,13 @@ end
         @test median(total) ≈ 0 atol = 0.05
     end
 
+    @testset "refuses an event it does not record" begin
+        design = IndividuallyRandomised()
+        run = OutsideScope.simulate_study(StableRNG(1), add_design(model, design, efficacy))
+        @test_throws ArgumentError trial_data(run, design; event = :onset, end_of_follow_up = end_time)
+        @test_throws ArgumentError arm_counts(run, design, [10.0]; event = :onset, end_of_follow_up = end_time)
+    end
+
     @testset "refuses a unit it does not support" begin
         study = add_design(model, RingTrial(), efficacy)
         @test_throws ArgumentError OutsideScope.simulate_study(StableRNG(1), study)

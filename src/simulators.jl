@@ -65,7 +65,8 @@ and with a `design`
   enrolled.
 
 `columns` lists further attributes of the simulated people to add. A column
-the table already has is kept as built.
+the table already has is kept as built. A method must honour `event`: one
+that cannot give the event named throws an error, and does not give another.
 
 A simulator that creates people only as the outbreak reaches them, as an
 EpiBranch network model does, creates everyone else when the table is built,

@@ -16,15 +16,29 @@ function trial_data(
     # Designs and simulators written outside the package need not take `columns`.
     keep = isempty(columns) ? (;) : (; columns)
     Tables.istable(source) && return analysis_data(source, design; keep..., kwargs...)
-    table = person_table(source, design; event, keep...)
-    return analysis_data(table, design; exclude = :index, keep..., kwargs...)
+    table = _without_index(person_table(source, design; event, keep...))
+    return analysis_data(table, design; keep..., kwargs...)
+end
+
+# The index cases are dropped here, so that a design never sees them.
+function _without_index(table)
+    columns = Tables.columntable(table)
+    keep = .!coalesce.(Tables.getcolumn(columns, :index), false)
+    return map(column -> column[keep], columns)
 end
 
 """
     analysis_data(table, design; kwargs...)
 
-The analysis data of a study of `design` from its study table. Every design
-defines a method, called by [`trial_data`](@ref).
+The analysis data of a study of `design` from its study table, which has no
+index cases. Every design defines a method, called by [`trial_data`](@ref),
+[`arm_counts`](@ref), [`group_sequential`](@ref) and
+[`permutation_test`](@ref). Every method must honour these keywords, and one
+that takes `kwargs...` must act on them or pass them on:
+
+- `columns`: names of further columns of `table` to keep;
+- `analysis_time`: an interim analysis sees only the events up to this time, and follow-up ends there;
+- `cluster`: the name of the column with the cluster of each person.
 """
 function analysis_data end
 
