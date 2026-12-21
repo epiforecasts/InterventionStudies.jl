@@ -1,7 +1,7 @@
 using DataFrames
 using DelimitedFiles
 using Distributions
-using Random: randexp
+using Random: randexp, randperm
 using StableRNGs
 using Statistics
 
@@ -195,6 +195,91 @@ end
     @test_throws ArgumentError sample_participants(rng, data; n_positive = -1, n_negative = 0)
 end
 
+@testset "one_test_per_person" begin
+    data = DataFrame(
+        person = [1, 1, 1, 2, 2, 3, 4, 4],
+        time = [8.0, 2.0, 5.0, 1.0, 3.0, 4.0, 6.0, 1.0],
+        test_positive = [true, false, true, false, false, true, false, true],
+    )
+    kept = one_test_per_person(StableRNG(14), data)
+    # Person 1 keeps the positive test at 5, person 3 their only test and
+    # person 4 the positive test at 1, after which their negative one is dropped.
+    @test kept.person == [1, 2, 3, 4]
+    @test kept.time[[1, 3, 4]] == [5.0, 4.0, 1.0]
+    @test kept.test_positive == [true, false, true, true]
+    renamed = rename(data, :person => :id, :time => :t, :test_positive => :pos)
+    @test one_test_per_person(StableRNG(1), renamed; person = :id, time = :t, test_positive = :pos).pos ==
+        [true, false, true, true]
+
+    # People with three negative tests each keep each test a third of the
+    # time, drawn for each person apart.
+    three = DataFrame(person = repeat(1:6000; inner = 3), time = repeat([1.0, 2.0, 3.0], 6000), test_positive = false)
+    times = one_test_per_person(StableRNG(17), three).time
+    @test [mean(times .== t) for t in 1:3] ≈ fill(1 / 3, 3) atol = 0.025
+
+    # Against a person-by-person search: the earliest positive test where
+    # there is one, and otherwise a negative test of the same person.
+    rng = StableRNG(15)
+    n = 3000
+    many = DataFrame(
+        person = rand(rng, 1:800, n), time = round.(30 .* rand(rng, n); digits = 3),
+        test_positive = rand(rng, n) .< 0.2
+    )
+    kept = one_test_per_person(rng, many)
+    @test sort(kept.person) == sort(unique(many.person))
+    for row in eachrow(kept)
+        own = many[many.person .== row.person, :]
+        if any(own.test_positive)
+            @test row.test_positive && row.time == minimum(own.time[own.test_positive])
+        else
+            @test !row.test_positive && row.time in own.time
+        end
+    end
+
+    # The test kept of a person does not depend on the order of the rows or
+    # on the tests of other people.
+    kept_time(d) = Dict(zip(d.person, d.time))
+    base = kept_time(one_test_per_person(StableRNG(16), many))
+    shuffled = kept_time(one_test_per_person(StableRNG(16), many[randperm(rng, n), :]))
+    fewer = kept_time(one_test_per_person(StableRNG(16), many[many.person .> 400, :]))
+    @test shuffled == base
+    @test all(fewer[p] == base[p] for p in keys(fewer))
+
+    # Two tests of one person at the same time are told apart by their other
+    # columns, so the kept test does not depend on which row comes first.
+    for positive in (false, true)
+        tied = DataFrame(person = [1, 1], time = [2.0, 2.0], test_positive = positive, tag = ["a", "b"])
+        @test one_test_per_person(StableRNG(1), tied) == one_test_per_person(StableRNG(1), tied[[2, 1], :])
+    end
+
+    # Columns that `isless` cannot order still break ties, whatever the order
+    # of the rows, including a column mixing values of different types.
+    extras = (
+        [nothing, nothing], [1 + 2im, 1 - 2im], [Dict(:a => 1), Dict(:a => 2)],
+        Any[1, "a"], Any[2.5, "a", 1, :b, nothing, 'c', 1 // 2],
+    )
+    for extra in extras, positive in (false, true)
+        tied = DataFrame(person = 1, time = 2.0, test_positive = positive, extra = extra)
+        orders = [[reverse(eachindex(extra))]; [randperm(rng, length(extra)) for _ in 1:30]]
+        kept(order) = one_test_per_person(StableRNG(1), tied[order, :])
+        @test all(isequal(kept(eachindex(extra)), kept(order)) for order in orders)
+    end
+
+    # A person with two positive tests keeps the earlier one, and every
+    # negative test of a person is kept for some seed.
+    two = DataFrame(
+        person = [2, 2, 3, 3, 3], time = [5.0, 3.0, 1.0, 2.0, 3.0],
+        test_positive = [true, true, false, false, false], row = 1:5
+    )
+    @test one_test_per_person(StableRNG(1), two).row[1] == 2
+    @test issorted(one_test_per_person(StableRNG(1), two).row)
+    @test Set(one_test_per_person(StableRNG(seed), two).row[2] for seed in 1:30) == Set([3, 4, 5])
+
+    unknown = allowmissing(data, :person)
+    unknown.person[2] = missing
+    @test_throws "`person`" one_test_per_person(StableRNG(1), unknown)
+end
+
 @testset "match_test_negatives" begin
     rng = StableRNG(2)
     data = DataFrame(
@@ -373,32 +458,4 @@ end
     @test nrow(cohort) == n
     @test estimate_effect(AttackRateRatio(), cohort) == estimate_effect(AttackRateRatio(), by_hand)
     @test estimate_effect(AttackRateRatio(), cohort).effect ≈ 0.5 atol = 0.1
-end
-
-@testset "one_test_per_person" begin
-    # Person 1: negative then positive; 2: two positives; 3: three negatives.
-    data = DataFrame(
-        person = [1, 1, 2, 2, 3, 3, 3], time = [1.0, 2.0, 5.0, 3.0, 1.0, 2.0, 3.0],
-        test_positive = [false, true, true, true, false, false, false],
-        row = 1:7,
-    )
-    k = one_test_per_person(StableRNG(1), data)
-    @test sort(unique(k.person)) == [1, 2, 3]
-    @test nrow(k) == 3
-    @test k.row[k.person .== 1] == [2]
-    @test k.row[k.person .== 2] == [4]
-    @test issorted(k.row)
-
-    chosen = Set{Int}()
-    for seed in 1:30
-        a = one_test_per_person(StableRNG(seed), data)
-        shuffled = data[[7, 3, 5, 1, 6, 2, 4], :]
-        b = one_test_per_person(StableRNG(seed), shuffled)
-        others = data[data.person .!= 1, :]
-        c = one_test_per_person(StableRNG(seed), others)
-        @test only(a.row[a.person .== 3]) == only(b.row[b.person .== 3]) ==
-            only(c.row[c.person .== 3])
-        push!(chosen, only(a.row[a.person .== 3]))
-    end
-    @test chosen == Set([5, 6, 7])
 end

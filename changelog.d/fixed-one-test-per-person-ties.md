@@ -1,0 +1,1 @@
+`one_test_per_person` orders the tests of one person at the same time by the values of their other columns, which makes the test kept independent of the order of the rows, and stops with an error on a missing value in the `person` column, where it used to pool those tests into one person.
