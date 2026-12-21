@@ -3,8 +3,7 @@
 
 Supertype of the ways a household study finds the secondary cases among the
 contacts it follows, for [`find_cases`](@ref). A new way subtypes it and adds a
-method of [`find_case`](@ref), and of [`scheduled_visits`](@ref) if it visits
-every household.
+method of [`find_case`](@ref) and of [`scheduled_visits`](@ref).
 """
 abstract type AbstractCaseFinding end
 
@@ -22,11 +21,10 @@ function find_case end
     scheduled_visits(method) -> Integer
 
 The number of home visits `method` makes to every household, whatever its
-contacts report. The default is zero.
+contacts report; zero for a method that visits only because of a contact.
+Every [`AbstractCaseFinding`](@ref) defines this method.
 """
-function scheduled_visits(::AbstractCaseFinding)
-    return 0
-end
+function scheduled_visits end
 
 # A probability given as a function of the time since onset, or as a number,
 # which holds from onset and is zero before it.
@@ -60,6 +58,8 @@ _reports(m::SymptomReports, rng, onset) =
 
 find_case(m::SymptomReports, rng::AbstractRNG, onset::Real) =
     (case = _reports(m, rng, onset), visits = 0)
+
+scheduled_visits(::SymptomReports) = 0
 
 """
     HomeVisits(days; detection, specificity = 1.0)
@@ -138,6 +138,8 @@ function find_case(m::TriggeredVisits, rng::AbstractRNG, onset::Real)
     p = isnan(onset) ? 1 - m.specificity : m.detection(m.delay)
     return (case = rand(rng) < p, visits = 1)
 end
+
+scheduled_visits(::TriggeredVisits) = 0
 
 """
     find_cases(rng, data, method::AbstractCaseFinding; id = :id)
