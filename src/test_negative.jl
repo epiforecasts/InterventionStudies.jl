@@ -205,24 +205,7 @@ struct TestAtOnset <: AbstractTestTiming end
 """
     DailyTesting(; until = :recovery_time)
 
-A person is tested on each day of illness, with the probability that
-`care_seeking` gives in [`test_negative_data`](@ref) for each chance of a
-test. Illnesses that overlap, or that start when another ends, are one spell
-of illness. The days of a spell are counted from its first onset, and the
-spell has one chance of a test on each of these days that one of its
-illnesses covers: an illness alone in its spell that lasts `d` days gives
-`ceil(d)` chances, and one that ends at its onset gives one. An illness that
-none of these days covers, such as one that ends at its onset between two of
-them, also gets one chance of a test at its onset. The cause of a test is the
-infection under study if illness with it covers the time of the test, and
-another cause otherwise; an illness that ends at its onset covers its onset.
-Illness with the infection under study lasts until the time in the column
-`until` of the table, its [`infection_end_column`](@ref), which
-[`person_table`](@ref) gives as `recovery_time`.
-[`test_negative_data`](@ref) stops with an error when that column is absent
-or is not finite for any person with an `event_time`, as for a model in
-which some cases never recover. Illness from other causes lasts as
-[`other_illness_episodes`](@ref) draws it.
+A test on each day of illness, each taken with the probability that `care_seeking` gives. Illnesses that overlap form one spell, with one chance of a test on each day from its first onset while one of them lasts. An illness shorter than a day gives one chance at its onset. A test is of the infection under study when that illness covers its time. Illness with the infection under study lasts until the time in the column `until`, which [`person_table`](@ref) gives as `recovery_time`.
 """
 struct DailyTesting <: AbstractTestTiming
     until::Symbol
@@ -442,40 +425,9 @@ The data of a test-negative study: one row per test between `start` and
 (the time of the test), `vaccinated` and `test_positive`. `columns` names
 further columns of `table` to keep, such as the cluster of each person.
 
-`table` has one row per person in the population, in any form Tables.jl reads.
-`vaccinated` names the column that is `true` for vaccinated people. `event_time`
-names the onset of illness with the infection under study (`missing` or `NaN`
-for none). Illness from other causes is drawn for each person from
-`other_illness`: an [`AbstractOtherIllness`](@ref), or a number for a
-[`RecurrentIllness`](@ref) at that constant rate, as in Lewnard et al. (2018).
+`table` has one row per person, such as [`person_table`](@ref) gives. Illness with the infection under study starts at `event_time`, and illness from other causes is drawn from `other_illness`, an [`AbstractOtherIllness`](@ref) or a constant rate. `testing` says when illness leads to a test ([`TestAtOnset`](@ref), [`DailyTesting`](@ref)), `care_seeking` the probability that each chance of a test is taken (a number, or a function of vaccination status, cause of illness and the row of the person), and `test` which tests are positive ([`CauseOfIllness`](@ref), [`InfectionAtTest`](@ref)).
 
-`testing`, an [`AbstractTestTiming`](@ref), says when illness leads to tests:
-[`TestAtOnset`](@ref), one test at the onset of each illness, or
-[`DailyTesting`](@ref), a test on each day of illness. Each chance of a test is
-taken with probability `care_seeking`: a number, or a function of vaccination
-status, of vaccination status and cause of illness (`true` for the infection
-under study, `false` for another cause), or of vaccination status, cause of
-illness and the row of the person. `test`, an [`AbstractDiagnosticTest`](@ref),
-says which tests are positive: with [`CauseOfIllness`](@ref) those of illness
-with the infection under study, with [`InfectionAtTest`](@ref) those of a
-person infected at the time. `DailyTesting` reads the time of recovery from
-`table`, and `InfectionAtTest` the times of infection and recovery, in columns
-that [`person_table`](@ref) supplies. Each person with an `event_time` then
-needs a time of infection that is not `missing` or `NaN`, and each person
-with an `event_time` or a finite time of infection needs a finite time of
-recovery. `stop` must be finite only for illness that would otherwise go on
-without end: a [`RecurrentIllness`](@ref) or an [`EpisodicIllness`](@ref) at a
-positive constant rate, and `DailyTesting` of an illness that never ends.
-
-Each person draws their illnesses, their care seeking and their test results
-from generators of their own, seeded from one number drawn from `rng`, the
-value of the column `id`, or the row number when `table` has no such column,
-and the purpose of the draw. That column must hold a different value for each
-person kept, with none missing. Two calls from copies of the same `rng` then
-give a person the same illnesses and the same care seeking, whatever changes
-for other people, such as an infection prevented in one scenario. Scenarios
-that differ only in `care_seeking`, `testing` or `test` share their
-illnesses.
+Each person draws from generators of their own, keyed by `id`, so that runs from copies of `rng` give everyone the same illnesses whatever changes for other people.
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
