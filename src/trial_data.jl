@@ -39,9 +39,9 @@ that takes `kwargs...` must act on them or pass them on:
 - `analysis_time`: an interim analysis sees only the events up to this time, and follow-up ends there.
 
 A method for a design used with `permutation_test` must also honour `cluster`,
-the name of the column with the cluster of each person. `IndividuallyRandomised`
-and `RingTrial` have no such cluster column to name, so `permutation_test` does
-not run on them.
+the name of the column with the cluster of each person. `permutation_test` does
+not run on `IndividuallyRandomised` or `RingTrial` because they have no cluster
+column.
 """
 function analysis_data end
 
