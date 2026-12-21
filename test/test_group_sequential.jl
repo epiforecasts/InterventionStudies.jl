@@ -87,16 +87,7 @@ end
     @test result.look == 2
     @test result.time == 20.0
     @test result.looks.boundary[2] ≈ last(sequential_boundaries([0.75, 1.0]))
-end
 
-@testset "information just below one is not capped" begin
-    table = DataFrame(
-        arm = ["intervention", "control", "control", "control", "intervention", "control"],
-        event_time = [1.0, 2.0, 3.0, 15.0, 25.0, 26.0],
-    )
-    looks = group_sequential(
-        table, IndividuallyRandomised(), CoxHazardRatio();
-        analysis_times = [5.0, 20.0, 30.0], planned_events = 4.04, end_of_follow_up = 30.0
-    ).looks
-    @test looks.information == [3 / 4.04, 4 / 4.04, 1.0]
+    # Interim information just below one is not capped.
+    @test monitor(planned_events = 4.04).looks.information == [3 / 4.04, 4 / 4.04, 1.0]
 end
