@@ -1,6 +1,6 @@
 # Fitting a model to a study
 
-[`CoxHazardRatio`](@ref) fits a Cox model with the arm as its only covariate. For anything more, such as a robust standard error, a frailty, a prior or infection times known only to an interval, the package gives the likelihood and this page fits it with Survival.jl, Optim.jl or Turing.jl. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref), so that [`operating_characteristics`](@ref) can run it over many simulated trials.
+[`CoxHazardRatio`](@ref) fits a Cox model with the arm as its only covariate. For anything more, such as a robust standard error, a frailty, a prior or infection times known only to an interval, the package provides the likelihood and this page fits it with Survival.jl, Optim.jl or Turing.jl. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref). [`operating_characteristics`](@ref) can then run it over many simulated trials.
 
 ## A trial at four sites
 
@@ -101,7 +101,7 @@ end
 nothing # hide
 ```
 
-`cox_score_residuals` takes `strata` and `entry` as `cox_loglikelihood` does. The trial below randomises twenty communities. The hazard varies between them, so outcomes within a community are correlated.
+`cox_score_residuals` takes `strata` and `entry` as `cox_loglikelihood` does. The trial below randomises twenty communities. Because the hazard varies between them, outcomes within a community are correlated.
 
 ```@example fitting
 function community_trial(rng; n_communities = 20, n_per_community = 60, efficacy = 0.6, follow_up = 30.0)
