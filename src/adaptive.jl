@@ -300,20 +300,17 @@ function simulate_trial end
     adaptive_summary(treated, enrolment, case_time, day, design::AdaptiveTrial)
 
 The summary of an [`AdaptiveTrial`](@ref) on `day` that an allocation rule
-reads, for a simulator of its own. Each participant has an entry in `treated`
-(`true` for the intervention arm), `enrolment` (the day of enrolment) and
-`case_time` (the day of their case, `Inf` for none).
+reads. Each participant has an entry in `treated` (`true` for the intervention
+arm), `enrolment` (day of enrolment) and `case_time` (day of the case, `Inf` for
+none).
 
 A participant counts from `enrolment + design.count_from` and stops counting at
 the earliest of `day`, their case and `enrolment + design.follow_up`. A
-participant whose case is not after the day their cases start to count, or
-whose counting would start on or after `day`, is left out. A participant who
-counts adds one to `participants`, the days they count to `person_time`, and,
-if their case is within the days counted, one to `cases`.
+participant whose case is not after the day counting starts, or whose counting
+would not start before `day`, is left out.
 
 Returns a named tuple with `cases`, `participants` and `person_time`, each a
-named tuple `(intervention, control)`, and `day`. With no participants, every
-count is zero.
+named tuple `(intervention, control)`, and `day`.
 """
 function adaptive_summary(treated, enrolment, case_time, day, design::AdaptiveTrial)
     cases = Dict(true => 0, false => 0)
