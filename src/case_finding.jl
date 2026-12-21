@@ -148,15 +148,7 @@ with `time` since the start of follow-up and `event` for those who fell ill.
 The methods are [`SymptomReports`](@ref), [`HomeVisits`](@ref) and
 [`TriggeredVisits`](@ref).
 
-Each contact draws from a generator of their own, seeded from one number drawn
-from `rng` and the value of the column `id`, or the row number when `data` has
-no such column. That column must hold a different value for each contact, with
-none missing. [`case_ascertained_data`](@ref) gives it. Two calls from copies
-of the same `rng` then give a contact with the same `id` the same random
-numbers, whatever rows are added to or dropped from `data` for other contacts,
-such as a household brought in under one scenario only. Two methods compared
-on the same `data` see the same random numbers for each contact. Keyed by
-row, a contact keeps their draws only while every row before theirs stays.
+Each contact draws from its own generator, keyed by `id` (the row number if there is no such column). Runs from copies of `rng` give a contact the same draws whatever happens to other contacts.
 
 Returns the data with `event` now `true` for the contacts counted as cases,
 the infections of the input in a column `truly_infected`, and a column `visits` with
