@@ -91,7 +91,7 @@ end
 
 function _cox_columns(data, entry_name)
     columns = Tables.columntable(data)
-    x = [string(a) == "intervention" for a in columns.arm]
+    x = _intervention_rows(columns.arm)
     time = Float64.(columns.time)
     event = collect(Bool, columns.event)
     entry = entry_name === nothing ? fill(-Inf, length(x)) :

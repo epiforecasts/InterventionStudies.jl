@@ -8,6 +8,10 @@ using StableRNGs
     # Five equally spaced looks, as tabulated by gsDesign and ldbounds.
     @test sequential_boundaries([0.2, 0.4, 0.6, 0.8, 1.0]) ≈
         [4.877, 3.357, 2.68, 2.29, 2.031] atol = 2.0e-3
+    pocock = sequential_boundaries([0.2, 0.4, 0.6, 0.8, 1.0]; spending = PocockSpending())
+    @test first(pocock) ≈ quantile(Normal(), 1 - (0.05 / 2) * log(1 + (exp(1) - 1) * 0.2)) atol = 1.0e-6
+    @test first(pocock) ≈ 2.43798 atol = 1.0e-4
+    @test pocock ≈ [2.43798, 2.42681, 2.41019, 2.39665, 2.38598] atol = 1.0e-4
 
     # Simulated z-statistics of a trial with no effect, from independent
     # increments of a Brownian motion: the share stopping by each look should
@@ -15,6 +19,8 @@ using StableRNGs
     rng = StableRNG(13)
     t = [0.2, 0.4, 0.6, 0.8, 1.0]
     reps = 400_000
+    spent_by(::OBrienFlemingSpending, t) = 2 * (2 - 2 * cdf(Normal(), quantile(Normal(), 1 - 0.025 / 2) / sqrt(t)))
+    spent_by(::PocockSpending, t) = 0.05 * log(1 + (exp(1) - 1) * t)
     for spending in (OBrienFlemingSpending(), PocockSpending())
         b = sequential_boundaries(t; spending)
         stopped_by = zeros(length(t))
@@ -29,7 +35,7 @@ using StableRNGs
                 end
             end
         end
-        spent = [2 * InterventionStudies.alpha_spent(spending, tk, 0.025) for tk in t]
+        spent = [spent_by(spending, tk) for tk in t]
         @test stopped_by ./ reps ≈ spent atol = 1.0e-3
     end
 end
