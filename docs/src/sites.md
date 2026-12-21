@@ -1,8 +1,8 @@
 # Choosing trial sites
 
-[`site_hazards`](@ref) turns a table with one row per person into the daily hazard of infection at each site. The risk over a trial window and the ranking of sites are a few lines on top of it, so they are written here as a script.
+[`site_hazards`](@ref) turns a table with one row per person into the daily hazard of infection at each site.
 
-The example below uses three sites and five simulated epidemics. Each epidemic is a table with the site and infection time of 2000 people at each site, with `missing` for people never infected. In practice each table comes from a simulator, through [`person_table`](@ref), or from a forecast.
+The example below uses three sites and five simulated epidemics. Each epidemic is a table with the site and infection time of 2000 people at each site, with `missing` for people never infected. The tables can also come from a simulator, through [`person_table`](@ref), or from a forecast.
 
 ```@example sites
 using InterventionStudies, DataFrames, Distributions, StableRNGs, Statistics
@@ -37,4 +37,4 @@ mean_risk = Dict(
 sort(collect(mean_risk); by = last, rev = true)
 ```
 
-A site absent from a scenario, because nobody there was left after exclusions, counts as zero risk in that scenario. Averaging the risk over many scenarios, simulated or forecast, and enrolling at the sites with the highest mean is one way to choose sites for a trial of a vaccine.
+A site absent from a scenario counts as zero risk in that scenario.
