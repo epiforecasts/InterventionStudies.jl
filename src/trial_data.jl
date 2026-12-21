@@ -20,7 +20,6 @@ function trial_data(
     return analysis_data(table, design; keep..., kwargs...)
 end
 
-# The index cases are dropped here, so that a design never sees them.
 function _without_index(table)
     columns = Tables.columntable(table)
     keep = .!coalesce.(Tables.getcolumn(columns, :index), false)

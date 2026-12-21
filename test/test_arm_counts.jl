@@ -55,7 +55,6 @@ end
 struct ToyDesign <: InterventionStudies.AbstractDesign end
 struct ToySimulation end
 
-# Takes no `exclude`, and fails on a table that still has the index cases.
 function InterventionStudies.analysis_data(table, ::ToyDesign; analysis_time = Inf)
     all(.!table.index) || error("index cases reached the design")
     seen = table.time .<= analysis_time
