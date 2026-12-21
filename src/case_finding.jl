@@ -3,8 +3,7 @@
 
 Supertype of the ways a household study finds the secondary cases among the
 contacts it follows, for [`find_cases`](@ref). A new way subtypes it and adds a
-method of [`find_case`](@ref), and of [`scheduled_visits`](@ref) if it visits
-every household.
+method of [`find_case`](@ref) and of [`scheduled_visits`](@ref).
 """
 abstract type AbstractCaseFinding end
 
@@ -22,11 +21,9 @@ function find_case end
     scheduled_visits(method) -> Integer
 
 The number of home visits `method` makes to every household, whatever its
-contacts report. The default is zero.
+contacts report; zero for a method that visits only because of a contact.
 """
-function scheduled_visits(::AbstractCaseFinding)
-    return 0
-end
+function scheduled_visits end
 
 # A probability given as a function of the time since onset, or as a number,
 # which holds from onset and is zero before it.
@@ -60,6 +57,8 @@ _reports(m::SymptomReports, rng, onset) =
 
 find_case(m::SymptomReports, rng::AbstractRNG, onset::Real) =
     (case = _reports(m, rng, onset), visits = 0)
+
+scheduled_visits(::SymptomReports) = 0
 
 """
     HomeVisits(days; detection, specificity = 1.0)
@@ -139,6 +138,8 @@ function find_case(m::TriggeredVisits, rng::AbstractRNG, onset::Real)
     return (case = rand(rng) < p, visits = 1)
 end
 
+scheduled_visits(::TriggeredVisits) = 0
+
 """
     find_cases(rng, data, method::AbstractCaseFinding; id = :id)
 
@@ -148,15 +149,7 @@ with `time` since the start of follow-up and `event` for those who fell ill.
 The methods are [`SymptomReports`](@ref), [`HomeVisits`](@ref) and
 [`TriggeredVisits`](@ref).
 
-Each contact draws from a generator of their own, seeded from one number drawn
-from `rng` and the value of the column `id`, or the row number when `data` has
-no such column. That column must hold a different value for each contact, with
-none missing. [`case_ascertained_data`](@ref) gives it. Two calls from copies
-of the same `rng` then give a contact with the same `id` the same random
-numbers, whatever rows are added to or dropped from `data` for other contacts,
-such as a household brought in under one scenario only. Two methods compared
-on the same `data` see the same random numbers for each contact. Keyed by
-row, a contact keeps their draws only while every row before theirs stays.
+Each contact draws from its own generator, keyed by `id` (the row number if there is no such column). Runs from copies of `rng` give a contact the same draws whatever happens to other contacts.
 
 Returns the data with `event` now `true` for the contacts counted as cases,
 the infections of the input in a column `truly_infected`, and a column `visits` with

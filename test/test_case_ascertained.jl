@@ -61,3 +61,25 @@ end
     fewer.event_time[fewer.household .== 1] .= NaN
     @test draw(fewer) == filter(!=(1), base)
 end
+
+@testset "case-ascertained boundaries" begin
+    table = DataFrame(
+        household = [1, 1, 2, 2, 2, 2],
+        vaccinated = [false, true, false, true, false, true],
+        event_time = [0.5, 3.0, 2.0, 3.0, 13.0, NaN],
+    )
+    data = case_ascertained_data(
+        StableRNG(1), table; arm = :vaccinated, start = 1.0, stop = 20.0,
+        coprimary_window = 1.0, follow_up = 10.0
+    )
+    @test data.cluster == [2, 2]
+    @test data.arm == ["control", "intervention"]
+    @test data.event == [true, false]
+    @test data.time == [10.0, 10.0]
+    @test unique(
+        case_ascertained_data(
+            StableRNG(1), table; arm = :vaccinated, start = 0.5, stop = 2.0,
+            follow_up = 10.0
+        ).cluster
+    ) == [1, 2]
+end

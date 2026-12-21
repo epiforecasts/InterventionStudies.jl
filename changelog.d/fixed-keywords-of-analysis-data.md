@@ -1,0 +1,1 @@
+`trial_data` and `arm_counts` drop the index cases of a simulation before calling `analysis_data`, so a design never receives `exclude`. The documentation of `analysis_data` and `person_table` lists the keywords every method must honour: `columns`, `analysis_time`, `cluster` and `event`. The simulator in the test utilities throws on an event it does not record.
