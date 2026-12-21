@@ -79,7 +79,7 @@ end
     # Later looks leave the earlier boundaries unchanged.
     @test looks.boundary ≈ sequential_boundaries(looks.information)
 
-    # The analysis at which the cases reach planned_events is the last, with information 1.
+    # The first analysis with planned_events cases is the last look, with information 1.
     result = monitor(planned_events = 4)
     @test result.looks.time == [5.0, 20.0]
     @test result.looks.events == [3, 4]
