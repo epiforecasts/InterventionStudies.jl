@@ -10,10 +10,7 @@ bib = CitationBibliography(
 )
 
 makedocs(;
-    modules = [
-        InterventionStudies,
-        Base.get_extension(InterventionStudies, :InterventionStudiesEpiBranchExt),
-    ],
+    modules = [InterventionStudies],
     sitename = "InterventionStudies.jl",
     authors = "epiforecasts contributors",
     format = Documenter.HTML(; prettyurls = get(ENV, "CI", nothing) == "true"),
