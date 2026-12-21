@@ -42,3 +42,12 @@ end
     renamed = site_hazards(rename(table, :event_time => :t); site = :site, event_time = :t)
     @test renamed == hazards
 end
+
+@testset "a site missing from a scenario counts as zero risk" begin
+    scenarios = [
+        Dict(:a => fill(0.01, 50), :b => fill(0.008, 50)),
+        Dict(:b => fill(0.008, 50)),
+    ]
+    @test rank_sites(scenarios, 0, 30) == [:b, :a]
+    @test_throws ArgumentError rank_sites(Dict{Symbol, Vector{Float64}}[], 0, 30)
+end
