@@ -13,7 +13,7 @@ using InterventionStudies: InterventionStudies, AbstractDesign, AbstractUnit,
 function InterventionStudies.add_design(model::ModelSpec, design::AbstractDesign, intervention)
     unit = allocation_unit(design)
     if unit isa Rings && (intervention isa AbstractIntervention || intervention isa AbstractVector)
-        throw(ArgumentError("a ring design needs an intervention built from the intervention time, `when -> ...`: the arm of a ring is known only to the builder"))
+        throw(ArgumentError("a ring design needs an intervention built from the intervention time, `when -> ...`"))
     end
     attributes, allocation = _allocation(unit, design)
     return ModelSpec(
