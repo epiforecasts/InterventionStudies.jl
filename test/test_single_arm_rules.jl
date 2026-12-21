@@ -89,7 +89,6 @@ end
         @test sum(r.n for r in results) / reps ≈ sum(exact.n .* exact.probability) rtol = 0.01
         @test sum(exact.probability) ≈ 1
     end
-    # A line that meets whole numbers: it is 1 at n = 2 and 2 at n = 4.
     whole = SingleArmFutility(StoppingLine(0.0, 0.5; from = 2), 10)
     @test InterventionStudies.conclusion(whole, 2, 4) === :lower
     @test InterventionStudies.conclusion(whole, 3, 4) === :continue
