@@ -42,6 +42,7 @@ end
 function _cluster_risks(data)
     columns = Tables.columntable(data)
     totals = Dict{Any, Tuple{String, Int, Int}}()
+    _intervention_rows(columns.arm)
     for (a, c, e) in zip(columns.arm, columns.cluster, columns.event)
         arm, n, cases = get(totals, c, (string(a), 0, 0))
         arm == string(a) ||
@@ -97,7 +98,7 @@ function log_ratio_se(::DesignEffectAttackRateRatio, data)
     # The size of the cluster of a person picked at random, which sets the
     # inflation of the variance of an attack rate when cluster sizes vary.
     m = sum(abs2, values(sizes)) / length(columns.cluster)
-    log_ratio, se = log_ratio_se(AttackRateRatio(), arm_counts(data; outcome = :event))
+    log_ratio, se = log_ratio_se(AttackRateRatio(), _data_counts(data))
     # With one cluster per arm there is no estimate of the correlation.
     m == 1 || length(sizes) > length(unique(values(arm_of))) || return (log_ratio, NaN)
     # Clusters of one person leave the correlation undefined but cannot

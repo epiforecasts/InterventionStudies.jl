@@ -170,6 +170,26 @@ end
 _excluded(row, exclude) =
     exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
 
+# Whether each row is in the intervention arm. `trial_data` writes only
+# "intervention" and "control", so any other label is a mistake.
+function _intervention_rows(arms)
+    labels = string.(arms)
+    bad = unique(filter(a -> a != "intervention" && a != "control", labels))
+    isempty(bad) || throw(
+        ArgumentError(
+            "arm must be \"intervention\" or \"control\", not " *
+                join(repr.(bad), ", ")
+        )
+    )
+    return labels .== "intervention"
+end
+
+# The counts of analysis data with the columns `arm` and `event`.
+function _data_counts(data)
+    _intervention_rows(Tables.getcolumn(Tables.columntable(data), :arm))
+    return arm_counts(data; outcome = :event)
+end
+
 function _arm_label(row, arm)
     label = Tables.getcolumn(row, arm)
     ismissing(label) && return nothing
