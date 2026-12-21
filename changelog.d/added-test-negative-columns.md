@@ -1,1 +1,1 @@
-`test_negative_data` returns the time of each test and the row of the person, takes `columns` to keep further columns of the table, and accepts a `care_seeking` function that also receives the row of the person. Illness from other causes is drawn as times with `other_illness_times`.
+`test_negative_data` returns the time of each test and the row of the person. The new `columns` argument keeps further columns of the table, and a `care_seeking` function now also receives the row of the person. Illness from other causes is drawn as times with `other_illness_times`.
