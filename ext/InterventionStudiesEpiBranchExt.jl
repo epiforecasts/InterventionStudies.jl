@@ -15,7 +15,7 @@ function InterventionStudies.add_design(model::ModelSpec, design::AbstractDesign
     attributes, allocation = _allocation(unit, design)
     return ModelSpec(
         model;
-        attributes = [EpiBranch.attributes(model); attributes],
+        attributes = [EpiBranch.attributes(model); (rng, ind) -> (ind.state[:design] = design; nothing); attributes],
         interventions = [
             EpiBranch.interventions(model); allocation;
             _interventions(intervention, _intervention_time(unit))
@@ -133,6 +133,7 @@ function InterventionStudies.person_table(
         infection_time = [is_infected(ind) ? float(ind.infection_time) : NaN for ind in people],
         recovery_time = [_infection_end(ind) for ind in people],
     )
+    design === nothing || _check_design(people, design)
     design === nothing || _allocation_columns!(table, people, allocation_unit(design))
     for key in columns
         # A column the table already has is kept as built.
@@ -140,6 +141,18 @@ function InterventionStudies.person_table(
         table[!, key] = [get(ind.state, key, missing) for ind in people]
     end
     return table
+end
+
+function _check_design(people, design)
+    isempty(people) && return nothing
+    recorded = get(first(people).state, :design, nothing)
+    recorded === nothing && throw(
+        ArgumentError("the simulation has no design; build the model with add_design")
+    )
+    recorded == design || throw(
+        ArgumentError("design is $design but the simulation was built with $recorded")
+    )
+    return nothing
 end
 
 _is_index(ind) = get(ind.state, :index, false) === true &&

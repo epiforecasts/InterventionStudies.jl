@@ -200,6 +200,10 @@ end
 AllocatedClusters(; cluster::Symbol = :community, allocation::AbstractDict, coverage::Real = 1.0) =
     AllocatedClusters(cluster, allocation, coverage)
 
+Base.:(==)(a::AllocatedClusters, b::AllocatedClusters) =
+    a.cluster == b.cluster && a.allocation == b.allocation && a.coverage == b.coverage
+Base.hash(d::AllocatedClusters, h::UInt) = hash(d.coverage, hash(d.allocation, hash(d.cluster, h)))
+
 allocation_unit(d::AllocatedClusters) = Clusters(d.cluster)
 assign(d::AllocatedClusters, rng::AbstractRNG) =
     throw(ArgumentError("AllocatedClusters allocates named clusters: call assign with the cluster"))
