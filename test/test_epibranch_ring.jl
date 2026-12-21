@@ -45,8 +45,6 @@ using Statistics
     @test median(finite) ≈ efficacy atol = 0.05
 end
 
-# A design that allocates named units defines only the three-argument method;
-# for rings the unit is the id of the case the ring forms around.
 struct NamedRings <: AbstractDesign
     units::Vector{Int}
 end
