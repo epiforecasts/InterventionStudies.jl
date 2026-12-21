@@ -112,6 +112,145 @@ end
     @test mean(filter(!isnan, differences)) ≈ 0 atol = 0.02
 end
 
+# The columns that DailyTesting and InfectionAtTest read by default come from
+# person_table.
+@testset "EpiBranch outbreak with daily tests of current infection" begin
+    model = ModelSpec(
+        HomogeneousProcess(; transmission_rate = 1.5, population_size = 2000);
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    table = person_table(simulate(model; n_initial = 20, rng = StableRNG(3)))
+    infected = .!isnan.(table.event_time)
+    @test count(infected) > 100
+    @test table.infection_time[infected] == table.event_time[infected]
+    @test all(table.recovery_time[infected] .> table.infection_time[infected])
+    @test all(isnan, table.infection_time[.!infected])
+    @test all(isnan, table.recovery_time[.!infected])
+
+    data = test_negative_data(
+        StableRNG(4), table; stop = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
+        testing = DailyTesting(), test = InfectionAtTest(), exclude = :index
+    )
+    rows = table[data.person, :]
+    @test data.test_positive == (rows.infection_time .<= data.time .< rows.recovery_time)
+    @test count(data.test_positive) > 100
+    # Without other illness, each infection of d days gives ceil(d) tests.
+    tested = test_negative_data(
+        StableRNG(4), table; stop = 200.0, other_illness = 0.0, testing = DailyTesting(),
+        test = InfectionAtTest(), exclude = :index
+    )
+    @test all(tested.test_positive)
+    kept = infected .& .!table.index
+    @test nrow(tested) == sum(ceil.(Int, table.recovery_time[kept] .- table.infection_time[kept]))
+
+    # A model without a terminal step ends no infection: the recovery time is
+    # `Inf` for everyone infected, an error where it would test each of them
+    # daily until `stop`.
+    endless = person_table(
+        simulate(
+            ModelSpec(HomogeneousProcess(; transmission_rate = 1.5, population_size = 2000));
+            n_initial = 20, rng = StableRNG(3)
+        )
+    )
+    infected = .!isnan.(endless.event_time)
+    @test count(infected) > 100
+    @test all(==(Inf), endless.recovery_time[infected])
+    n = count(infected .& .!endless.index)
+    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
+        @test_throws Regex("`recovery_time`.*not finite for $n people.*terminal step") test_negative_data(
+            StableRNG(4), endless; stop = 200.0, other_illness = 0.0, testing, test, exclude = :index
+        )
+    end
+
+    # Recovery counted from the onset of symptoms ends no asymptomatic
+    # infection, so an error for these cases alone.
+    asymptomatic = person_table(
+        simulate(
+            ModelSpec(
+                HomogeneousProcess(; transmission_rate = 1.5, population_size = 2000);
+                attributes = clinical_presentation(incubation_period = Gamma(2.0, 2.0), prob_asymptomatic = 0.3),
+                progression = [Recovery(delay = Exponential(5.0))]
+            );
+            n_initial = 20, rng = StableRNG(3)
+        )
+    )
+    infected = .!isnan.(asymptomatic.event_time) .& .!asymptomatic.index
+    n = count(infected .& isinf.(asymptomatic.recovery_time))
+    @test 0 < n < count(infected)
+    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
+        @test_throws Regex("`recovery_time`.*not finite for $n people.*terminal step") test_negative_data(
+            StableRNG(4), asymptomatic; stop = 200.0, other_illness = 0.0, testing, test, exclude = :index
+        )
+    end
+
+    # Counting cases from the onset of symptoms, these infections have no
+    # event time, and InfectionAtTest still reads them when they are tested
+    # for illness from another cause.
+    onset = person_table(
+        simulate(
+            ModelSpec(
+                HomogeneousProcess(; transmission_rate = 1.5, population_size = 2000);
+                attributes = clinical_presentation(incubation_period = Gamma(2.0, 2.0), prob_asymptomatic = 0.3),
+                progression = [Recovery(delay = Exponential(5.0))]
+            );
+            n_initial = 20, rng = StableRNG(3)
+        ); event = :onset
+    )
+    kept = .!onset.index
+    @test all(isfinite, onset.recovery_time[kept .& .!isnan.(onset.event_time)])
+    n = count(kept .& .!isnan.(onset.infection_time) .& isinf.(onset.recovery_time))
+    @test n > 0
+    @test_throws Regex("`recovery_time`.*not finite for $n people.*terminal step") test_negative_data(
+        StableRNG(4), onset; stop = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
+        test = InfectionAtTest(), exclude = :index
+    )
+    # DailyTesting by cause reads the end of illness with the infection alone.
+    @test nrow(
+        test_negative_data(
+            StableRNG(4), onset; stop = 200.0, other_illness = 0.0, testing = DailyTesting(), exclude = :index
+        )
+    ) > 0
+
+    # Post-exposure vaccination stops an infection before onset and undoes the
+    # steps after it, recovery included: the infection ends at the stop.
+    stopped = simulate(
+        ModelSpec(
+            HomogeneousProcess(; transmission_rate = 1.5, population_size = 500);
+            attributes = clinical_presentation(incubation_period = Gamma(4.0, 2.0)),
+            progression = [Recovery(delay = Exponential(5.0), from = :infection)],
+            interventions = [
+                ContactTracing(OnSymptomOnset(), 0.9, Exponential(0.5), Quarantine(duration = 0.0)),
+                RingVaccination(leaky_efficacy = 0.0, post_exposure_efficacy = 0.9),
+            ]
+        );
+        n_initial = 20, rng = StableRNG(3)
+    )
+    people = individuals(stopped)
+    table = person_table(stopped)
+    @test table.id == [ind.id for ind in people]
+    stop_time = [EpiBranch.infection_aborted_time(ind) for ind in people]
+    undone = isfinite.(stop_time) .& isinf.(outcome_time.(people))
+    @test count(undone) > 0
+    @test table.recovery_time[undone] == stop_time[undone]
+    infected = .!isnan.(table.infection_time)
+    @test all(isfinite, table.recovery_time[infected])
+    @test all(table.recovery_time[infected] .<= stop_time[infected])
+    # A step the stop undid is no event.
+    recovered = person_table(stopped; event = :recovered)
+    @test all(isnan, recovered.event_time[undone])
+    @test all(isfinite, filter(!isnan, recovered.event_time))
+    for (testing, test) in ((DailyTesting(), CauseOfIllness()), (DailyTesting(), InfectionAtTest()), (TestAtOnset(), InfectionAtTest()))
+        @test nrow(
+            test_negative_data(
+                StableRNG(4), table; stop = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
+                testing, test, exclude = :index
+            )
+        ) > 0
+    end
+end
+
 # A network model creates a person only once the outbreak reaches them. The
 # study table still has a row for everyone.
 @testset "EpiBranch network model with people the outbreak never reaches" begin
