@@ -63,7 +63,7 @@ end
 estimate_effect(OptimConditionalLogistic(:matched_set, [:age]), data)
 ```
 
-Over 20 simulated data sets, `operating_characteristics` compares the estimator with the hazard reduction of 0.6. The estimates sit below it, as the odds ratio does when most people are infected:
+Over 20 simulated data sets, `operating_characteristics` compares the estimator with the hazard reduction of 0.6. The estimates fall below it, as expected for an odds ratio when most people are infected:
 
 ```@example clogit
 operating_characteristics(20; truth = 0.6, rng = StableRNG(3)) do rng
