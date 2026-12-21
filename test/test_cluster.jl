@@ -352,8 +352,6 @@ end
 end
 
 @testset "intracluster_correlation with unequal clusters" begin
-    # Analysis of variance estimator written out by hand. Using the mean
-    # cluster size for n0 instead of the adjusted size would give 0.0025904.
     cluster_data(sizes, cases, arms) = DataFrame(
         arm = reduce(vcat, [fill(a, n) for (a, n) in zip(arms, sizes)]),
         cluster = reduce(vcat, [fill(c, n) for (c, n) in enumerate(sizes)]),
@@ -373,7 +371,6 @@ end
     @test mean_size ≈ 0.0025904 atol = 1.0e-7
     @test !isapprox(intracluster_correlation(data), mean_size; atol = 1.0e-4)
 
-    # With by, each group has its own mean risk and n0 uses the group totals.
     sizes = [6, 14, 10, 25, 8, 12, 30, 5, 15]
     cases = [1, 3, 2, 6, 2, 4, 9, 1, 5]
     arms = [fill("intervention", 4); fill("control", 5)]
@@ -393,9 +390,7 @@ end
     n0 = (N - squares) / df
     ρ = (msb - msw) / (msb + (n0 - 1) * msw)
     @test intracluster_correlation(data; by = :arm) ≈ ρ
-    # The pooled estimate differs, since it ignores the arms.
     @test !isapprox(intracluster_correlation(data), ρ; atol = 1.0e-3)
-    # Replacing the group totals by the overall total changes the estimate.
     wrong = (msb - msw) / (msb + ((N - sum(abs2, sizes) / N) / df - 1) * msw)
     @test !isapprox(wrong, ρ; atol = 1.0e-4)
 end
