@@ -87,7 +87,7 @@ function EpiBranch.trace_contacts!(r::_RingAllocation, state, infector, contacts
     rings = get!(() -> Pair{Int, Any}[], infector.state, :rings_passed)
     if isempty(rings) || first(rings[1]) != infector.id
         rng = EpiBranch.stream(state.rng, infector.id, :ring_allocation)
-        pushfirst!(rings, infector.id => assign(r.design, rng))
+        pushfirst!(rings, infector.id => assign(r.design, rng, infector.id))
         for (ring, member) in get(infector.state, :ring_allocations, ())
             length(rings) < _RING_DEPTH || break
             any(q -> first(q) == ring, rings) || push!(rings, ring => member.allocation)
