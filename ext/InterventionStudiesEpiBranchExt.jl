@@ -174,8 +174,7 @@ function InterventionStudies.simulate_trial(
     )
     intervention isa Union{AbstractIntervention, AbstractVector{<:AbstractIntervention}} && throw(
         ArgumentError(
-            "an adaptive trial needs a builder `when -> intervention`, as the people " *
-                "vaccinated at each look are only known through `when`; got $(typeof(intervention))"
+            "an adaptive trial needs a builder `when -> intervention`; got $(typeof(intervention))"
         )
     )
     end_of_follow_up > design.enrolment_end || throw(
