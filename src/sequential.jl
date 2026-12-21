@@ -30,7 +30,7 @@ struct PocockSpending <: AbstractSpending end
 """
     InterventionStudies.alpha_spent(spending, t, alpha)
 
-The one-sided type I error that `spending`, an [`AbstractSpending`](@ref), has spent by information fraction `t` in `[0, 1]`, for a total one-sided type I error `alpha`. It rises from 0 at `t = 0` to `alpha` at `t = 1`. A new spending function adds a method for its own type.
+The one-sided type I error that `spending`, an [`AbstractSpending`](@ref), has spent by information fraction `t` in `[0, 1]`, for a total one-sided type I error `alpha`. It rises from 0 at `t = 0` to `alpha` at `t = 1`.
 """
 function alpha_spent end
 
