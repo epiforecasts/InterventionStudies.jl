@@ -1,1 +1,1 @@
-The Pocock boundaries are tested against a closed-form first boundary and fixed values.
+The tests now check the Pocock boundaries against the closed-form first boundary and against fixed values.
