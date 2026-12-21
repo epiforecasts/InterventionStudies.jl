@@ -114,6 +114,8 @@ end
     table = person_table(state, design)
     again = AllocatedClusters(; cluster = :community, allocation = copy(allocation))
     @test again !== design
+    @test hash(again) == hash(design)
+    @test again != AllocatedClusters(; cluster = :community, allocation = allocation, coverage = 0.5)
     @test nrow(person_table(state, again)) == nrow(person_table(state, design))
     @test all(table.arm[table.cluster .<= 2] .== "intervention")
     @test all(table.arm[table.cluster .> 2] .== "control")
