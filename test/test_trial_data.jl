@@ -22,8 +22,7 @@ end
     @test data.time == [2.0, 9.0, 9.0]
     @test data.event == [true, false, false]
 
-    # An intervention case exactly at the start of follow-up is kept at time 0,
-    # and a control case exactly at its end is an event.
+    # Cases at the start and end of follow-up.
     edges = DataFrame(arm = ["intervention", "control", "control"], event_time = [1.0, 10.0, 10.5])
     data = trial_data(edges, design; count_from = 1.0, end_of_follow_up = 10.0)
     @test data.time == [0.0, 9.0, 9.0]

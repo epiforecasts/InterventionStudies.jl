@@ -38,10 +38,7 @@ using DataFrames
     @test isfinite(estimate_effect(CoxHazardRatio(entry = :entry), data).effect)
     @test isnan(estimate_effect(CoxHazardRatio(entry = :entry, strata = :cluster), data).effect)
 
-    # Boundaries: a case at the crossover ends the control row as an event, a
-    # case at the end of the vaccine's delay (crossover + count_from) leaves
-    # only the control row, censored at the crossover, and a case just after it
-    # is an event in the intervention row. A case at the start is left out.
+    # Boundary cases: at crossover, at crossover + count_from, just after, and at start.
     edges = DataFrame(
         cluster = [1, 1, 1, 1], intervention_time = fill(10.0, 4),
         event_time = [10.0, 15.0, 15.5, 2.0],
