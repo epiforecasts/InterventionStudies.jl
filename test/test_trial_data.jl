@@ -72,6 +72,11 @@ end
     @test_throws ArgumentError trial_data(table, design)
     @test_throws ArgumentError RingTrial(control_intervention_delay = 0.0)
 
+    table.gone = [false, false, true, false, false]
+    left = trial_data(table, design; count_from = 10.0, count_until = 30.0, exclude = :gone)
+    @test left.cluster == [1, 2]
+    @test left.event == [true, false]
+
     table.site = ["a", "a", "b", "b", "b"]
     kept = trial_data(table, design; count_from = 10.0, count_until = 30.0, columns = (:site,))
     @test kept.site == ["a", "b", "b"]
