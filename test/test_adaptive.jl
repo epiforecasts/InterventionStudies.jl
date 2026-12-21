@@ -34,7 +34,7 @@ using StableRNGs
     @test probability(NeymanAllocation(), weighted) < 0.5 < probability(RSIHRAllocation(), weighted)
     @test probability(NeymanAllocation(bounds = (0.4, 0.6)), weighted) == 0.4
     for rule in (RSIHRAllocation(), NeymanAllocation())
-        @test probability(rule, InterventionStudies._empty_summary()) == 0.5
+        @test probability(rule, adaptive_summary(Bool[], Float64[], Float64[], 0, AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10))) == 0.5
         @test probability(rule, summary((0, 0), (10, 0))) == 0.5
     end
     @test probability(NeymanAllocation(), summary((0, 3), (10, 10))) == 0.5
@@ -96,12 +96,12 @@ using StableRNGs
 
     # The summary of an adaptive trial counts the participants whose cases
     # count by the day of the update.
-    s = InterventionStudies._summary([true, true, false, false], [0.0, 8.0, 0.0, 1.0], [5.0, Inf, Inf, 2.0], 10, 3)
+    s = adaptive_summary([true, true, false, false], [0.0, 8.0, 0.0, 1.0], [5.0, Inf, Inf, 2.0], 10, AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10, count_from = 3))
     @test s.participants == (intervention = 1, control = 1)
     @test s.cases == (intervention = 1, control = 0)
     @test s.day == 10
 
-    s = InterventionStudies._summary([true, false], [0.0, 0.0], [8.0, 4.0], 10, 0, 5)
+    s = adaptive_summary([true, false], [0.0, 0.0], [8.0, 4.0], 10, AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10, follow_up = 5))
     @test s.cases == (intervention = 0, control = 1)
     @test s.person_time == (intervention = 5.0, control = 4.0)
     @test_throws ArgumentError AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10, count_from = 5, follow_up = 5)

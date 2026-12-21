@@ -296,22 +296,36 @@ probability of allocation to the intervention arm in force on each day from day
 """
 function simulate_trial end
 
-_empty_summary() = (
-    cases = (intervention = 0, control = 0), participants = (intervention = 0, control = 0),
-    person_time = (intervention = 0.0, control = 0.0), day = 0,
-)
+"""
+    adaptive_summary(treated, enrolment, case_time, day, design::AdaptiveTrial)
 
-function _summary(treated, enrolment, case_day, day, count_from, follow_up = Inf)
+The summary of an [`AdaptiveTrial`](@ref) on `day` that an allocation rule
+reads, for a simulator of its own. Each participant has an entry in `treated`
+(`true` for the intervention arm), `enrolment` (the day of enrolment) and
+`case_time` (the day of their case, `Inf` for none).
+
+A participant counts from `enrolment + design.count_from` and stops counting at
+the earliest of `day`, their case and `enrolment + design.follow_up`. A
+participant whose case is not after the day their cases start to count, or
+whose counting would start on or after `day`, is left out. A participant who
+counts adds one to `participants`, the days they count to `person_time`, and,
+if their case is within the days counted, one to `cases`.
+
+Returns a named tuple with `cases`, `participants` and `person_time`, each a
+named tuple `(intervention, control)`, and `day`. With no participants, every
+count is zero.
+"""
+function adaptive_summary(treated, enrolment, case_time, day, design::AdaptiveTrial)
     cases = Dict(true => 0, false => 0)
     people = Dict(true => 0, false => 0)
     time = Dict(true => 0.0, false => 0.0)
     for i in eachindex(treated)
-        start = enrolment[i] + count_from
-        stop = min(case_day[i], day, enrolment[i] + follow_up)
+        start = enrolment[i] + design.count_from
+        stop = min(case_time[i], day, enrolment[i] + design.follow_up)
         stop > start || continue
         people[treated[i]] += 1
         time[treated[i]] += stop - start
-        cases[treated[i]] += case_day[i] <= stop
+        cases[treated[i]] += case_time[i] <= stop
     end
     return (
         cases = (intervention = cases[true], control = cases[false]),

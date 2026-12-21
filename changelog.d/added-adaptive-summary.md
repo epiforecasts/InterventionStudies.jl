@@ -1,0 +1,1 @@
+Added `adaptive_summary(treated, enrolment, case_time, day, design)`, which builds the summary an allocation rule reads for an `AdaptiveTrial` from the arm, enrolment day and case time of each participant, and documents who counts. The EpiBranch.jl extension uses it, and a simulator written outside can too.
