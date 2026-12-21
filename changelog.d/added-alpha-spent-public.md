@@ -1,1 +1,1 @@
-`InterventionStudies.alpha_spent` is public and has a docstring, and the extending guide has a paragraph on writing a spending function.
+`InterventionStudies.alpha_spent` is now public and documented. The extending guide explains how to write a spending function.

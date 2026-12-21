@@ -78,7 +78,7 @@ A sequential test on the score scale is a subtype of `AbstractScoreBoundary` wit
 
 The stopping rule of a single-arm trial with a binary outcome is a subtype of `AbstractSingleArmRule` with two methods. `InterventionStudies.conclusion(rule, successes, n)` returns the conclusion the trial stops with after `n` outcomes, as a `Symbol` of its own choosing, or `:continue`. `InterventionStudies.maximum_size(rule)` returns the number of outcomes by which the trial has always stopped. `SingleArmFutility` and `ThreeConclusionRule` are the ones in the package. `monitor` and `stopping_distribution` work with any such rule.
 
-A spending function for `sequential_boundaries` is a subtype of `AbstractSpending` with a method of `InterventionStudies.alpha_spent(spending, t, alpha)`. It returns the one-sided type I error spent by information fraction `t`, rising from 0 at `t = 0` to `alpha` at `t = 1`. `OBrienFlemingSpending` and `PocockSpending` are the ones in the package.
+A spending function for `sequential_boundaries` is a subtype of `AbstractSpending` with a method for `InterventionStudies.alpha_spent(spending, t, alpha)`. The method returns the one-sided type I error spent by information fraction `t`, rising from 0 at `t = 0` to `alpha` at `t = 1`. The package provides `OBrienFlemingSpending` and `PocockSpending`.
 
 ## Citing works
 
