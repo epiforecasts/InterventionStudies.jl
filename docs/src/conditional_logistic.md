@@ -70,7 +70,7 @@ end
 
 ## Bayesian fit with Wren.jl
 
-Wren.jl takes the likelihood through a method of `logdensityof`, here for a small wrapper around the function that `conditional_loglikelihood` returns. The model puts a normal prior with standard deviation 1 on each coefficient and adds the log-likelihood with `@addloglikelihood`. It is sampled with `nuts`, which differentiates the likelihood with Enzyme.jl. The estimator reports the posterior median of efficacy with a central credible interval.
+Wren.jl reads the likelihood from a method of `logdensityof`, which here belongs to a small wrapper around the function returned by `conditional_loglikelihood`. The model puts a normal prior with standard deviation 1 on each coefficient and adds the log-likelihood with `@addloglikelihood`. `nuts` samples it and uses Enzyme.jl to differentiate the likelihood. The estimator reports the posterior median of efficacy with a central credible interval.
 
 ```@example clogit
 using Wren, Enzyme
@@ -104,4 +104,4 @@ end
 estimate_effect(WrenConditionalLogistic(:stratum, [:age], StableRNG(2)), data)
 ```
 
-The estimator works with `operating_characteristics` in the same way, at the cost of one sampler run for each simulated data set.
+The estimator works with `operating_characteristics` in the same way, but each simulated data set needs its own sampler run.
