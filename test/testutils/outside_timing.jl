@@ -1,6 +1,3 @@
-# A test timing written outside InterventionStudies that wraps another one:
-# only the first test of the wrapped timing is taken. It forwards the columns
-# the wrapped timing reads.
 struct FirstTestOnly{T <: AbstractTestTiming} <: AbstractTestTiming
     timing::T
 end

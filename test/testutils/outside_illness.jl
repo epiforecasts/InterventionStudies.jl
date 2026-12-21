@@ -1,5 +1,3 @@
-# Illness from other causes written outside InterventionStudies, through its
-# public interface only: a constant rate that is lower in vaccinated people.
 struct VaccineSensitiveIllness <: AbstractOtherIllness
     rate::Float64
     vaccinated_rate::Float64

@@ -7,13 +7,14 @@ using Statistics
 
 # What is in testutils is evaluated in a scope with only
 # `using InterventionStudies`, as a package outside it would have it.
-const OUTSIDE_NAMES = (
-    "outside_design.jl", "outside_simulator.jl", "outside_illness.jl", "outside_timing.jl",
-    "outside_diagnostic_test.jl", "outside_case_finding.jl", "outside_estimator.jl",
-    "outside_allocation_rule.jl", "outside_outcome_model.jl", "outside_score_boundary.jl",
-    "outside_single_arm_rule.jl", "outside_spending.jl",
-)
-const OUTSIDE_FILES = [joinpath(@__DIR__, "testutils", f) for f in OUTSIDE_NAMES]
+const OUTSIDE_FILES = [
+    joinpath(@__DIR__, "testutils", f) for f in (
+        "outside_design.jl", "outside_simulator.jl", "outside_illness.jl", "outside_timing.jl",
+        "outside_diagnostic_test.jl", "outside_case_finding.jl", "outside_estimator.jl",
+        "outside_allocation_rule.jl", "outside_outcome_model.jl", "outside_score_boundary.jl",
+        "outside_single_arm_rule.jl", "outside_spending.jl",
+    )
+]
 module OutsideScope
     using InterventionStudies
     using Distributions: Beta, Normal, quantile
@@ -112,8 +113,6 @@ end
         illness = OutsideScope.VaccineSensitiveIllness(0.04, 0.01)
         timing = OutsideScope.FirstTestOnly(DailyTesting())
         data = test_negative_data(StableRNG(1), table; stop = 50.0, other_illness = illness, testing = timing)
-        # A person is tested at most once, and falls ill at least once with
-        # the probability of an exponential time to the first illness.
         @test allunique(data.person)
         @test !any(data.test_positive)
         tested(v) = count(data.vaccinated .== v) / count(table.vaccinated .== v)
@@ -129,7 +128,6 @@ end
         )
         @test nrow(data) == 5000
         @test mean(data.test_positive) ≈ 0.7 atol = 0.03
-        # The wrapped timing reads the end of illness from the column it names.
         @test_throws ArgumentError test_negative_data(
             StableRNG(2), select(infected, Not(:recovery_time)); stop = 50.0, other_illness = illness, testing = timing
         )
@@ -144,7 +142,6 @@ end
         found = find_cases(StableRNG(1), data, method)
         @test found.event == data.event
         @test found.visits == zeros(Int, 4)
-        # Two households, each recruited at 360 with one scheduled visit at 120.
         @test study_cost(found, method; enrolment_cost = 360, visit_cost = 120) == 2 * (360 + 120)
     end
 
@@ -160,7 +157,6 @@ end
         se = sqrt(1 / a - 1 / 101 + 1 / b - 1 / 101)
         @test InterventionStudies.log_ratio_se(estimator, data) == (log_ratio, se)
         @test estimate_effect(estimator, data).effect ≈ 1 - exp(log_ratio)
-        # An arm without cases has an estimate.
         @test isfinite(estimate_effect(estimator, counts(0, 100, 25, 100)).effect)
         strata = vcat(
             insertcols(data, :stratum => 1), insertcols(counts(30, 200, 50, 150), :stratum => 2)
@@ -208,7 +204,6 @@ end
         @test monitor(boundary, [0.1, 0.2, 0.3, 0.2], v) == (look = 4, conclusion = :continue)
         distribution = stopping_distribution(boundary, v)
         @test sum(distribution.probability) ≈ 1
-        # Testing at the 5% level at four looks stops more often than 5% of trials.
         @test 1 - only(distribution.probability[distribution.conclusion .== :continue]) ≈
             crossing_probability(fill(critical, 4), v) atol = 1.0e-3
 
@@ -219,8 +214,6 @@ end
         @test only(stopping.probability[(stopping.n .== 3) .& (stopping.conclusion .== :success)]) ≈ p^3
         @test monitor(rule, [false, true, true, true]) == (n = 4, conclusion = :success)
 
-        # Spending in proportion to the information puts the first of two looks at
-        # the boundary that spends half of the type I error.
         spending = OutsideScope.LinearSpending()
         bounds = sequential_boundaries([0.5, 1.0]; spending)
         @test only(sequential_boundaries([1.0]; spending)) ≈ critical atol = 1.0e-6

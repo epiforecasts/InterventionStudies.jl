@@ -1,6 +1,3 @@
-# An allocation rule written outside InterventionStudies, through its public
-# interface only: allocate to the intervention arm with probability `high`
-# while it has fewer cases than the control arm, and with one half otherwise.
 struct ChaseTheLeader <: AbstractAllocationRule
     high::Float64
 end

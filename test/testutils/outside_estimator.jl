@@ -1,6 +1,3 @@
-# An estimator written outside InterventionStudies, through its public
-# interface only: the attack rate ratio with a standard error that adds 1/2 to
-# each count, so that an arm without cases still has an estimate.
 struct SmoothedRiskRatio <: AbstractEstimator end
 
 function InterventionStudies.log_ratio_se(::SmoothedRiskRatio, data)
