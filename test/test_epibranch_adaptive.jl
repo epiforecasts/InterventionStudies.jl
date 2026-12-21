@@ -212,3 +212,21 @@ end
     @test all(data.time .> data.entry)
     @test estimate_effect(CoxHazardRatio(entry = :entry), data).effect isa Real
 end
+
+@testset "adaptive trials need a builder for the intervention" begin
+    model = ModelSpec(
+        MixingProcess(; population = Population(100), rate = (a, b) -> 0.001);
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    design = AdaptiveTrial(; enrolment_rate = 5, enrolment_end = 10)
+    iv = MassVaccination(; eligibility_time = 0.0, leaky_efficacy = 0.6)
+    for given in (iv, [iv])
+        @test_throws ArgumentError simulate_trial(StableRNG(1), model, design, given; end_of_follow_up = 20)
+    end
+    @test simulate_trial(
+        StableRNG(1), model, design, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6);
+        end_of_follow_up = 20
+    ) isa NamedTuple
+end

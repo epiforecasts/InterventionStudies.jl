@@ -64,4 +64,7 @@ function _event_time(rng, m, efficacy, intervention_time)
     return t <= m.end_time ? t : NaN
 end
 
-InterventionStudies.person_table(run::ConstantHazardRun, design = nothing; event = :infection) = run.columns
+function InterventionStudies.person_table(run::ConstantHazardRun, design = nothing; event = :infection)
+    event == :infection || throw(ArgumentError("ConstantHazard records only the event :infection"))
+    return run.columns
+end
