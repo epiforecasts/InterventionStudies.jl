@@ -104,4 +104,4 @@ end
 estimate_effect(WrenConditionalLogistic(:stratum, [:age], StableRNG(2)), data)
 ```
 
-The posterior median and interval agree with the Optim.jl estimate. The estimator works with `operating_characteristics` in the same way, at the cost of one sampler run for each simulated data set.
+The estimator works with `operating_characteristics` in the same way, at the cost of one sampler run for each simulated data set.
