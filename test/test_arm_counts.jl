@@ -101,5 +101,6 @@ end
     @test_throws ArgumentError arm_counts(table, sw, times; end_of_follow_up = 0.0)
     @test_throws ArgumentError arm_counts(table, RingTrial(), times; count_from = -1.0, count_until = 5.0)
     @test_throws ArgumentError arm_counts(table, RingTrial(), times; count_until = 5.0, count_from = 6.0)
-    @test_throws ArgumentError arm_counts(table, RingTrial(), times)
+    @test_throws UndefKeywordError arm_counts(table, RingTrial(), times)
+    @test_throws ArgumentError arm_counts(table, RingTrial(), times; count_until = Inf)
 end

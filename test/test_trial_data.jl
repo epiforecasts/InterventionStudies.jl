@@ -69,7 +69,8 @@ end
     @test data.cluster == [1, 2, 2]
     @test data.event == [true, true, false]
     @test data.time == [15.0, 5.0, 20.0]
-    @test_throws ArgumentError trial_data(table, design)
+    @test_throws UndefKeywordError trial_data(table, design)
+    @test_throws ArgumentError trial_data(table, design; count_until = Inf)
     @test_throws ArgumentError RingTrial(control_intervention_delay = 0.0)
 
     table.site = ["a", "a", "b", "b", "b"]
