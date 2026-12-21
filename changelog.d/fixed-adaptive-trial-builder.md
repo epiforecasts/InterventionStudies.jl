@@ -1,0 +1,1 @@
+An adaptive trial raised no error when given an intervention that is not a builder, and then ignored the allocation. `simulate_trial` now raises an `ArgumentError` asking for a `when -> intervention` builder.

@@ -172,6 +172,12 @@ function InterventionStudies.simulate_trial(
         rng::AbstractRNG, model::ModelSpec, design::AdaptiveTrial, intervention;
         end_of_follow_up::Real, event::Symbol = :infection, kwargs...
     )
+    intervention isa Union{AbstractIntervention, AbstractVector{<:AbstractIntervention}} && throw(
+        ArgumentError(
+            "an adaptive trial needs a builder `when -> intervention`, as the people " *
+                "vaccinated at each look are only known through `when`; got $(typeof(intervention))"
+        )
+    )
     end_of_follow_up > design.enrolment_end || throw(
         ArgumentError("end_of_follow_up must be after enrolment ends")
     )
