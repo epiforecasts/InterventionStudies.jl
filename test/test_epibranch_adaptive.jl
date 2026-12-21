@@ -4,6 +4,11 @@ using Distributions
 using StableRNGs
 using Statistics
 
+struct BadAllocation <: AbstractAllocationRule
+    value::Float64
+end
+InterventionStudies.allocation_probability(r::BadAllocation, rng, s) = r.value
+
 @testset "adaptive trials under an external hazard" begin
     n = 20_000
     outbreak = ModelSpec(
@@ -71,6 +76,16 @@ using Statistics
     @test false_positives["fixed"][1] < 0.12
     @test false_positives["thompson"][1] > 0.4
     @test false_positives["thompson"][2] < 0.1
+
+    # A rule that returns a probability outside 0 to 1, or NaN, is an error.
+    for bad in (NaN, -0.1, 1.1)
+        design = AdaptiveTrial(;
+            rule = BadAllocation(bad), interval = 7, enrolment_rate = 20, enrolment_end = 28
+        )
+        @test_throws ArgumentError simulate_trial(
+            StableRNG(1), external(6000), design, vaccine(0.5); end_of_follow_up = 60
+        )
+    end
 end
 
 # Final size of an SIR epidemic in which a share `immune` cannot be infected:
