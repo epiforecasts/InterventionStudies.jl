@@ -4,7 +4,7 @@ This page goes from a design to its power, makes test-negative data, and sizes a
 
 ## Power by simulation
 
-[`operating_characteristics`](@ref) runs a study many times, each time on a newly simulated outbreak, and reports the bias, root mean squared error, coverage and power of the estimate against the true efficacy. The block simulates the trial of the home page 20 times.
+[`operating_characteristics`](@ref) runs a study many times, each time on a newly simulated outbreak, and reports the bias, root mean squared error, coverage and power of the estimate against the true efficacy.
 
 ```@example planning
 using EpiBranch, InterventionStudies, Distributions, StableRNGs
@@ -22,11 +22,11 @@ oc = operating_characteristics(20; truth = 0.6, rng = StableRNG(3)) do rng
 end
 ```
 
-The estimates are close to unbiased and the trial rejects no effect in 95% of the simulated outbreaks, which is its power. Use many more than 20 simulations for a real calculation.
+The bias is 0.002, the coverage 0.95 and the power 0.95.
 
 ## Test-negative data
 
-A test-negative study needs the people tested, not only the cases. [`test_negative_data`](@ref) draws illness from other causes for each person of a [`person_table`](@ref) and returns one row per test, with a positive test for illness with the infection. The block vaccinates half of a population and analyses the tests.
+A test-negative study needs the people tested, not only the cases. [`test_negative_data`](@ref) draws illness from other causes for each person of a [`person_table`](@ref) and returns one row per test, with a positive test for illness with the infection.
 
 ```@example planning
 vaccinated = ModelSpec(outbreak; interventions = [MassVaccination(; eligibility_time = 0.0,
@@ -37,7 +37,7 @@ tnd = test_negative_data(StableRNG(2), table; other_illness = 0.005, stop = 100.
 estimate_effect(TestNegativeOddsRatio(), tnd)
 ```
 
-The odds ratio gives an efficacy of 0.49 (95% interval 0.41 to 0.56), below the hazard reduction of 0.6 that the simulation used, because most people in this outbreak are infected. [`cohort_data`](@ref) turns the same tests into a cohort study, and [`match_test_negatives`](@ref) pairs each case with test-negatives of its stratum, as [the conditional logistic page](conditional_logistic.md) does.
+The odds ratio gives an efficacy of 0.49 (95% interval 0.41 to 0.56), below the hazard reduction of 0.6, because most people in this outbreak are infected. [`cohort_data`](@ref) turns the same tests into a cohort study, and [`match_test_negatives`](@ref) pairs each case with test-negatives of its stratum, as [the conditional logistic page](conditional_logistic.md) does.
 
 ## Sample size
 

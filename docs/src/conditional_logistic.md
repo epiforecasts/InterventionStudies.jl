@@ -27,7 +27,7 @@ end
 data = matched_data(StableRNG(1))
 ```
 
-Age has no effect in these data, so its coefficient is zero. With most people infected, the odds ratio of the test-negative design gives an efficacy below the hazard reduction of 0.6, as [the planning page](planning.md) shows.
+With most people infected, the odds ratio gives an efficacy below the hazard reduction of 0.6, as [the planning page](planning.md) shows.
 
 ## Maximum likelihood with Optim.jl
 
@@ -70,7 +70,7 @@ operating_characteristics(20; truth = 0.6, rng = StableRNG(3)) do rng
 end
 ```
 
-The bias is -0.12, the root mean squared error 0.20 and the coverage 0.75: the estimates sit below 0.6 for the reason given above.
+The bias is -0.12, the root mean squared error 0.20 and the coverage 0.75: the estimates sit below 0.6.
 
 ## Bayesian fit with Turing.jl
 
