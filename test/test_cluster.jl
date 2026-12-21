@@ -350,3 +350,15 @@ end
     r = ClusterRandomised()
     @test InterventionStudies.assign(r, StableRNG(2), "x") == InterventionStudies.assign(r, StableRNG(2))
 end
+
+@testset "An allocation other than one half sets the share in the intervention arm" begin
+    for design in (
+            IndividuallyRandomised(allocation = 0.2),
+            ClusterRandomised(allocation = 0.2),
+            RingTrial(allocation = 0.2),
+        )
+        rng = StableRNG(1)
+        share = mean(InterventionStudies.assign(design, rng).arm === :intervention for _ in 1:100_000)
+        @test share ≈ 0.2 atol = 0.005
+    end
+end
