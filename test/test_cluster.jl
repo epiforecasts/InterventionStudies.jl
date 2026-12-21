@@ -364,7 +364,7 @@ end
     msw = sum(cases .* (1 .- cases ./ sizes)) / (N - k)
     n0 = (N - sum(abs2, sizes) / N) / (k - 1)
     ρ = (msb - msw) / (msb + (n0 - 1) * msw)
-    @test ρ ≈ 0.0030370 atol = 1.0e-7
+    @test ρ ≈ 0.003037 atol = 1.0e-7
     data = cluster_data(sizes, cases, fill("a", k))
     @test intracluster_correlation(data) ≈ ρ
     mean_size = (msb - msw) / (msb + (N / k - 1) * msw)
