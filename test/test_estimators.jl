@@ -209,3 +209,35 @@ end
     end
     @test 0.93 < covered / reps < 0.985
 end
+
+@testset "arm labels other than intervention and control raise an error" begin
+    time = [1.0, 2, 1, 2, 1.5, 2]
+    event = [true, false, true, true, true, false]
+    third = DataFrame(
+        arm = ["intervention", "intervention", "other", "other", "control", "control"],
+        time = time, event = event
+    )
+    typo = DataFrame(
+        arm = ["Intervention", "Intervention", "control", "control"],
+        time = [1.0, 2, 1.5, 2], event = [true, false, true, false]
+    )
+    clustered = DataFrame(
+        arm = ["intervention", "intervention", "other", "other", "control", "control"],
+        cluster = [1, 1, 2, 2, 3, 3], event = event
+    )
+    interval = DataFrame(
+        arm = ["Intervention", "control"], lower = [0.0, 0.0], upper = [1.0, 2.0]
+    )
+    for est in (
+            AttackRateRatio(), CumulativeHazardRatio(), ScoreAttackRateRatio(),
+            IncidenceRateRatio(), CoxHazardRatio(),
+        )
+        @test_throws "\"other\"" estimate_effect(est, third)
+        @test_throws "\"Intervention\"" estimate_effect(est, typo)
+    end
+    @test_throws "\"other\"" InterventionStudies.log_ratio_se(AttackRateRatio(), third)
+    @test_throws "\"other\"" estimate_effect(ClusterRiskRatio(), clustered)
+    @test_throws "\"other\"" InterventionStudies.log_ratio_se(DesignEffectAttackRateRatio(), clustered)
+    @test_throws "\"other\"" cox_loglikelihood(third)
+    @test_throws "\"Intervention\"" interval_cox_loglikelihood(interval)
+end
