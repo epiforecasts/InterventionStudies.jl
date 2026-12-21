@@ -36,3 +36,5 @@ estimate_effect(CoxHazardRatio(), data)
 ```
 
 This gives an efficacy of 0.63 (95% interval 0.58 to 0.67).
+
+[Planning and analysing a study](planning.md) shows the power of this trial by simulation, test-negative data and sample sizes.

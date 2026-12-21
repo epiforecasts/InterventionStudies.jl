@@ -20,6 +20,7 @@ makedocs(;
     plugins = [bib],
     pages = [
         "Home" => "index.md",
+        "Planning and analysing a study" => "planning.md",
         "Fitting a model to a study" => "fitting.md",
         "Conditional logistic regression" => "conditional_logistic.md",
         "Extending" => "extending.md",

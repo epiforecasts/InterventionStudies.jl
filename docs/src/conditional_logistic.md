@@ -4,27 +4,30 @@ For test-negative data in strata, such as sites, weeks or age bands, the odds of
 
 The data have one row per tested participant, with the columns `vaccinated` and `test_positive`, a stratum column and any covariates. The first coefficient is the log odds ratio of vaccination, followed by one for each covariate, and efficacy is one minus the odds ratio. Because the function accepts any real element type, ForwardDiff.jl can differentiate it.
 
-The examples use data from a model with a different baseline odds of testing positive in each of 150 strata, a vaccine efficacy of 0.6 and an effect of age.
+The examples use the tests of an outbreak in a population of 3000 with a vaccine of efficacy 0.6 given to half of it. [`test_negative_data`](@ref) draws the tests, each person is given one of 30 strata and an age, and [`match_test_negatives`](@ref) pairs each case with up to four test-negatives of its stratum. Its column `matched_set` is then the stratum of the estimator.
 
 ```julia
-using InterventionStudies, DataFrames, Distributions, StableRNGs, Random
+using EpiBranch, InterventionStudies, DataFrames, Distributions, StableRNGs, Random
 
-function simulate_strata(rng; strata = 150, efficacy = 0.6)
-    rows = DataFrame(stratum = Int[], vaccinated = Bool[], test_positive = Bool[], age = Float64[])
-    for s in 1:strata
-        n = rand(rng, 15:40)
-        age = rand(rng, Normal(50, 15), n)
-        vaccinated = rand(rng, n) .< 0.5
-        baseline = rand(rng, Normal(-0.5, 1))
-        logodds = baseline .+ log(1 - efficacy) .* vaccinated .+ 0.02 .* (age .- 50)
-        positive = rand(rng, n) .< 1 ./ (1 .+ exp.(-logodds))
-        append!(rows, DataFrame(; stratum = fill(s, n), vaccinated, test_positive = positive, age))
-    end
-    return rows
+outbreak = ModelSpec(HomogeneousProcess(; transmission_rate = 2.0, population_size = 3000);
+    progression = [Transition(:recovered; from = :infection,
+        delay = Exponential(1.0), terminal = true)])
+vaccinated = ModelSpec(outbreak; interventions = [MassVaccination(; eligibility_time = 0.0,
+    coverage = 0.5, leaky_efficacy = 0.6)])
+
+function matched_data(rng; strata = 30)
+    table = person_table(simulate(vaccinated; n_initial = 10, rng))
+    table.stratum = rand(rng, 1:strata, nrow(table))
+    table.age = rand(rng, Normal(50, 15), nrow(table))
+    tests = test_negative_data(rng, table; other_illness = 0.005, stop = 100.0,
+        exclude = :index, columns = (:stratum, :age))
+    return match_test_negatives(rng, tests; stratum = :stratum, ratio = 4)
 end
 
-data = simulate_strata(StableRNG(1))
+data = matched_data(StableRNG(1))
 ```
+
+Age has no effect in these data, so its coefficient is zero. With most people infected, the odds ratio of the test-negative design gives an efficacy below the hazard reduction of 0.6, as [the planning page](planning.md) shows.
 
 ## Maximum likelihood with Optim.jl
 
@@ -56,18 +59,18 @@ function InterventionStudies.estimate_effect(est::OptimConditionalLogistic, data
     )
 end
 
-estimate_effect(OptimConditionalLogistic(:stratum, [:age]), data)
+estimate_effect(OptimConditionalLogistic(:matched_set, [:age]), data)
 ```
 
-This gives an efficacy of 0.57 (95% interval 0.50 to 0.63). Over 20 simulated data sets, `operating_characteristics` shows the estimator recovering the true efficacy of 0.6:
+This gives an efficacy of 0.50 (95% interval 0.37 to 0.60). Over 20 simulated data sets, `operating_characteristics` compares the estimator with the hazard reduction of 0.6:
 
 ```julia
 operating_characteristics(20; truth = 0.6, rng = StableRNG(3)) do rng
-    estimate_effect(OptimConditionalLogistic(:stratum, [:age]), simulate_strata(rng))
+    estimate_effect(OptimConditionalLogistic(:matched_set, [:age]), matched_data(rng))
 end
 ```
 
-The bias is -0.004, the root mean squared error 0.025 and the coverage 1.0.
+The bias is -0.12, the root mean squared error 0.20 and the coverage 0.75: the estimates sit below 0.6 for the reason given above.
 
 ## Bayesian fit with Turing.jl
 
@@ -96,7 +99,7 @@ function InterventionStudies.estimate_effect(est::TuringConditionalLogistic, dat
     return (; effect, lower, upper)
 end
 
-estimate_effect(TuringConditionalLogistic(:stratum, [:age], StableRNG(2)), data)
+estimate_effect(TuringConditionalLogistic(:matched_set, [:age], StableRNG(2)), data)
 ```
 
-This gives a posterior median efficacy of 0.57 (95% credible interval 0.49 to 0.62). It works with `operating_characteristics` in the same way, at the cost of one sampler run for each simulated data set.
+This gives a posterior median efficacy of 0.49 (95% credible interval 0.37 to 0.60). It works with `operating_characteristics` in the same way, at the cost of one sampler run for each simulated data set.
