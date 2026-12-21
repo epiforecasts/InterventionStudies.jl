@@ -7,12 +7,18 @@ using Statistics
 
 # The design and the simulator in testutils are evaluated in a scope with only
 # `using InterventionStudies`, as a package outside it would have them.
-const OUTSIDE_FILES = [joinpath(@__DIR__, "testutils", f) for f in ("outside_design.jl", "outside_simulator.jl")]
+const OUTSIDE_FILES = [joinpath(@__DIR__, "testutils", f) for f in ("outside_design.jl", "outside_simulator.jl", "outside_spending.jl")]
 module OutsideScope
     using InterventionStudies
     using Random: randexp
     include(joinpath(@__DIR__, "testutils", "outside_design.jl"))
     include(joinpath(@__DIR__, "testutils", "outside_simulator.jl"))
+    include(joinpath(@__DIR__, "testutils", "outside_spending.jl"))
+end
+
+@testset "A spending function written outside the package" begin
+    bounds = sequential_boundaries([0.25, 0.5, 0.75, 1.0]; spending = OutsideScope.PowerSpending(2.0))
+    @test length(bounds) == 4
 end
 
 @testset "A simulator written outside the package" begin
