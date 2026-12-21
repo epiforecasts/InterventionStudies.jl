@@ -20,6 +20,13 @@ using DataFrames
     @test data.event == [true, false, true, true, false, false]
     @test data.cluster == [1, 1, 1, 2, 2, 2]
 
+    # A person whose `exclude` column is true is left out.
+    table.gone = [false, true, false, false]
+    left = trial_data(table, design; count_from = 5.0, end_of_follow_up = 40.0, exclude = :gone)
+    @test left.cluster == [1, 2, 2, 2]
+    @test left.time == [5.0, 12.0, 30.0, 40.0]
+    select!(table, Not(:gone))
+
     # A further column is repeated on both rows of a person.
     table.age = [30, 40, 50, 60]
     kept = trial_data(table, design; count_from = 5.0, end_of_follow_up = 40.0, columns = (:age,))

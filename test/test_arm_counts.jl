@@ -59,8 +59,9 @@ end
 struct ToyDesign <: InterventionStudies.AbstractDesign end
 struct ToySimulation end
 
-function InterventionStudies.analysis_data(table, ::ToyDesign; analysis_time = Inf, exclude = nothing, kwargs...)
-    seen = [t <= analysis_time && !(exclude !== nothing && x) for (t, x) in zip(table.time, table.index)]
+function InterventionStudies.analysis_data(table, ::ToyDesign; analysis_time = Inf)
+    all(.!table.index) || error("index cases reached the design")
+    seen = table.time .<= analysis_time
     return DataFrame(arm = table.arm[seen], event = table.event[seen])
 end
 
@@ -76,6 +77,7 @@ end
     times = [0.0, 2.0, 5.0]
     expected = [ArmCounts(0, 0, 0, 0), ArmCounts(1, 1, 0, 1), ArmCounts(1, 1, 1, 2)]
     @test arm_counts(ToySimulation(), ToyDesign(), times) == expected
+    @test trial_data(ToySimulation(), ToyDesign()).arm == ["intervention", "control", "control"]
 
     rng = Xoshiro(5)
     n = 60

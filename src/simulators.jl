@@ -65,7 +65,8 @@ and with a `design`
   enrolled.
 
 `columns` lists further attributes of the simulated people to add. A column
-the table already has is kept as built.
+the table already has is kept as built. A method must honour `event`: one
+that cannot give the event named throws an error instead of giving another.
 
 For a network model, building the table creates in `simulation` the people not yet reached by the outbreak. Without `EpiBranch.CommonRandomNumbers` this changes how a paused run continues.
 """
