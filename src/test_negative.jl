@@ -685,7 +685,7 @@ reads, as [`test_negative_data`](@ref) returns it, and `person` names the
 column that identifies each person, with none missing. The result is a
 `DataFrame` of the kept rows, in their original order.
 
-The negative test kept is drawn from a generator of the person and does not depend on the order of the rows or on the tests of other people.
+The negative test kept is drawn with a generator specific to the person. It does not depend on the order of the rows or on the tests of other people.
 """
 function one_test_per_person(
         rng::AbstractRNG, data; person::Symbol = :person, time::Symbol = :time,

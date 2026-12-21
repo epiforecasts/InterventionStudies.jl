@@ -67,6 +67,6 @@ and with a `design`
 `columns` lists further attributes of the simulated people to add. A column
 the table already has is kept as built.
 
-For a network model, building the table creates in `simulation` the people the outbreak has not reached. Without `EpiBranch.CommonRandomNumbers` this changes how a paused run continues.
+For a network model, building the table creates in `simulation` the people not yet reached by the outbreak. Without `EpiBranch.CommonRandomNumbers` this changes how a paused run continues.
 """
 function person_table end

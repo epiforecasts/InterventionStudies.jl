@@ -148,7 +148,7 @@ with `time` since the start of follow-up and `event` for those who fell ill.
 The methods are [`SymptomReports`](@ref), [`HomeVisits`](@ref) and
 [`TriggeredVisits`](@ref).
 
-Each contact draws from a generator of their own, keyed by `id` (the row number without that column). Runs from copies of `rng` then give a contact the same draws whatever happens to other contacts.
+Each contact draws from its own generator, keyed by `id` (the row number if there is no such column). Runs from copies of `rng` give a contact the same draws whatever happens to other contacts.
 
 Returns the data with `event` now `true` for the contacts counted as cases,
 the infections of the input in a column `truly_infected`, and a column `visits` with

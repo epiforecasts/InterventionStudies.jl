@@ -29,8 +29,8 @@ from `coprimary_window` after the illness of the index case for `follow_up`,
 and a contact ill in that time is a secondary case. Rows whose `exclude`
 column is `true` are left out of the households.
 
-The `id` of a contact is the value of the column named by `id`, or the pair `(household, position)` without one.
-Each household is brought in or not by a generator of its own: runs from copies of `rng` bring in the same households whatever changes in others.
+The `id` of a contact is the value of the column `id` names, or the pair `(household, position)` if there is no such column.
+Each household has its own generator to decide whether it is brought in. Runs from copies of `rng` bring in the same households whatever changes in other households.
 """
 function case_ascertained_data(
         rng::AbstractRNG, table; household::Symbol = :household,
