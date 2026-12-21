@@ -31,6 +31,10 @@ end
         intervention_time = rand(rng, [5.0, 10.0, 20.0], n),
         excluded = rand(rng, [true, false, missing], n)
     )
+    # Events at the start of follow-up in the second design.
+    table.arm[4:5] .= ["intervention", "control"]
+    table.event_time[4:5] .= 10.0
+    table.excluded[4:5] .= false
     reference(design; kwargs...) = [
         arm_counts(trial_data(table, design; analysis_time = t, kwargs...); outcome = :event)
             for t in times
@@ -55,8 +59,9 @@ end
 struct ToyDesign <: InterventionStudies.AbstractDesign end
 struct ToySimulation end
 
-function InterventionStudies.analysis_data(table, ::ToyDesign; analysis_time = Inf, exclude = nothing, kwargs...)
-    seen = [t <= analysis_time && !(exclude !== nothing && x) for (t, x) in zip(table.time, table.index)]
+function InterventionStudies.analysis_data(table, ::ToyDesign; analysis_time = Inf)
+    all(.!table.index) || error("index cases reached the design")
+    seen = table.time .<= analysis_time
     return DataFrame(arm = table.arm[seen], event = table.event[seen])
 end
 
@@ -72,6 +77,7 @@ end
     times = [0.0, 2.0, 5.0]
     expected = [ArmCounts(0, 0, 0, 0), ArmCounts(1, 1, 0, 1), ArmCounts(1, 1, 1, 2)]
     @test arm_counts(ToySimulation(), ToyDesign(), times) == expected
+    @test trial_data(ToySimulation(), ToyDesign()).arm == ["intervention", "control", "control"]
 
     rng = Xoshiro(5)
     n = 60

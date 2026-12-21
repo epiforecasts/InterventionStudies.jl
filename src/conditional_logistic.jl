@@ -19,7 +19,7 @@ differentiation, such as ForwardDiff.jl, can give its gradient and Hessian. Each
 stratum denominator uses the recursion of Gail, Lubin and Rubinstein (1981),
 scaled to keep strata with hundreds of cases within floating-point range.
 The caller does the fitting: the documentation shows a maximum likelihood fit
-with Optim.jl and a Bayesian fit with Turing.jl.
+with Optim.jl and a Bayesian fit with Wren.jl.
 """
 function conditional_loglikelihood(data; strata::Symbol, covariates = Symbol[])
     groups = _clogit_strata(data, strata, collect(Symbol, covariates))
