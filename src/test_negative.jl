@@ -205,7 +205,7 @@ struct TestAtOnset <: AbstractTestTiming end
 """
     DailyTesting(; until = :recovery_time)
 
-A person is tested on each day of illness, each test taken with the probability that `care_seeking` gives. Illnesses that overlap form one spell, with one chance of a test on each day from its first onset while one of them lasts. An illness shorter than a day gives one chance at its onset. A test is of the infection under study when that illness covers its time. Illness with the infection under study lasts until the time in the column `until`, which [`person_table`](@ref) gives as `recovery_time`. It must be finite for each person with an `event_time`, and `test_negative_data` raises an error otherwise.
+A person is tested on each day of illness, each test taken with the probability given by `care_seeking`. Illnesses that overlap form one spell, with one chance of a test on each day from its first onset while one of them lasts. An illness shorter than a day gives one chance at its onset. A test is of the infection under study when that illness covers its time. Illness with the infection under study lasts until the time in the column `until`, which [`person_table`](@ref) reports as `recovery_time`. It must be finite for each person with an `event_time`; otherwise `test_negative_data` raises an error.
 """
 struct DailyTesting <: AbstractTestTiming
     until::Symbol
@@ -427,7 +427,7 @@ further columns of `table` to keep, such as the cluster of each person.
 
 `table` has one row per person, such as [`person_table`](@ref) gives. Illness with the infection under study starts at `event_time`, and illness from other causes is drawn from `other_illness`, an [`AbstractOtherIllness`](@ref) or a constant rate. `testing` says when illness leads to a test ([`TestAtOnset`](@ref), [`DailyTesting`](@ref)), `care_seeking` the probability that each chance of a test is taken (a number, or a function of vaccination status, cause of illness and the row of the person), and `test` the tests that are positive ([`CauseOfIllness`](@ref), [`InfectionAtTest`](@ref)).
 
-`id` must hold a different, non-missing value for each person kept; without an `id` column the row number is used. `stop` must be finite unless illness always ends, so a `RecurrentIllness` or `EpisodicIllness` at a positive rate, or a `DailyTesting` illness that never ends, needs a finite `stop`. `InfectionAtTest` needs infection and recovery times in `table`, finite for each person with an `event_time`.
+`id` must hold a different, non-missing value for each person kept; without an `id` column the row number is used. `stop` must be finite unless illness always ends. A `RecurrentIllness` or `EpisodicIllness` at a positive rate, or a `DailyTesting` illness that never ends, needs a finite `stop`. `InfectionAtTest` needs infection and recovery times in `table`, finite for each person with an `event_time`.
 
 Each person draws from generators of their own, keyed by `id`. Runs from copies of `rng` then give everyone the same illnesses, whatever changes for other people.
 """
