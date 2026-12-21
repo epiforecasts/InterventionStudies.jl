@@ -6,7 +6,7 @@ The data have one row per tested participant, with the columns `vaccinated` and 
 
 The examples use data from a model with a different baseline odds of testing positive in each of 150 strata, a vaccine efficacy of 0.6 and an effect of age.
 
-```julia
+```@example clogit
 using InterventionStudies, DataFrames, Distributions, StableRNGs, Random
 
 function simulate_strata(rng; strata = 150, efficacy = 0.6)
@@ -24,13 +24,14 @@ function simulate_strata(rng; strata = 150, efficacy = 0.6)
 end
 
 data = simulate_strata(StableRNG(1))
+first(data, 5)
 ```
 
 ## Maximum likelihood with Optim.jl
 
 The estimator maximises the likelihood with Optim.jl, with gradients from ForwardDiff.jl, and takes the standard error of the log odds ratio from the inverse of the observed information. It returns `NaN` when the fit does not converge or the information matrix is not positive definite, as when no vaccinated participant tests positive.
 
-```julia
+```@example clogit
 using InterventionStudies, Distributions, LinearAlgebra, Optim, ForwardDiff
 
 struct OptimConditionalLogistic <: AbstractEstimator
@@ -59,44 +60,48 @@ end
 estimate_effect(OptimConditionalLogistic(:stratum, [:age]), data)
 ```
 
-This gives an efficacy of 0.57 (95% interval 0.50 to 0.63). Over 20 simulated data sets, `operating_characteristics` shows the estimator recovering the true efficacy of 0.6:
+Over 20 simulated data sets, `operating_characteristics` shows how well the estimator recovers the true efficacy of 0.6:
 
-```julia
+```@example clogit
 operating_characteristics(20; truth = 0.6, rng = StableRNG(3)) do rng
     estimate_effect(OptimConditionalLogistic(:stratum, [:age]), simulate_strata(rng))
 end
 ```
 
-The bias is -0.004, the root mean squared error 0.025 and the coverage 1.0.
+## Bayesian fit with Wren.jl
 
-## Bayesian fit with Turing.jl
+Wren.jl takes the likelihood through a method of `logdensityof`, here for a small wrapper around the function that `conditional_loglikelihood` returns. The model puts a normal prior with standard deviation 1 on each coefficient and adds the log-likelihood with `@addloglikelihood`. It is sampled with `nuts`, which differentiates the likelihood with Enzyme.jl. The estimator reports the posterior median of efficacy with a central credible interval.
 
-The model puts a normal prior with standard deviation 1 on each coefficient and adds the conditional log-likelihood to the log density with `@addlogprob!`. The estimator reports the posterior median of efficacy with a central credible interval.
+```@example clogit
+using Wren, Enzyme
 
-```julia
-using Turing
-
-@model function clogit_model(loglik, p)
-    beta ~ filldist(Normal(0, 1), p)
-    Turing.@addlogprob! loglik(beta)
+struct ConditionalLogisticLikelihood{F}
+    loglik::F
 end
 
-struct TuringConditionalLogistic <: AbstractEstimator
+Wren.logdensityof(l::ConditionalLogisticLikelihood, beta) = l.loglik(beta)
+
+@wren function clogit_model(likelihood, p)
+    beta ~ product_distribution(fill(Normal(0, 1), p))
+    @addloglikelihood logdensityof(likelihood, beta)
+end
+
+struct WrenConditionalLogistic <: AbstractEstimator
     strata::Symbol
     covariates::Vector{Symbol}
     rng::AbstractRNG
 end
 
-function InterventionStudies.estimate_effect(est::TuringConditionalLogistic, data; level = 0.95)
+function InterventionStudies.estimate_effect(est::WrenConditionalLogistic, data; level = 0.95)
     loglik = conditional_loglikelihood(data; strata = est.strata, covariates = est.covariates)
-    model = clogit_model(loglik, length(est.covariates) + 1)
-    chain = sample(est.rng, model, NUTS(), 1000; progress = false)
-    efficacy = 1 .- exp.(vec(Array(chain[@varname(beta[1])])))
+    model = clogit_model(ConditionalLogisticLikelihood(loglik), length(est.covariates) + 1)
+    chain = nuts(est.rng, model, 1000; progress = false)
+    efficacy = 1 .- exp.(vec(chain[@vn(beta[1])]))
     lower, effect, upper = quantile(efficacy, [(1 - level) / 2, 0.5, (1 + level) / 2])
     return (; effect, lower, upper)
 end
 
-estimate_effect(TuringConditionalLogistic(:stratum, [:age], StableRNG(2)), data)
+estimate_effect(WrenConditionalLogistic(:stratum, [:age], StableRNG(2)), data)
 ```
 
-This gives a posterior median efficacy of 0.57 (95% credible interval 0.49 to 0.62). It works with `operating_characteristics` in the same way, at the cost of one sampler run for each simulated data set.
+The posterior median and interval agree with the Optim.jl estimate. The estimator works with `operating_characteristics` in the same way, at the cost of one sampler run for each simulated data set.
