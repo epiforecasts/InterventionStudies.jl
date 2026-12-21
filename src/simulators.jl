@@ -64,6 +64,9 @@ and with a `design`
 - `enrolment_time`: for designs allocated by [`Rings`](@ref), when the ring was
   enrolled.
 
+`design` must be the design the simulation was built with: an `ArgumentError`
+follows otherwise, and when the simulation has no design.
+
 `columns` lists further attributes of the simulated people to add. A column
 the table already has is kept as built.
 
