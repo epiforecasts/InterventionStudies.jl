@@ -1,6 +1,6 @@
 # Planning and analysing a study
 
-This page goes from a design to its power, makes test-negative data, and sizes a trial. The simulated studies use [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl), as on [the home page](index.md).
+This page covers power by simulation, test-negative data and sample sizes. The simulated studies use [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl), as on [the home page](index.md).
 
 ## Power by simulation
 
@@ -47,10 +47,10 @@ The odds ratio gives an efficacy of 0.49 (95% interval 0.41 to 0.56), below the 
 cluster_sample_size(0.1, 0.04; cluster_size = 50, icc = 0.02)
 ```
 
-This is 12 clusters in each arm. [`cluster_power`](@ref) is its inverse. For a trial that stops after a number of cases, [`cases_needed`](@ref) gives the cases for an exact test to reject an efficacy of 0.3 or less when the efficacy is 0.6.
+This gives 12 clusters in each arm. [`cluster_power`](@ref) does the reverse. For a trial that stops after a number of cases, [`cases_needed`](@ref) gives the cases for an exact test to reject an efficacy of 0.3 or less when the efficacy is 0.6.
 
 ```@example planning
 cases_needed(0.6; null_efficacy = 0.3)
 ```
 
-This is 154 cases. [`group_sequential`](@ref) and [`stopping_distribution`](@ref) plan a trial that can stop early.
+This gives 154 cases. [`group_sequential`](@ref) and [`stopping_distribution`](@ref) plan a trial that can stop early.

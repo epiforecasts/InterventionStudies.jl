@@ -4,7 +4,7 @@ For test-negative data in strata, such as sites, weeks or age bands, the odds of
 
 The data have one row per tested participant, with the columns `vaccinated` and `test_positive`, a stratum column and any covariates. The first coefficient is the log odds ratio of vaccination, followed by one for each covariate, and efficacy is one minus the odds ratio. Because the function accepts any real element type, ForwardDiff.jl can differentiate it.
 
-The examples use the tests of an outbreak in a population of 3000 with a vaccine of efficacy 0.6 given to half of it. [`test_negative_data`](@ref) draws the tests, each person is given one of 30 strata and an age, and [`match_test_negatives`](@ref) pairs each case with up to four test-negatives of its stratum. Its column `matched_set` is then the stratum of the estimator.
+The examples use the tests of an outbreak in a population of 3000 with a vaccine of efficacy 0.6 given to half of it. [`test_negative_data`](@ref) draws the tests, each person is given one of 30 strata and an age, and [`match_test_negatives`](@ref) pairs each case with up to four test-negatives of its stratum. The estimator takes the column `matched_set` as its stratum.
 
 ```julia
 using EpiBranch, InterventionStudies, DataFrames, Distributions, StableRNGs, Random
