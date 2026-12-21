@@ -1,6 +1,6 @@
 # Fitting a model to a study
 
-InterventionStudies.jl computes the estimators that are a formula on counts, such as [`AttackRateRatio`](@ref) and [`TestNegativeOddsRatio`](@ref). A model that has to be fitted is better fitted by a package made for it. For a Cox model the package gives the likelihood, [`cox_loglikelihood`](@ref), and this page shows three ways to fit it, and how to allow for correlated outcomes within a cluster. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref), so that [`operating_characteristics`](@ref) can run it over many simulated trials.
+[`CoxHazardRatio`](@ref) fits a Cox model with the arm as its only covariate. For anything more, such as a robust standard error, a frailty, a prior or infection times known only to an interval, the package gives the likelihood and this page fits it with Survival.jl, Optim.jl or Turing.jl. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref), so that [`operating_characteristics`](@ref) can run it over many simulated trials.
 
 ## A trial at four sites
 
@@ -27,7 +27,7 @@ data = site_trial(StableRNG(1))
 first(data, 3)
 ```
 
-The two estimators fitted by maximum likelihood turn a log hazard ratio and its standard error into an efficacy with a Wald interval:
+The fits by maximum likelihood below turn a log hazard ratio and its standard error into an efficacy with a Wald interval:
 
 ```@example fitting
 function wald(beta, se, level)
@@ -101,7 +101,7 @@ end
 nothing # hide
 ```
 
-Both `strata` and `entry` can be given to the two functions alike. The trial below randomises twenty communities. The hazard varies between them, so outcomes within a community are correlated.
+`cox_score_residuals` takes `strata` and `entry` as `cox_loglikelihood` does. The trial below randomises twenty communities. The hazard varies between them, so outcomes within a community are correlated.
 
 ```@example fitting
 function community_trial(rng; n_communities = 20, n_per_community = 60, efficacy = 0.6, follow_up = 30.0)
@@ -220,37 +220,6 @@ DataFrame(
 ```
 
 Both frailties widen the interval compared with the model without one. `cox_frailty_loglikelihood` takes `strata` and `entry` like the other likelihoods.
-
-For a trial with many clusters, [`InterventionStudies.loglikelihood_gradient!`](@ref) gives the gradient of `ℓ` far faster than automatic differentiation can, for a quasi-Newton optimiser such as `LBFGS` in place of `Newton()`. A gamma frailty needs no Hessian to find its variance. For the standard error, the Jacobian of that gradient by ForwardDiff.jl gives the Hessian once, at the maximum.
-
-In Turing.jl the log frailties and the variance are parameters of the model, and the posterior integrates the frailties out. The log density of the frailties enters through `@addlogprob!`; with a flat prior on the log frailties it is their only prior.
-
-```@example fitting
-@model function frailty_cox_model(ℓ, prior, logpdf)
-    beta ~ prior
-    variance ~ Exponential(1)
-    b ~ filldist(Turing.Flat(), ℓ.n_clusters)
-    Turing.@addlogprob! ℓ(beta, b) + logpdf(b, variance)
-end
-
-struct BayesianFrailtyCox{P <: UnivariateDistribution, F <: Function} <: AbstractEstimator
-    cluster::Symbol
-    prior::P
-    logpdf::F
-end
-
-function InterventionStudies.estimate_effect(est::BayesianFrailtyCox, data; level = 0.95)
-    ℓ = cox_frailty_loglikelihood(data; cluster = est.cluster)
-    chain = sample(frailty_cox_model(ℓ, est.prior, est.logpdf), NUTS(), 1000; progress = false)
-    efficacy = 1 .- exp.(vec(chain[:beta]))
-    tail = (1 - level) / 2
-    return (effect = median(efficacy), lower = quantile(efficacy, tail), upper = quantile(efficacy, 1 - tail))
-end
-
-estimate_effect(BayesianFrailtyCox(:community, Normal(0, 1), log_normal_frailty_logpdf), communities)
-```
-
-The `coxph` of Survival.jl has no frailty term. Once it fits frailties, it can stand beside these fits.
 
 ## Comparing the fits over many trials
 
