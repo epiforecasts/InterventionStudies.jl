@@ -31,7 +31,7 @@ end
         intervention_time = rand(rng, [5.0, 10.0, 20.0], n),
         excluded = rand(rng, [true, false, missing], n)
     )
-    # Cases at the start of follow-up of the second design.
+    # Events at the start of follow-up in the second design.
     table.arm[4:5] .= ["intervention", "control"]
     table.event_time[4:5] .= 10.0
     table.excluded[4:5] .= false

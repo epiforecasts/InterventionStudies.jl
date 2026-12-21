@@ -38,7 +38,7 @@ using DataFrames
     @test isfinite(estimate_effect(CoxHazardRatio(entry = :entry), data).effect)
     @test isnan(estimate_effect(CoxHazardRatio(entry = :entry, strata = :cluster), data).effect)
 
-    # Boundary cases: at crossover, at crossover + count_from, just after, and at start.
+    # Events at the boundaries: at crossover, at crossover + count_from, just after it, and at start.
     edges = DataFrame(
         cluster = [1, 1, 1, 1], intervention_time = fill(10.0, 4),
         event_time = [10.0, 15.0, 15.5, 2.0],
