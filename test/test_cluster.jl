@@ -350,3 +350,52 @@ end
     r = ClusterRandomised()
     @test InterventionStudies.assign(r, StableRNG(2), "x") == InterventionStudies.assign(r, StableRNG(2))
 end
+
+@testset "intracluster_correlation with unequal clusters" begin
+    # Analysis of variance estimator written out by hand. Using the mean
+    # cluster size for n0 instead of the adjusted size would give 0.0025904.
+    cluster_data(sizes, cases, arms) = DataFrame(
+        arm = reduce(vcat, [fill(a, n) for (a, n) in zip(arms, sizes)]),
+        cluster = reduce(vcat, [fill(c, n) for (c, n) in enumerate(sizes)]),
+        event = reduce(vcat, [vcat(trues(y), falses(n - y)) for (y, n) in zip(cases, sizes)]),
+    )
+
+    sizes, cases = [5, 20, 8, 40, 12, 3], [1, 9, 2, 20, 3, 2]
+    N, k, p = sum(sizes), length(sizes), sum(cases) / sum(sizes)
+    msb = sum(sizes .* (cases ./ sizes .- p) .^ 2) / (k - 1)
+    msw = sum(cases .* (1 .- cases ./ sizes)) / (N - k)
+    n0 = (N - sum(abs2, sizes) / N) / (k - 1)
+    ρ = (msb - msw) / (msb + (n0 - 1) * msw)
+    @test ρ ≈ 0.0030370 atol = 1.0e-7
+    data = cluster_data(sizes, cases, fill("a", k))
+    @test intracluster_correlation(data) ≈ ρ
+    mean_size = (msb - msw) / (msb + (N / k - 1) * msw)
+    @test mean_size ≈ 0.0025904 atol = 1.0e-7
+    @test !isapprox(intracluster_correlation(data), mean_size; atol = 1.0e-4)
+
+    # With by, each group has its own mean risk and n0 uses the group totals.
+    sizes = [6, 14, 10, 25, 8, 12, 30, 5, 15]
+    cases = [1, 3, 2, 6, 2, 4, 9, 1, 5]
+    arms = [fill("intervention", 4); fill("control", 5)]
+    data = cluster_data(sizes, cases, arms)
+    N, k = sum(sizes), length(sizes)
+    groups = unique(arms)
+    between = squares = 0.0
+    for g in groups
+        i = arms .== g
+        p_g = sum(cases[i]) / sum(sizes[i])
+        between += sum(sizes[i] .* (cases[i] ./ sizes[i] .- p_g) .^ 2)
+        squares += sum(abs2, sizes[i]) / sum(sizes[i])
+    end
+    df = k - length(groups)
+    msb = between / df
+    msw = sum(cases .* (1 .- cases ./ sizes)) / (N - k)
+    n0 = (N - squares) / df
+    ρ = (msb - msw) / (msb + (n0 - 1) * msw)
+    @test intracluster_correlation(data; by = :arm) ≈ ρ
+    # The pooled estimate differs, since it ignores the arms.
+    @test !isapprox(intracluster_correlation(data), ρ; atol = 1.0e-3)
+    # Replacing the group totals by the overall total changes the estimate.
+    wrong = (msb - msw) / (msb + ((N - sum(abs2, sizes) / N) / df - 1) * msw)
+    @test !isapprox(wrong, ρ; atol = 1.0e-4)
+end
