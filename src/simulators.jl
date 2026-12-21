@@ -25,8 +25,8 @@ add_design(model, IndividuallyRandomised(),
     when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6))
 ```
 
-[`Rings`](@ref) set no such attributes, so `intervention` must be such a
-function, otherwise an `ArgumentError` is raised. The callable returns the
+[`Rings`](@ref) set no such attributes. For them `intervention` must be such a
+function, and `add_design` raises an `ArgumentError` otherwise. The callable returns the
 delay from enrolment, the `dose_delay` of a `RingVaccination`. The rings are
 the contacts traced by a `ContactTracing` among the interventions of `model`.
 """
