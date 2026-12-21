@@ -205,7 +205,7 @@ struct TestAtOnset <: AbstractTestTiming end
 """
     DailyTesting(; until = :recovery_time)
 
-A test on each day of illness, each taken with the probability that `care_seeking` gives. Illnesses that overlap form one spell, with one chance of a test on each day from its first onset while one of them lasts. An illness shorter than a day gives one chance at its onset. A test is of the infection under study when that illness covers its time. Illness with the infection under study lasts until the time in the column `until`, which [`person_table`](@ref) gives as `recovery_time`.
+A person is tested on each day of illness, each test taken with the probability that `care_seeking` gives. Illnesses that overlap form one spell, with one chance of a test on each day from its first onset while one of them lasts. An illness shorter than a day gives one chance at its onset. A test is of the infection under study when that illness covers its time. Illness with the infection under study lasts until the time in the column `until`, which [`person_table`](@ref) gives as `recovery_time`.
 """
 struct DailyTesting <: AbstractTestTiming
     until::Symbol
@@ -425,9 +425,9 @@ The data of a test-negative study: one row per test between `start` and
 (the time of the test), `vaccinated` and `test_positive`. `columns` names
 further columns of `table` to keep, such as the cluster of each person.
 
-`table` has one row per person, such as [`person_table`](@ref) gives. Illness with the infection under study starts at `event_time`, and illness from other causes is drawn from `other_illness`, an [`AbstractOtherIllness`](@ref) or a constant rate. `testing` says when illness leads to a test ([`TestAtOnset`](@ref), [`DailyTesting`](@ref)), `care_seeking` the probability that each chance of a test is taken (a number, or a function of vaccination status, cause of illness and the row of the person), and `test` which tests are positive ([`CauseOfIllness`](@ref), [`InfectionAtTest`](@ref)).
+`table` has one row per person, such as [`person_table`](@ref) gives. Illness with the infection under study starts at `event_time`, and illness from other causes is drawn from `other_illness`, an [`AbstractOtherIllness`](@ref) or a constant rate. `testing` says when illness leads to a test ([`TestAtOnset`](@ref), [`DailyTesting`](@ref)), `care_seeking` the probability that each chance of a test is taken (a number, or a function of vaccination status, cause of illness and the row of the person), and `test` the tests that are positive ([`CauseOfIllness`](@ref), [`InfectionAtTest`](@ref)).
 
-Each person draws from generators of their own, keyed by `id`, so that runs from copies of `rng` give everyone the same illnesses whatever changes for other people.
+Each person draws from generators of their own, keyed by `id`. Runs from copies of `rng` then give everyone the same illnesses, whatever changes for other people.
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
