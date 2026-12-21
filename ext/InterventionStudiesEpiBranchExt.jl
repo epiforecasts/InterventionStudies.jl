@@ -15,7 +15,7 @@ function InterventionStudies.add_design(model::ModelSpec, design::AbstractDesign
     attributes, allocation = _allocation(unit, design)
     return ModelSpec(
         model;
-        attributes = [EpiBranch.attributes(model); _record_design(design); attributes],
+        attributes = [EpiBranch.attributes(model); (rng, ind) -> (ind.state[:design] = design; nothing); attributes],
         interventions = [
             EpiBranch.interventions(model); allocation;
             _interventions(intervention, _intervention_time(unit))
@@ -26,9 +26,6 @@ end
 _interventions(iv::AbstractIntervention, when) = AbstractIntervention[iv]
 _interventions(ivs::AbstractVector{<:AbstractIntervention}, when) = ivs
 _interventions(build, when) = _interventions(build(when), when)
-
-# Every person carries the design, so that `person_table` can check it.
-_record_design(design) = (rng, ind) -> (ind.state[:design] = design; nothing)
 
 function _record!(ind, design, allocation, rng)
     eligible = receives_intervention(design, allocation, EpiBranch.stream(rng, ind.id, :eligibility))
