@@ -72,15 +72,10 @@ end
         StableRNG(1), table; arm = :vaccinated, start = 1.0, stop = 20.0,
         coprimary_window = 1.0, follow_up = 10.0
     )
-    # Household 1 has its index case before `start`, so it is left out. In
-    # household 2 the index case is at 2, the contact ill at 3 (the end of the
-    # co-primary window) is co-primary, and the contact ill at 13 (the end of
-    # follow-up) is kept as an event at `follow_up`.
     @test data.cluster == [2, 2]
     @test data.arm == ["control", "intervention"]
     @test data.event == [true, false]
     @test data.time == [10.0, 10.0]
-    # An index case exactly at `start` or `stop` is kept.
     @test unique(
         case_ascertained_data(
             StableRNG(1), table; arm = :vaccinated, start = 0.5, stop = 2.0,
