@@ -6,11 +6,11 @@ of the column named by `strata` such as the community, and pooled over strata
 as a fixed-effect meta-analysis: the log ratios, one minus the efficacy, are
 averaged with weights one over their variance. The log ratio and its standard
 error in each stratum come from [`log_ratio_se`](@ref), so only estimators with
-a method of it can be pooled. [`ScoreAttackRateRatio`](@ref) cannot and throws
+a method of it can be pooled. [`ScoreAttackRateRatio`](@ref) has none and throws
 an `ArgumentError`; use [`AttackRateRatio`](@ref). Strata without a finite
 estimate and standard error, such as those without cases in an arm, are left
-out, and so are strata whose standard error is zero up to rounding, such as
-clusters that all have the same risk, as they give no estimate of their
+out. Strata with a standard error of zero up to rounding, such as clusters that
+all have the same risk, are also left out because they give no estimate of the
 variance.
 """
 struct InverseVarianceMeta{E <: AbstractEstimator} <: AbstractEstimator
