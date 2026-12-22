@@ -94,9 +94,9 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
                 for (onset, recovery, cause) in illnesses
         ]; by = first
     )
-    # Days are counted to `stop` while a spell lasts, which is for ever for
-    # an illness that never ends, such as one from other causes written
-    # outside the package.
+    # Days are counted to `stop` while a spell lasts. A spell with an illness
+    # that never ends, such as one from other causes written outside the
+    # package, lasts for ever.
     any(s -> !s.cause && isnan(s.recovery), spells) && throw(
         ArgumentError(
             "DailyTesting needs the end of every illness, and `other_illness_episodes` gave an illness from another cause a `NaN` end"

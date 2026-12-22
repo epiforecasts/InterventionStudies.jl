@@ -21,8 +21,8 @@ struct CauseOfIllness <: AbstractDiagnosticTest end
 A test is positive when the person is infected at the time of the test, from
 the time in the column `from` until the time in the column `until` of the
 table. Illness from another cause is then positive in a person who is infected
-at the same time, and illness with the infection under study is negative once
-the person has recovered. An infection whose time in `until` is not after
+at the same time. Illness with the infection under study is negative once the
+person has recovered. An infection whose time in `until` is not after
 its time in `from` is present at its time in `from` alone, as the illness it
 causes covers its onset under [`DailyTesting`](@ref).
 [`person_table`](@ref) gives the default columns, `infection_time` and
