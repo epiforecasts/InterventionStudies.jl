@@ -90,6 +90,28 @@ end
     @test_throws ArgumentError trial_data(table, design; count_from = 10.0, count_until = 30.0, columns = (:cluster,))
 end
 
+@testset "permutation_test on a ring trial" begin
+    rings = repeat(1:6; inner = 10)
+    table = DataFrame(
+        arm = [r <= 3 ? "intervention" : "control" for r in rings],
+        group = rings, enrolment_time = 0.0,
+        event_time = [r >= 4 && i % 10 < 4 ? 20.0 : NaN for (i, r) in enumerate(rings)],
+    )
+    r = permutation_test(
+        StableRNG(1), table, RingTrial(), AttackRateRatio();
+        allocation = :arm, cluster = :group, count_until = 40.0, n_permutations = 99
+    )
+    @test r.z == Inf
+    @test 0.0 < r.p_value < 0.3
+    renamed = rename(table, :group => :cluster)
+    r2 = permutation_test(
+        StableRNG(1), renamed, RingTrial(), AttackRateRatio();
+        allocation = :arm, count_until = 40.0, n_permutations = 99
+    )
+    @test r2 == r
+    @test trial_data(table, RingTrial(); cluster = :group, count_until = 40.0).cluster == rings
+end
+
 @testset "IndividuallyRandomised draws the arm before enrolment" begin
     full, partial = IndividuallyRandomised(), IndividuallyRandomised(participation = 0.5)
     for seed in 1:50

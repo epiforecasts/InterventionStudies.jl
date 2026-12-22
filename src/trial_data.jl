@@ -143,7 +143,7 @@ end
 
 """
     analysis_data(table, design::RingTrial; arm = :arm, event_time = :event_time,
-               ring = :cluster, enrolment = :enrolment_time,
+               cluster = :cluster, enrolment = :enrolment_time,
                count_from = 10.0, count_until, analysis_time = Inf,
                exclude = nothing, columns = ())
 
@@ -152,7 +152,7 @@ columns `arm`, `cluster` (the ring), `time` and `event`. Each ring is followed
 from its own enrolment. A case counts if its event falls between `count_from`
 and `count_until` after enrolment, and `time` is measured from `count_from`
 after enrolment. Members with an event before then are left out. The keywords
-`ring` and `enrolment` name the columns with the ring of each member and its
+`cluster` and `enrolment` name the columns with the ring of each member and its
 enrolment time. An interim analysis at `analysis_time` sees only the events up
 to then: rings are followed until then at most, and rings whose follow-up has
 not started by then are left out. `columns` names further columns of `table`
@@ -164,7 +164,7 @@ Ebola ça Suffit counted cases from day 10 after randomisation in both arms.
 """
 function analysis_data(
         table, design::RingTrial; arm::Symbol = :arm, event_time::Symbol = :event_time,
-        ring::Symbol = :cluster, enrolment::Symbol = :enrolment_time,
+        cluster::Symbol = :cluster, enrolment::Symbol = :enrolment_time,
         count_from::Real = 10.0, count_until::Real, analysis_time::Real = Inf,
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
@@ -192,7 +192,7 @@ function analysis_data(
         has_event && t < start && continue
         event = has_event && t <= stop
         push!(arms, label)
-        push!(clusters, Tables.getcolumn(row, ring))
+        push!(clusters, Tables.getcolumn(row, cluster))
         push!(times, (event ? t : stop) - start)
         push!(events, event)
         foreach(name -> push!(extra[name], Tables.getcolumn(row, name)), columns)

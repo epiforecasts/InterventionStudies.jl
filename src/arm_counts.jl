@@ -114,7 +114,7 @@ end
 function _arm_counts(
         table, design::RingTrial, analysis_times; arm::Symbol = :arm,
         event_time::Symbol = :event_time, enrolment::Symbol = :enrolment_time,
-        count_from::Real = 10.0, count_until::Real, ring::Symbol = :cluster,
+        count_from::Real = 10.0, count_until::Real, cluster::Symbol = :cluster,
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
