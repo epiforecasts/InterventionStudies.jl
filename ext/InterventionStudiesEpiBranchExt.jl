@@ -14,13 +14,16 @@ function InterventionStudies.add_design(model::ModelSpec, design::AbstractDesign
     unit = allocation_unit(design)
     _check_unit(unit, model, intervention)
     attributes, allocation = _allocation(unit, design)
+    added = _interventions(intervention, _intervention_time(unit))
+    labels = Tuple(unique(EpiBranch.dose_label(iv) for iv in [EpiBranch.interventions(model); added] if iv isa EpiBranch.AbstractVaccination))
     return ModelSpec(
         model;
-        attributes = [EpiBranch.attributes(model); (rng, ind) -> (ind.state[:design] = design; nothing); attributes],
-        interventions = [
-            EpiBranch.interventions(model); allocation;
-            _interventions(intervention, _intervention_time(unit))
-        ]
+        attributes = [
+            EpiBranch.attributes(model);
+            (rng, ind) -> (ind.state[:design] = design; ind.state[:dose_labels] = labels; nothing);
+            attributes
+        ],
+        interventions = [EpiBranch.interventions(model); allocation; added]
     )
 end
 
@@ -148,7 +151,7 @@ function InterventionStudies.person_table(
         id = [ind.id for ind in people],
         index = [_is_index(ind) for ind in people],
         event_time = [_event_time(ind, event) for ind in people],
-        vaccinated = [is_vaccinated(ind) for ind in people],
+        vaccinated = [any(l -> is_vaccinated(ind; dose_label = l), get(ind.state, :dose_labels, (:default,))) for ind in people],
         infection_time = [is_infected(ind) ? float(ind.infection_time) : NaN for ind in people],
         recovery_time = [_infection_end(ind) for ind in people],
     )
