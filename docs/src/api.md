@@ -1,6 +1,6 @@
 # API reference
 
-Names the package does not export are for [extending the package](extending.md) and are called qualified.
+Names the package does not export are for [extending the package](extending.md) and are called with the module name.
 
 ## Designs and study data
 
