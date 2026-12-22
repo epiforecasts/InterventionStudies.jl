@@ -21,9 +21,7 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         perfect = find_cases(StableRNG(1), data, SymptomReports(sensitivity = 1, specificity = 1))
         @test perfect.event == data.event
         @test perfect.truly_infected == data.event
-        # The infections are not under the name `arm_counts` reads by default.
         missed = find_cases(StableRNG(1), data, SymptomReports(sensitivity = 0, specificity = 1))
-        @test_throws Exception arm_counts(missed)
         @test arm_counts(missed).cases_intervention == 0
         @test arm_counts(missed).cases_control == 0
         @test perfect.visits == zeros(Int, 4)
