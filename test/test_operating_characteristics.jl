@@ -1,3 +1,5 @@
+using StableRNGs
+
 @testset "operating_characteristics by hand" begin
     results = [
         (effect = 0.7, lower = 0.5, upper = 0.9),
@@ -17,5 +19,10 @@
     @test oc.coverage == 2 / 3
     @test oc.power == 1 / 3
 
+    draw = rng -> (e = rand(rng); (effect = e, lower = e - 0.1, upper = e + 0.1))
+    positional = operating_characteristics(StableRNG(2), draw, 20; truth = 0.5)
+    @test positional == operating_characteristics(draw, 20; truth = 0.5, rng = StableRNG(2))
+
     @test_throws ArgumentError operating_characteristics(rng -> nothing, 0; truth = 0.5)
+    @test_throws ArgumentError operating_characteristics(StableRNG(1), rng -> nothing, 0; truth = 0.5)
 end

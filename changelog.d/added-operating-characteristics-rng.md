@@ -1,0 +1,1 @@
+Added `operating_characteristics(rng, trial, n_sim; truth)`, which takes the generator as its first argument like the other functions that draw random numbers. The form with `rng` as a keyword still works.
