@@ -439,8 +439,8 @@ end
     rng = StableRNG(4)
     draws(coverage) = mean(
         InterventionStudies.receives_intervention(
-                AllocatedClusters(; allocation, coverage), allocation["a"], rng
-            ) for _ in 1:20_000
+            AllocatedClusters(; allocation, coverage), allocation["a"], rng
+        ) for _ in 1:20_000
     )
     @test draws(0.3) ≈ 0.3 atol = 0.02
     @test draws(0.8) ≈ 0.8 atol = 0.02
