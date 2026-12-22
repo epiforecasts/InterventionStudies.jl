@@ -33,6 +33,18 @@ end
     t = quantile(TDist(2), 0.975)
     @test r.lower ≈ 1 - 0.5 * exp(t * se)
     @test r.upper ≈ 1 - 0.5 * exp(-t * se)
+    # Equal risks in every cluster of an arm leave no uncertainty to report
+    same = DataFrame(
+        arm = repeat(["intervention", "control"]; inner = 30), cluster = repeat(1:6; inner = 10),
+        event = [i <= n for n in (2, 2, 2, 4, 4, 4) for i in 1:10]
+    )
+    r = estimate_effect(ClusterRiskRatio(), same)
+    @test r.effect ≈ 0.5
+    @test isnan(r.lower) && isnan(r.upper)
+    @test isnan(InterventionStudies.log_ratio_se(ClusterRiskRatio(), same)[2])
+    r = estimate_effect(AttackRateRatio(), ArmCounts(10, 10, 10, 10))
+    @test isnan(r.lower) && isnan(r.upper)
+    @test isnan(InterventionStudies.log_ratio_se(AttackRateRatio(), ArmCounts(10, 10, 10, 10))[2])
     mixed = copy(data)
     mixed.arm[1] = "control"
     @test_throws ArgumentError estimate_effect(ClusterRiskRatio(), mixed)
