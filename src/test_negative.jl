@@ -544,6 +544,10 @@ _care_seeking(p::Real, _) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
 function _care_seeking(f, row)
     hasmethod(f, Tuple{Bool, Bool, row}) && return f
+    # A non-concrete row type cannot show whether a typed method accepts the rows
+    # the table yields, so any method that takes three arguments is let through.
+    isconcretetype(row) ||
+        any(m -> m.nargs == 4 || m.isva, methods(f)) && return f
     throw(ArgumentError("care_seeking must be a number or a function of (vaccinated, cause, person)"))
 end
 

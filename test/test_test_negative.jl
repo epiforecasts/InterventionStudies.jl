@@ -95,6 +95,9 @@ end
     @test test_negative_data(rng, rows; stop = 10.0, other_illness = 0.01, care_seeking = named) isa DataFrame
     @test_throws ArgumentError test_negative_data(rng, rows; stop = 10.0, other_illness = 0.01, care_seeking = typed)
     @test test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = (v, rest...) -> 1.0) isa DataFrame
+    columns_table = (vaccinated = table.vaccinated, event_time = table.event_time)
+    abstract_row(v, positive, person::Tables.AbstractRow) = 1.0
+    @test test_negative_data(rng, columns_table; stop = 10.0, other_illness = 0.01, care_seeking = abstract_row) isa DataFrame
     @test_throws ArgumentError test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = v -> 1.0)
     @test_throws ArgumentError test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = (v, c) -> 1.0)
     @test all(10.0 .<= data.time .<= 50.0)
