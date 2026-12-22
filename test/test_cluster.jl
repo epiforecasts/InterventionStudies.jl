@@ -201,6 +201,24 @@ end
     @test_throws ArgumentError cluster_power(0.2, 0.1; clusters = 0, cluster_size = 1, icc = 0.0)
 end
 
+@testset "cluster sample size and power reject impossible inputs" begin
+    ok = (cluster_size = 10, icc = 0.1)
+    @test_throws ArgumentError cluster_sample_size(1.5, 0.2; ok...)
+    @test_throws ArgumentError cluster_sample_size(0.3, -0.1; ok...)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; cluster_size = 0.5, icc = 0.1)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; cluster_size = 10, icc = 1.5)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; cluster_size = 10, icc = -0.1)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; ok..., alpha = 0.0)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; ok..., alpha = 2)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; ok..., power = 1.0)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; ok..., power = NaN)
+    @test_throws ArgumentError cluster_power(1.5, 0.2; clusters = 10, ok...)
+    @test_throws ArgumentError cluster_power(0.3, 0.2; clusters = 10, cluster_size = 0, icc = 0.1)
+    @test_throws ArgumentError cluster_power(0.3, 0.2; clusters = 10, cluster_size = 10, icc = 2)
+    @test_throws ArgumentError cluster_power(0.3, 0.2; clusters = 10, ok..., alpha = 2)
+    @test cluster_sample_size(0.3, 0.2; ok...) > 0
+end
+
 @testset "cluster power against CRTSize" begin
     # Clusters in each arm from `CRTSize::n4props(pe, pc, m, ICC, alpha, power)$n`
     # in R (CRTSize 1.2), unrounded. Only sizes of 30 or more, below which
