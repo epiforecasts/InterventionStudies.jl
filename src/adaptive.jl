@@ -261,9 +261,6 @@ struct AdaptiveTrial{R <: AbstractAllocationRule}
     end
 end
 
-# An AdaptiveTrial is not an AbstractDesign: it has no allocation unit or
-# analysis data of its own. The functions for designs say so instead of
-# raising a MethodError.
 _not_a_design(f) = throw(
     ArgumentError(
         "AdaptiveTrial is not an AbstractDesign, so `$f` does not accept it: " *
