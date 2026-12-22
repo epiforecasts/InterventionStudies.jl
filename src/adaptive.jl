@@ -71,10 +71,8 @@ then never change.
 """
 struct RSIHRAllocation <: AbstractAllocationRule
     bounds::Tuple{Float64, Float64}
-    RSIHRAllocation(bounds::Tuple) = new(_check_bounds(bounds))
+    RSIHRAllocation(; bounds = (0.1, 0.9)) = new(_check_bounds(bounds))
 end
-
-RSIHRAllocation(; bounds = (0.1, 0.9)) = RSIHRAllocation(bounds)
 
 function allocation_probability(rule::RSIHRAllocation, rng, summary)
     treated = _uninfected_share(summary, :intervention)
@@ -96,10 +94,8 @@ participants, or while everyone or no one in an arm has had a case.
 """
 struct NeymanAllocation <: AbstractAllocationRule
     bounds::Tuple{Float64, Float64}
-    NeymanAllocation(bounds::Tuple) = new(_check_bounds(bounds))
+    NeymanAllocation(; bounds = (0.1, 0.9)) = new(_check_bounds(bounds))
 end
-
-NeymanAllocation(; bounds = (0.1, 0.9)) = NeymanAllocation(bounds)
 
 function allocation_probability(rule::NeymanAllocation, rng, summary)
     treated = _uninfected_share(summary, :intervention)
@@ -203,8 +199,9 @@ struct ThompsonAllocation{O <: AbstractOutcomeModel, E} <: AbstractAllocationRul
     exponent::E
     bounds::Tuple{Float64, Float64}
     draws::Int
-    function ThompsonAllocation(
-            outcome::AbstractOutcomeModel, exponent, bounds::Tuple, draws::Integer
+    function ThompsonAllocation(;
+            outcome::AbstractOutcomeModel = RateOutcome(), exponent = 0.5,
+            bounds::Tuple = (0.1, 0.9), draws::Integer = 2000
         )
         exponent isa Real && _check_exponent(exponent)
         draws >= 1 || throw(ArgumentError("draws must be at least 1"))
@@ -213,11 +210,6 @@ struct ThompsonAllocation{O <: AbstractOutcomeModel, E} <: AbstractAllocationRul
         )
     end
 end
-
-ThompsonAllocation(;
-    outcome::AbstractOutcomeModel = RateOutcome(), exponent = 0.5,
-    bounds = (0.1, 0.9), draws::Integer = 2000
-) = ThompsonAllocation(outcome, exponent, bounds, draws)
 
 function _check_exponent(exponent)
     exponent >= 0 || throw(ArgumentError("exponent must not be negative"))
@@ -247,28 +239,46 @@ participant is followed for `follow_up` days after enrolment. Later cases are
 left out of the data and of the summaries the rule reads.
 Simulate with [`simulate_trial`](@ref).
 """
-struct AdaptiveTrial{R <: AbstractAllocationRule} <: AbstractDesign
+struct AdaptiveTrial{R <: AbstractAllocationRule}
     rule::R
     interval::Int
     enrolment_rate::Float64
     enrolment_end::Int
     count_from::Int
     follow_up::Float64
+    function AdaptiveTrial(;
+            rule::AbstractAllocationRule = FixedAllocation(), interval::Integer = 7,
+            enrolment_rate::Real, enrolment_end::Integer, count_from::Integer = 0,
+            follow_up::Real = Inf
+        )
+        interval >= 1 || throw(ArgumentError("interval must be at least 1"))
+        enrolment_rate > 0 || throw(ArgumentError("enrolment_rate must be positive"))
+        count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+        follow_up > count_from || throw(ArgumentError("follow_up must be longer than count_from"))
+        return new{typeof(rule)}(
+            rule, interval, float(enrolment_rate), enrolment_end, count_from, float(follow_up)
+        )
+    end
 end
 
-function AdaptiveTrial(;
-        rule::AbstractAllocationRule = FixedAllocation(), interval::Integer = 7,
-        enrolment_rate::Real, enrolment_end::Integer, count_from::Integer = 0,
-        follow_up::Real = Inf
+# An AdaptiveTrial is not an AbstractDesign: it has no allocation unit or
+# analysis data of its own. The functions for designs say so instead of
+# raising a MethodError.
+_not_a_design(f) = throw(
+    ArgumentError(
+        "AdaptiveTrial is not an AbstractDesign, so `$f` does not accept it: " *
+            "simulate it with `simulate_trial` and analyse the `data` it returns"
     )
-    interval >= 1 || throw(ArgumentError("interval must be at least 1"))
-    enrolment_rate > 0 || throw(ArgumentError("enrolment_rate must be positive"))
-    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
-    follow_up > count_from || throw(ArgumentError("follow_up must be longer than count_from"))
-    return AdaptiveTrial(
-        rule, interval, float(enrolment_rate), enrolment_end, count_from, float(follow_up)
-    )
-end
+)
+trial_data(source, ::AdaptiveTrial; kwargs...) = _not_a_design(:trial_data)
+arm_counts(source, ::AdaptiveTrial, analysis_times; kwargs...) = _not_a_design(:arm_counts)
+group_sequential(source, ::AdaptiveTrial, estimator; kwargs...) = _not_a_design(:group_sequential)
+permutation_test(rng::AbstractRNG, table, ::AdaptiveTrial, estimator; kwargs...) =
+    _not_a_design(:permutation_test)
+analysis_data(table, ::AdaptiveTrial; kwargs...) = _not_a_design(:analysis_data)
+allocation_unit(::AdaptiveTrial) = _not_a_design(:allocation_unit)
+assign(::AdaptiveTrial, rng::AbstractRNG, unit...) = _not_a_design(:assign)
+add_design(model, ::AdaptiveTrial, intervention) = _not_a_design(:add_design)
 
 """
     simulate_trial(rng, model, design::AdaptiveTrial, intervention;

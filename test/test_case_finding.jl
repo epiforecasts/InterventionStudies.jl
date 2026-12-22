@@ -109,21 +109,10 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         @test_throws ArgumentError TriggeredVisits(SymptomReports(sensitivity = 1, specificity = 1); specificity = 2)
     end
 
-    @testset "positional constructors" begin
-        # A number for the detection probability is checked and used the same
-        # way whether it is given by position or by keyword.
-        for (positional, keyword) in (
-                (HomeVisits([4.0], 0.5, 1.0), HomeVisits([4.0]; detection = 0.5)),
-                (
-                    TriggeredVisits(SymptomReports(1, 1), 0.5, 0.0, 1.0),
-                    TriggeredVisits(SymptomReports(1, 1); detection = 0.5),
-                ),
-            )
-            @test find_cases(StableRNG(2), data, positional).event ==
-                find_cases(StableRNG(2), data, keyword).event
-        end
-        @test_throws ArgumentError HomeVisits([1.0], 1.5, 1.0)
-        @test_throws ArgumentError TriggeredVisits(SymptomReports(1, 1), 1.5, 0.0, 1.0)
+    @testset "only keyword constructors" begin
+        @test_throws MethodError SymptomReports(0.9, 0.95)
+        @test_throws MethodError HomeVisits([4.0], 0.5, 1.0)
+        @test_throws MethodError TriggeredVisits(SymptomReports(sensitivity = 1, specificity = 1), 0.5, 0.0, 1.0)
     end
 
     @testset "the cost of a study" begin

@@ -15,7 +15,10 @@ struct IndividuallyRandomised <: AbstractDesign
     intervention_time::Float64
     control_intervention_time::Float64
     participation::Float64
-    function IndividuallyRandomised(allocation, intervention_time, control_intervention_time, participation)
+    function IndividuallyRandomised(;
+            allocation::Real = 0.5, intervention_time::Real = 0.0,
+            control_intervention_time::Real = Inf, participation::Real = 1.0
+        )
         0 < allocation < 1 ||
             throw(ArgumentError("allocation must be between 0 and 1"))
         control_intervention_time > intervention_time || throw(
@@ -26,11 +29,6 @@ struct IndividuallyRandomised <: AbstractDesign
         return new(allocation, intervention_time, control_intervention_time, participation)
     end
 end
-
-IndividuallyRandomised(;
-    allocation::Real = 0.5, intervention_time::Real = 0.0,
-    control_intervention_time::Real = Inf, participation::Real = 1.0
-) = IndividuallyRandomised(allocation, intervention_time, control_intervention_time, participation)
 
 allocation_unit(::IndividuallyRandomised) = Individuals()
 # The arm is drawn before enrolment, so that a person keeps their arm whatever
@@ -66,7 +64,10 @@ struct ClusterRandomised <: AbstractDesign
     coverage::Float64
     intervention_time::Float64
     control_intervention_time::Float64
-    function ClusterRandomised(cluster, allocation, coverage, intervention_time, control_intervention_time)
+    function ClusterRandomised(;
+            cluster::Symbol = :community, allocation::Real = 0.5, coverage::Real = 1.0,
+            intervention_time::Real = 0.0, control_intervention_time::Real = Inf
+        )
         0 < allocation < 1 ||
             throw(ArgumentError("allocation must be between 0 and 1"))
         0 < coverage <= 1 ||
@@ -77,11 +78,6 @@ struct ClusterRandomised <: AbstractDesign
         return new(cluster, allocation, coverage, intervention_time, control_intervention_time)
     end
 end
-
-ClusterRandomised(;
-    cluster::Symbol = :community, allocation::Real = 0.5, coverage::Real = 1.0,
-    intervention_time::Real = 0.0, control_intervention_time::Real = Inf
-) = ClusterRandomised(cluster, allocation, coverage, intervention_time, control_intervention_time)
 
 allocation_unit(d::ClusterRandomised) = Clusters(d.cluster)
 assign(d::ClusterRandomised, rng::AbstractRNG) =
@@ -107,7 +103,10 @@ struct RingTrial <: AbstractDesign
     allocation::Float64
     intervention_delay::Float64
     control_intervention_delay::Float64
-    function RingTrial(allocation, intervention_delay, control_intervention_delay)
+    function RingTrial(;
+            allocation::Real = 0.5, intervention_delay::Real = 0.0,
+            control_intervention_delay::Real = 21.0
+        )
         0 < allocation < 1 ||
             throw(ArgumentError("allocation must be between 0 and 1"))
         intervention_delay >= 0 ||
@@ -118,11 +117,6 @@ struct RingTrial <: AbstractDesign
         return new(allocation, intervention_delay, control_intervention_delay)
     end
 end
-
-RingTrial(;
-    allocation::Real = 0.5, intervention_delay::Real = 0.0,
-    control_intervention_delay::Real = 21.0
-) = RingTrial(allocation, intervention_delay, control_intervention_delay)
 
 allocation_unit(::RingTrial) = Rings()
 assign(d::RingTrial, rng::AbstractRNG) =
@@ -145,17 +139,15 @@ struct SteppedWedge <: AbstractDesign
     steps::Int
     first_step::Float64
     step_length::Float64
-    function SteppedWedge(cluster, steps, first_step, step_length)
+    function SteppedWedge(;
+            cluster::Symbol = :community, steps::Integer, first_step::Real = 0.0,
+            step_length::Real
+        )
         steps >= 1 || throw(ArgumentError("steps must be at least 1"))
         step_length > 0 || throw(ArgumentError("step_length must be positive"))
         return new(cluster, steps, first_step, step_length)
     end
 end
-
-SteppedWedge(;
-    cluster::Symbol = :community, steps::Integer, first_step::Real = 0.0,
-    step_length::Real
-) = SteppedWedge(cluster, steps, first_step, step_length)
 
 """
     crossover_time(design::SteppedWedge, step)
@@ -186,7 +178,9 @@ struct AllocatedClusters{A <: AbstractDict} <: AbstractDesign
     cluster::Symbol
     allocation::A
     coverage::Float64
-    function AllocatedClusters(cluster, allocation::AbstractDict, coverage)
+    function AllocatedClusters(;
+            cluster::Symbol = :community, allocation::AbstractDict, coverage::Real = 1.0
+        )
         0 < coverage <= 1 ||
             throw(ArgumentError("coverage must be above 0 and at most 1"))
         for (key, a) in allocation
@@ -196,9 +190,6 @@ struct AllocatedClusters{A <: AbstractDict} <: AbstractDesign
         return new{typeof(allocation)}(cluster, allocation, Float64(coverage))
     end
 end
-
-AllocatedClusters(; cluster::Symbol = :community, allocation::AbstractDict, coverage::Real = 1.0) =
-    AllocatedClusters(cluster, allocation, coverage)
 
 Base.:(==)(a::AllocatedClusters, b::AllocatedClusters) =
     a.cluster == b.cluster && a.allocation == b.allocation && a.coverage == b.coverage

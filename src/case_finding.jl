@@ -42,15 +42,12 @@ it with probability `1 - specificity`.
 struct SymptomReports <: AbstractCaseFinding
     sensitivity::Float64
     specificity::Float64
-    function SymptomReports(sensitivity::Real, specificity::Real)
+    function SymptomReports(; sensitivity::Real, specificity::Real)
         (0 <= sensitivity <= 1 && 0 <= specificity <= 1) ||
             throw(ArgumentError("sensitivity and specificity must be between 0 and 1"))
         return new(sensitivity, specificity)
     end
 end
-
-SymptomReports(; sensitivity::Real, specificity::Real) =
-    SymptomReports(sensitivity, specificity)
 
 _reports(m::SymptomReports, rng, onset) =
     rand(rng) < (isnan(onset) ? 1 - m.specificity : m.sensitivity)
@@ -78,7 +75,7 @@ struct HomeVisits{D} <: AbstractCaseFinding
     days::Vector{Float64}
     detection::D
     specificity::Float64
-    function HomeVisits(days, detection, specificity::Real)
+    function HomeVisits(days; detection, specificity::Real = 1.0)
         isempty(days) && throw(ArgumentError("at least one visit is needed"))
         0 <= specificity <= 1 ||
             throw(ArgumentError("specificity must be between 0 and 1"))
@@ -86,9 +83,6 @@ struct HomeVisits{D} <: AbstractCaseFinding
         return new{typeof(at)}(collect(Float64, days), at, specificity)
     end
 end
-
-HomeVisits(days; detection, specificity::Real = 1.0) =
-    HomeVisits(days, detection, specificity)
 
 scheduled_visits(m::HomeVisits) = length(m.days)
 
@@ -119,7 +113,7 @@ struct TriggeredVisits{D} <: AbstractCaseFinding
     delay::Float64
     specificity::Float64
     function TriggeredVisits(
-            reports::SymptomReports, detection, delay::Real, specificity::Real
+            reports::SymptomReports; detection = 1.0, delay::Real = 0.0, specificity::Real = 1.0
         )
         0 <= specificity <= 1 ||
             throw(ArgumentError("specificity must be between 0 and 1"))
@@ -127,10 +121,6 @@ struct TriggeredVisits{D} <: AbstractCaseFinding
         return new{typeof(at)}(reports, at, delay, specificity)
     end
 end
-
-TriggeredVisits(
-    reports::SymptomReports; detection = 1.0, delay::Real = 0.0, specificity::Real = 1.0
-) = TriggeredVisits(reports, detection, delay, specificity)
 
 function find_case(m::TriggeredVisits, rng::AbstractRNG, onset::Real)
     _reports(m.reports, rng, onset) || return (case = false, visits = 0)
