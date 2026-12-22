@@ -87,9 +87,14 @@ function RecurrentIllness(hazard::Union{Real, AbstractVector{<:Real}})
     return RecurrentIllness{typeof(h)}(h)
 end
 
+# Checks that `stop` suits the illness, before anything is drawn.
+_check_stop(illness, stop) = nothing
+_check_stop(illness::RecurrentIllness, stop) = _cumulative_hazard(illness.hazard, stop) == Inf &&
+    throw(ArgumentError("RecurrentIllness at a positive constant rate needs a finite `stop`: the number of its illnesses has no limit"))
+
 function other_illness_times(illness::RecurrentIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
     low, high = _cumulative_hazard(illness.hazard, start), _cumulative_hazard(illness.hazard, stop)
-    high == Inf && throw(ArgumentError("RecurrentIllness at a positive constant rate needs a finite `stop`: the number of its illnesses has no limit"))
+    _check_stop(illness, stop)
     high > low || return Float64[]
     n = rand(rng, Poisson(high - low))
     return sort!([_time_at(illness.hazard, low + (high - low) * rand(rng)) for _ in 1:n])
@@ -151,10 +156,12 @@ _check_duration(d) = throw(ArgumentError("the duration of other illness must be 
 _draw_duration(d::Real, rng) = Float64(d)
 _draw_duration(d::UnivariateDistribution, rng) = Float64(rand(rng, d))
 
+_check_stop(illness::EpisodicIllness, stop) = illness.rate > 0 && !isfinite(stop) && throw(
+    ArgumentError("EpisodicIllness with a positive rate needs a finite `stop`: its illnesses recur without end")
+)
+
 function other_illness_episodes(illness::EpisodicIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
-    illness.rate > 0 && !isfinite(stop) && throw(
-        ArgumentError("EpisodicIllness with a positive rate needs a finite `stop`: its illnesses recur without end")
-    )
+    _check_stop(illness, stop)
     episodes = Tuple{Float64, Float64}[]
     onset = rand(rng) < illness.ill_at_start ? 0.0 : _next_onset(illness, rng, 0.0)
     while isfinite(onset) && onset <= stop

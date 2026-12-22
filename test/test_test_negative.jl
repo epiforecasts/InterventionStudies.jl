@@ -967,4 +967,10 @@ end
     rng = StableRNG(5)
     @test_throws ArgumentError test_negative_data(rng, table; stop = 10.0, other_illness = 0.1)
     @test rand(rng) == rand(StableRNG(5))
+    clean = DataFrame(id = [1, 2], vaccinated = [true, false], event_time = [1.0, NaN])
+    for illness in (RecurrentIllness(0.1), EpisodicIllness(0.1, 2.0))
+        rng = StableRNG(5)
+        @test_throws ArgumentError test_negative_data(rng, clean; stop = Inf, other_illness = illness)
+        @test rand(rng) == rand(StableRNG(5))
+    end
 end

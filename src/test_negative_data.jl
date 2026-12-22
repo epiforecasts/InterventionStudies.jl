@@ -12,7 +12,7 @@ further columns of `table` to keep, such as the cluster of each person.
 
 `table` has one row per person, such as [`person_table`](@ref) gives. Illness with the infection under study starts at `event_time`, and illness from other causes is drawn from `other_illness`, an [`AbstractOtherIllness`](@ref) or a constant rate. `testing` says when illness leads to a test ([`TestAtOnset`](@ref), [`DailyTesting`](@ref)), `care_seeking` the probability that each chance of a test is taken (a number, or a function of vaccination status, cause of illness and the row of the person), and `test` the tests that are positive ([`CauseOfIllness`](@ref), [`InfectionAtTest`](@ref)).
 
-`id` must hold a different, non-missing value for each person kept; without an `id` column the row number is used. `stop` must be finite unless illness always ends. A `RecurrentIllness` or `EpisodicIllness` at a positive rate, or a `DailyTesting` illness that never ends, needs a finite `stop`. `InfectionAtTest` needs infection and recovery times in `table`, finite for each person with an `event_time`.
+`id` must hold a different, non-missing value for each person kept; without an `id` column the row number is used. `stop` must be finite unless illness always ends. A `RecurrentIllness` or `EpisodicIllness` at a positive rate needs a finite `stop`, as does a `DailyTesting` illness that never ends; the first is checked before anything is drawn, the second while the tests are drawn. `InfectionAtTest` needs infection and recovery times in `table`, finite for each person with an `event_time`.
 
 Each person draws from generators of their own, keyed by `id`.
 """
@@ -26,6 +26,7 @@ function test_negative_data(
     )
     stop > start || throw(ArgumentError("stop must be after start"))
     illness = _other_illness(other_illness)
+    _check_stop(illness, stop)
     seeks_care = _care_seeking(care_seeking)
     kept = _kept_columns(table, columns)
     starts = _columns(infection_start_column(testing), infection_start_column(test))
