@@ -73,7 +73,7 @@ end
 
 ## Bayesian fit with Wren.jl
 
-Wren.jl reads the likelihood from a method of `logdensityof`, which here belongs to a small wrapper around the function returned by `conditional_logistic_loglikelihood`. The model puts a normal prior with standard deviation 1 on each coefficient and adds the log-likelihood with `@addloglikelihood`. `nuts` samples it and uses Enzyme.jl to differentiate the likelihood. The estimator reports the posterior median of efficacy with a central credible interval.
+Wren.jl reads the likelihood from a method of `logdensityof`. Here the method belongs to a small wrapper around the function returned by `conditional_logistic_loglikelihood`. The model puts a normal prior with standard deviation 1 on each coefficient and adds the log-likelihood with `@addloglikelihood`. `nuts` samples it and uses Enzyme.jl to differentiate the likelihood. The estimator reports the posterior median of efficacy with a central credible interval.
 
 ```@example clogit
 using Wren, Enzyme
