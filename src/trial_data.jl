@@ -90,31 +90,16 @@ function _trial_data(
         end_of_follow_up::Real = Inf, analysis_time::Real = Inf,
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
-    _check_columns(columns, (:arm, :time, :event, keys(extra_columns)...))
-    extra_columns = merge(extra_columns, NamedTuple{Tuple(columns)}(Tuple(columns)))
-    start, stop = _follow_up(design, count_from, end_of_follow_up)
-    stop = min(stop, analysis_time)
-    arms, times, events = String[], Float64[], Bool[]
-    extra = map(_ -> Any[], extra_columns)
-    for row in (stop > start ? Tables.rows(table) : ())
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
-            continue
-        end
-        label = Tables.getcolumn(row, arm)
-        ismissing(label) && continue
-        label = string(label)
-        label in ("intervention", "control") || continue
-        t = Tables.getcolumn(row, event_time)
-        has_event = !ismissing(t) && !isnan(t)
-        has_event && t < start && continue
-        event = has_event && t <= stop
-        push!(arms, label)
-        push!(times, (event ? t : stop) - start)
-        push!(events, event)
-        foreach((v, name) -> push!(v, Tables.getcolumn(row, name)), extra, extra_columns)
-    end
+    follow_up = _follow_up_rows(
+        table, design; arm, event_time, count_from, end_of_follow_up, exclude, columns
+    )
+    seen = _until(follow_up, analysis_time)
+    extra = merge(extra_columns, NamedTuple{Tuple(columns)}(Tuple(columns)))
     return DataFrame(
-        (; arm = arms, time = times, event = events, map(_narrow, extra)...)
+        (;
+            arm = seen.arm, time = seen.time .- seen.start, event = seen.event,
+            _read_columns(table, seen.row, extra)...,
+        )
     )
 end
 
@@ -127,6 +112,122 @@ function _follow_up(design, count_from, end_of_follow_up)
     isfinite(stop) ||
         throw(ArgumentError("follow-up needs a finite end_of_follow_up"))
     return start, stop
+end
+
+# The rules of follow-up, written once for each design: one entry for each
+# person (two for a person in a stepped-wedge trial) with the row of `table`, the
+# arm, the start and end of follow-up and the time of the event (`Inf` if there is
+# none within follow-up). `analysis_data` and `arm_counts` both read them.
+function _follow_up_rows end
+
+function _follow_up_rows(table, design::IndividuallyRandomised; kwargs...)
+    return _individual_rows(table, design, (:arm, :time, :event); kwargs...)
+end
+
+function _follow_up_rows(table, design::ClusterRandomised; kwargs...)
+    return _individual_rows(table, design, (:arm, :time, :event, :cluster, :eligible); kwargs...)
+end
+
+function _individual_rows(
+        table, design, reserved; arm::Symbol = :arm, event_time::Symbol = :event_time,
+        count_from::Real = 0.0, end_of_follow_up::Real = Inf,
+        exclude::Union{Nothing, Symbol} = nothing, columns = ()
+    )
+    _check_columns(columns, reserved)
+    start, stop = _follow_up(design, count_from, end_of_follow_up)
+    rows = _FollowUpRows()
+    for (i, row) in enumerate(Tables.rows(table))
+        _excluded(row, exclude) && continue
+        label = _arm_label(row, arm)
+        label === nothing && continue
+        t = _event_time(row, event_time)
+        t < start && continue
+        _push_row!(rows, i, label, start, stop, t)
+    end
+    return rows
+end
+
+function _follow_up_rows(
+        table, design::RingTrial; arm::Symbol = :arm, event_time::Symbol = :event_time,
+        enrolment::Symbol = :enrolment_time, count_from::Real = 10.0, count_until::Real,
+        exclude::Union{Nothing, Symbol} = nothing, columns = ()
+    )
+    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    _check_columns(columns, (:arm, :cluster, :time, :event))
+    count_until > count_from ||
+        throw(ArgumentError("count_until must be after count_from"))
+    isfinite(count_until) ||
+        throw(ArgumentError("follow-up needs a finite count_until"))
+    rows = _FollowUpRows()
+    for (i, row) in enumerate(Tables.rows(table))
+        _excluded(row, exclude) && continue
+        label = _arm_label(row, arm)
+        label === nothing && continue
+        enrolled = Tables.getcolumn(row, enrolment)
+        start, stop = enrolled + count_from, enrolled + count_until
+        t = _event_time(row, event_time)
+        t < start && continue
+        _push_row!(rows, i, label, start, stop, t)
+    end
+    return rows
+end
+
+function _follow_up_rows(
+        table, design::SteppedWedge; event_time::Symbol = :event_time,
+        crossover::Symbol = :intervention_time, start::Real = 0.0, count_from::Real = 0.0,
+        end_of_follow_up::Real, exclude::Union{Nothing, Symbol} = nothing, columns = ()
+    )
+    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
+    _check_columns(columns, (:arm, :cluster, :person, :crossover, :entry, :time, :event))
+    end_of_follow_up > start ||
+        throw(ArgumentError("end_of_follow_up must be after start"))
+    rows = _FollowUpRows()
+    for (i, row) in enumerate(Tables.rows(table))
+        _excluded(row, exclude) && continue
+        t = _event_time(row, event_time)
+        t <= start && continue
+        switch = Tables.getcolumn(row, crossover)
+        protected = switch + count_from
+        control_end = min(switch, end_of_follow_up)
+        control_end > start && _push_row!(rows, i, "control", start, control_end, t)
+        from = max(start, protected)
+        t > protected && end_of_follow_up > from &&
+            _push_row!(rows, i, "intervention", from, end_of_follow_up, t)
+    end
+    return rows
+end
+
+_FollowUpRows() = (; row = Int[], arm = String[], start = Float64[], stop = Float64[], event = Float64[])
+
+function _push_row!(rows, i, label, start, stop, t)
+    push!(rows.row, i)
+    push!(rows.arm, label)
+    push!(rows.start, start)
+    push!(rows.stop, stop)
+    push!(rows.event, t <= stop ? t : Inf)
+    return nothing
+end
+
+_event_time(row, name) = (t = Tables.getcolumn(row, name); ismissing(t) || isnan(t) ? Inf : t)
+
+# The follow-up that an analysis at `analysis_time` sees: it ends there at the
+# latest, and an entry that has not started by then is left out.
+function _until(rows, analysis_time)
+    stop = min.(rows.stop, analysis_time)
+    keep = stop .> rows.start
+    event_time = rows.event[keep]
+    stop = stop[keep]
+    event = event_time .<= stop
+    return (
+        row = rows.row[keep], arm = rows.arm[keep], start = rows.start[keep],
+        event_time, event, time = ifelse.(event, event_time, stop),
+    )
+end
+
+# Indexing the columns keeps their element types.
+function _read_columns(table, rows, names::NamedTuple)
+    columns = Tables.columns(table)
+    return map(name -> Tables.getcolumn(columns, name)[rows], names)
 end
 
 _narrow(v) = isempty(v) ? v : collect(mapreduce(typeof, promote_type, v), v)
@@ -168,37 +269,16 @@ function analysis_data(
         count_from::Real = 10.0, count_until::Real, analysis_time::Real = Inf,
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
-    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
-    _check_columns(columns, (:arm, :cluster, :time, :event))
-    count_until > count_from ||
-        throw(ArgumentError("count_until must be after count_from"))
-    isfinite(count_until) ||
-        throw(ArgumentError("follow-up needs a finite count_until"))
-    arms, clusters, times, events = String[], Any[], Float64[], Bool[]
-    extra = map(_ -> Any[], NamedTuple{Tuple(columns)}(Tuple(columns)))
-    for row in Tables.rows(table)
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
-            continue
-        end
-        label = Tables.getcolumn(row, arm)
-        ismissing(label) && continue
-        label = string(label)
-        label in ("intervention", "control") || continue
-        start = Tables.getcolumn(row, enrolment) + count_from
-        stop = min(Tables.getcolumn(row, enrolment) + count_until, analysis_time)
-        stop > start || continue
-        t = Tables.getcolumn(row, event_time)
-        has_event = !ismissing(t) && !isnan(t)
-        has_event && t < start && continue
-        event = has_event && t <= stop
-        push!(arms, label)
-        push!(clusters, Tables.getcolumn(row, cluster))
-        push!(times, (event ? t : stop) - start)
-        push!(events, event)
-        foreach(name -> push!(extra[name], Tables.getcolumn(row, name)), columns)
-    end
+    follow_up = _follow_up_rows(
+        table, design; arm, event_time, enrolment, count_from, count_until, exclude, columns
+    )
+    seen = _until(follow_up, analysis_time)
     return DataFrame(
-        (; arm = arms, cluster = _narrow(clusters), time = times, event = events, map(_narrow, extra)...)
+        (;
+            arm = seen.arm, _read_columns(table, seen.row, (; cluster))...,
+            time = seen.time .- seen.start, event = seen.event,
+            _read_columns(table, seen.row, NamedTuple{Tuple(columns)}(Tuple(columns)))...,
+        )
     )
 end
 
@@ -232,43 +312,17 @@ function analysis_data(
         start::Real = 0.0, count_from::Real = 0.0, end_of_follow_up::Real,
         analysis_time::Real = Inf, exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
-    count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
-    _check_columns(columns, (:arm, :cluster, :person, :crossover, :entry, :time, :event))
-    end_of_follow_up > start ||
-        throw(ArgumentError("end_of_follow_up must be after start"))
-    end_of_follow_up = min(end_of_follow_up, analysis_time)
-    arms, clusters, entries, times, events = String[], Any[], Float64[], Float64[], Bool[]
-    people, crossovers = Int[], Float64[]
-    extra = map(_ -> Any[], NamedTuple{Tuple(columns)}(Tuple(columns)))
-    function add!(label, c, from, to, t, row, person, switch)
-        to > from || return
-        push!(people, person)
-        push!(crossovers, switch)
-        foreach(name -> push!(extra[name], Tables.getcolumn(row, name)), columns)
-        push!(arms, label)
-        push!(clusters, c)
-        push!(entries, from)
-        push!(times, min(t, to))
-        return push!(events, t <= to)
-    end
-    for (person, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
-            continue
-        end
-        t = Tables.getcolumn(row, event_time)
-        t = ismissing(t) || isnan(t) ? Inf : t
-        t <= start && continue
-        c = Tables.getcolumn(row, cluster)
-        switch = Tables.getcolumn(row, crossover)
-        protected = switch + count_from
-        add!("control", c, start, min(switch, end_of_follow_up), t, row, person, switch)
-        t > protected &&
-            add!("intervention", c, max(start, protected), end_of_follow_up, t, row, person, switch)
-    end
+    follow_up = _follow_up_rows(
+        table, design; event_time, crossover, start, count_from, end_of_follow_up, exclude, columns
+    )
+    seen = _until(follow_up, analysis_time)
     return DataFrame(
         (;
-            arm = arms, cluster = _narrow(clusters), person = people, crossover = crossovers,
-            entry = entries, time = times, event = events, map(_narrow, extra)...,
+            arm = seen.arm, _read_columns(table, seen.row, (; cluster))...,
+            person = seen.row,
+            crossover = Float64.(_read_columns(table, seen.row, (; crossover)).crossover),
+            entry = seen.start, time = seen.time, event = seen.event,
+            _read_columns(table, seen.row, NamedTuple{Tuple(columns)}(Tuple(columns)))...,
         )
     )
 end
