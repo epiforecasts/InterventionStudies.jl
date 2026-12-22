@@ -18,6 +18,7 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "Planning and analysing a study" => "planning.md",
+        "Designs" => "designs.md",
         "Fitting a model to a study" => "fitting.md",
         "Conditional logistic regression" => "conditional_logistic.md",
         "Choosing trial sites" => "sites.md",
