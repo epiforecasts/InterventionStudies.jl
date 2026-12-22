@@ -10,18 +10,17 @@ bib = CitationBibliography(
 )
 
 makedocs(;
-    modules = [
-        InterventionStudies,
-        Base.get_extension(InterventionStudies, :InterventionStudiesEpiBranchExt),
-    ],
+    modules = [InterventionStudies],
     sitename = "InterventionStudies.jl",
     authors = "epiforecasts contributors",
     format = Documenter.HTML(; prettyurls = get(ENV, "CI", nothing) == "true"),
     plugins = [bib],
     pages = [
         "Home" => "index.md",
+        "Planning and analysing a study" => "planning.md",
         "Fitting a model to a study" => "fitting.md",
         "Conditional logistic regression" => "conditional_logistic.md",
+        "Choosing trial sites" => "sites.md",
         "Extending" => "extending.md",
         "API reference" => "api.md",
         "References" => "references.md",

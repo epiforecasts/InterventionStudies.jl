@@ -1,0 +1,1 @@
+`person_table` and `trial_data` raise an `ArgumentError` when `design` differs from the design the simulation was built with, or the simulation was built with none. Before, they returned empty data or raised a `KeyError`. With EpiBranch.jl, `add_design` records the design on each person.

@@ -64,14 +64,13 @@ and with a `design`
 - `enrolment_time`: for designs allocated by [`Rings`](@ref), when the ring was
   enrolled.
 
-`columns` lists further attributes of the simulated people to add. A column
-the table already has is kept as built.
+`design` must be the design the simulation was built with. Any other design,
+or a simulation built without one, raises an `ArgumentError`.
 
-A simulator that creates people only as the outbreak reaches them, as an
-EpiBranch network model does, creates everyone else when the table is built,
-to give each person an allocation. Those people stay in `simulation`. A table
-built from a paused run agrees with the run once continued, and that run can
-differ from the one continued without the table, unless the people are drawn
-with common random numbers.
+`columns` lists further attributes of the simulated people to add. A column
+the table already has is kept as built. A method must honour `event`: one
+that cannot give the event named throws an error instead of giving another.
+
+For a network model, building the table creates in `simulation` the people not yet reached by the outbreak. Without `EpiBranch.CommonRandomNumbers` this changes how a paused run continues.
 """
 function person_table end

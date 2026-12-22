@@ -69,8 +69,8 @@ function arm_counts(
     )
     keep = isempty(columns) ? (;) : (; columns)
     Tables.istable(source) && return _arm_counts(source, design, analysis_times; keep..., kwargs...)
-    table = person_table(source, design; event, keep...)
-    return _arm_counts(table, design, analysis_times; exclude = :index, keep..., kwargs...)
+    table = _without_index(person_table(source, design; event, keep...))
+    return _arm_counts(table, design, analysis_times; keep..., kwargs...)
 end
 
 function _arm_counts(table, design, analysis_times; kwargs...)
@@ -114,7 +114,7 @@ end
 function _arm_counts(
         table, design::RingTrial, analysis_times; arm::Symbol = :arm,
         event_time::Symbol = :event_time, enrolment::Symbol = :enrolment_time,
-        count_from::Real = 10.0, count_until::Real = Inf, ring::Symbol = :cluster,
+        count_from::Real = 10.0, count_until::Real, ring::Symbol = :cluster,
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
@@ -169,6 +169,23 @@ end
 
 _excluded(row, exclude) =
     exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+
+function _intervention_rows(arms)
+    labels = string.(arms)
+    bad = unique(filter(a -> a != "intervention" && a != "control", labels))
+    isempty(bad) || throw(
+        ArgumentError(
+            "arm must be \"intervention\" or \"control\", not " *
+                join(repr.(bad), ", ")
+        )
+    )
+    return labels .== "intervention"
+end
+
+function _data_counts(data)
+    _intervention_rows(Tables.getcolumn(Tables.columntable(data), :arm))
+    return arm_counts(data; outcome = :event)
+end
 
 function _arm_label(row, arm)
     label = Tables.getcolumn(row, arm)

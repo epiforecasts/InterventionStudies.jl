@@ -362,5 +362,3 @@ function infection_hazard(table; event_time::Symbol = :event_time, exclude::Unio
     end
     return hazard
 end
-
-_hazard_on(hazard::AbstractVector, day) = day < length(hazard) ? hazard[day + 1] : 0.0

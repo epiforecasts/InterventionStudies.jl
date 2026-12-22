@@ -22,6 +22,12 @@ end
     @test data.time == [2.0, 9.0, 9.0]
     @test data.event == [true, false, false]
 
+    # Events at the start and at the end of follow-up.
+    edges = DataFrame(arm = ["intervention", "control", "control"], event_time = [1.0, 10.0, 10.5])
+    data = trial_data(edges, design; count_from = 1.0, end_of_follow_up = 10.0)
+    @test data.time == [0.0, 9.0, 9.0]
+    @test data.event == [true, true, false]
+
     deferred = IndividuallyRandomised(control_intervention_time = 8.0)
     data = trial_data(table, deferred; end_of_follow_up = 10.0, exclude = :index)
     @test data.time == [3.0, 8.0, 8.0, 0.5]
@@ -69,8 +75,14 @@ end
     @test data.cluster == [1, 2, 2]
     @test data.event == [true, true, false]
     @test data.time == [15.0, 5.0, 20.0]
-    @test_throws ArgumentError trial_data(table, design)
+    @test_throws UndefKeywordError trial_data(table, design)
+    @test_throws ArgumentError trial_data(table, design; count_until = Inf)
     @test_throws ArgumentError RingTrial(control_intervention_delay = 0.0)
+
+    table.gone = [false, false, true, false, false]
+    left = trial_data(table, design; count_from = 10.0, count_until = 30.0, exclude = :gone)
+    @test left.cluster == [1, 2]
+    @test left.event == [true, false]
 
     table.site = ["a", "a", "b", "b", "b"]
     kept = trial_data(table, design; count_from = 10.0, count_until = 30.0, columns = (:site,))
