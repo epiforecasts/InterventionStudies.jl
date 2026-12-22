@@ -290,7 +290,7 @@ Returns a named tuple. Its `data` are the trial data on calendar time, one row
 per participant, with the columns `arm`, `entry` (the day from which the
 participant's cases count), `time` (the day of their case or the end of
 their follow-up), `event` and `enrolment`, for `CoxHazardRatio(entry = :entry)` or
-[`arm_counts`](@ref) with `outcome = :event`. Its `allocation` holds the
+[`arm_counts`](@ref). Its `allocation` holds the
 probability of allocation to the intervention arm in force on each day from day
 0, and its `state` the simulation.
 """

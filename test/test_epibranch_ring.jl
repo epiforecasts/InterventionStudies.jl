@@ -37,7 +37,7 @@ using Statistics
         @test enrolled.intervention_time .- enrolled.enrolment_time ≈
             ifelse.(enrolled.arm .== "intervention", 0.0, 21.0)
         data = trial_data(state, design; count_from = 0.0, count_until = 21.0)
-        push!(estimates, estimate_effect(AttackRateRatio(), arm_counts(data; outcome = :event)).effect)
+        push!(estimates, estimate_effect(AttackRateRatio(), arm_counts(data)).effect)
     end
     # Outbreaks that die out with a ring or two have no estimate.
     finite = filter(isfinite, estimates)

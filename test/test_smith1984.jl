@@ -30,7 +30,7 @@ end
         1 - (1 - smith_free(model, R, hazard, T)) / (1 - smith_free(1, 1.0, hazard, T))
         for model in (1, 2)
             data = smith_trial(rng, model; n, R, hazard, T)
-            counts = arm_counts(data; outcome = :event)
+            counts = arm_counts(data)
             @test estimate_effect(AttackRateRatio(), counts).effect ≈
                 expected_risk_measure(model) atol = 0.02
         end

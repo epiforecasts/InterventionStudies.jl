@@ -18,7 +18,7 @@ struct ArmCounts
 end
 
 """
-    arm_counts(table; arm = :arm, outcome = :infected, intervention = "intervention",
+    arm_counts(table; arm = :arm, outcome = :event, intervention = "intervention",
                control = "control", exclude = nothing)
 
 Count cases and participants in each arm of a study table with one row per
@@ -31,7 +31,7 @@ names a column whose `true` rows are left out, such as the index cases that
 started the outbreak; a `missing` value there keeps the row.
 """
 function arm_counts(
-        table; arm::Symbol = :arm, outcome::Symbol = :infected,
+        table; arm::Symbol = :arm, outcome::Symbol = :event,
         intervention = "intervention", control = "control", exclude::Union{Nothing, Symbol} = nothing
     )
     intervention_label, control_label = string(intervention), string(control)
@@ -75,7 +75,7 @@ end
 
 function _arm_counts(table, design, analysis_times; kwargs...)
     return map(analysis_times) do t
-        arm_counts(analysis_data(table, design; analysis_time = t, kwargs...); outcome = :event)
+        arm_counts(analysis_data(table, design; analysis_time = t, kwargs...))
     end
 end
 
@@ -184,7 +184,7 @@ end
 
 function _data_counts(data)
     _intervention_rows(Tables.getcolumn(Tables.columntable(data), :arm))
-    return arm_counts(data; outcome = :event)
+    return arm_counts(data)
 end
 
 function _arm_label(row, arm)
