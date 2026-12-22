@@ -2,7 +2,7 @@
     case_ascertained_data(rng, table; household = :household, arm = :arm,
                           event_time = :event_time, ascertainment = 1.0,
                           start = 0.0, stop = Inf, coprimary_window = 0.0,
-                          follow_up, exclude = nothing, id = :id)
+                          follow_up, exclude = nothing, id = :id, columns = ())
 
 The data of a case-ascertained household study: households are recruited
 through a case, and the other members are followed for secondary cases. The
@@ -10,7 +10,7 @@ result has one row per household contact, with the columns `arm`, `cluster`
 (the household), `id`, `time` and `event`, for [`AttackRateRatio`](@ref) (one minus
 the ratio of secondary attack rates) or
 [`CoxHazardRatio`](@ref)`()`, with the robust standard error from
-`cox_score_residuals(data; cluster = :cluster)`.
+`cox_score_residuals(data; cluster = :cluster)`. `columns` keeps further columns of `table`.
 
 `table` has one row per person in the population, in any form Tables.jl
 reads. `household` names the column with the household of each person,
@@ -37,15 +37,16 @@ function case_ascertained_data(
         arm::Union{Nothing, Symbol} = :arm,
         event_time::Symbol = :event_time, ascertainment::Real = 1.0, start::Real = 0.0,
         stop::Real = Inf, coprimary_window::Real = 0.0, follow_up::Real,
-        exclude::Union{Nothing, Symbol} = nothing, id::Symbol = :id
+        exclude::Union{Nothing, Symbol} = nothing, id::Symbol = :id, columns = ()
     )
     0 <= ascertainment <= 1 ||
         throw(ArgumentError("ascertainment must be between 0 and 1"))
     coprimary_window >= 0 ||
         throw(ArgumentError("coprimary_window must not be negative"))
     follow_up > 0 || throw(ArgumentError("follow_up must be positive"))
+    _check_columns(columns, (:arm, :cluster, :id, :time, :event))
     has_id = id in Tables.columnnames(Tables.columns(table))
-    members = Dict{Any, Vector{Tuple{Float64, Any, Any}}}()
+    members = Dict{Any, Vector{Tuple{Float64, Any, Any, Any}}}()
     # Positions count excluded rows too, so that excluding one person does not
     # change the key of the others.
     positions = Dict{Any, Int}()
@@ -58,14 +59,16 @@ function case_ascertained_data(
         t = Tables.getcolumn(row, event_time)
         t = ismissing(t) ? NaN : Float64(t)
         push!(
-            get!(() -> Tuple{Float64, Any, Any}[], members, h),
+            get!(() -> Tuple{Float64, Any, Any, Any}[], members, h),
             (
                 t, arm === nothing ? "control" : Tables.getcolumn(row, arm),
                 has_id ? Tables.getcolumn(row, id) : (h, position),
+                map(name -> Tables.getcolumn(row, name), Tuple(columns)),
             )
         )
     end
     arms, clusters, ids, times, events = String[], Any[], Any[], Float64[], Bool[]
+    extra = map(_ -> Any[], NamedTuple{Tuple(columns)}(Tuple(columns)))
     seed = _stream_seed(rng)
     for h in sort!(collect(keys(members)))
         people = members[h]
@@ -77,7 +80,7 @@ function case_ascertained_data(
         rand(_stream(seed, h, :ascertainment)) < ascertainment || continue
         from = onset + coprimary_window
         until = from + follow_up
-        for (i, (t, group, key)) in enumerate(people)
+        for (i, (t, group, key, kept)) in enumerate(people)
             i == index && continue
             label = _group_label(group)
             label === nothing && continue
@@ -88,13 +91,16 @@ function case_ascertained_data(
             push!(ids, key)
             push!(times, (event ? t : until) - from)
             push!(events, event)
+            foreach((name, value) -> push!(extra[name], value), Tuple(columns), kept)
         end
     end
     data = DataFrame(
-        arm = arms, cluster = _narrow(clusters), id = _narrow(ids), time = times,
-        event = events
+        (;
+            arm = arms, cluster = _narrow(clusters), id = _narrow(ids), time = times,
+            event = events, map(_narrow, extra)...,
+        )
     )
-    return arm === nothing ? data[:, [:cluster, :id, :time, :event]] : data
+    return arm === nothing ? data[:, names(data)[2:end]] : data
 end
 
 _group_label(group::Bool) = group ? "intervention" : "control"
