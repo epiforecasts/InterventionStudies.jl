@@ -8,6 +8,10 @@ clusters. With `by` naming a column, such as `:arm`, each group of clusters in
 that column has its own mean risk: the estimate then uses the variation of
 clusters around the mean of their group, adjusting for that covariate as
 Shoukri et al. do.
+
+Throws an `ArgumentError` with fewer than two clusters in a group or when every
+cluster has one person. The estimate is `NaN` when every person or no person
+is a case.
 """
 function intracluster_correlation(data; by::Union{Nothing, Symbol} = nothing)
     columns = Tables.columntable(data)
@@ -25,6 +29,7 @@ function intracluster_correlation(data; by::Union{Nothing, Symbol} = nothing)
     k, total = length(totals), sum(first, values(group_totals))
     df = k - length(group_totals)
     df >= 1 || throw(ArgumentError("at least two clusters are needed in a group"))
+    total > k || throw(ArgumentError("clusters of one person leave the correlation undefined"))
     between = within = squares = 0.0
     for ((g, _), (n, y)) in totals
         n_g, y_g = group_totals[g]
