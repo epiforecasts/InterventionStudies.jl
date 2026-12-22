@@ -183,7 +183,8 @@ end
     @test intracluster_correlation(independent) ≈ 0 atol = 0.01
 
     @test_throws ArgumentError intracluster_correlation(
-        DataFrame(cluster = 1:6, event = [true, false, true, false, false, true]))
+        DataFrame(cluster = 1:6, event = [true, false, true, false, false, true])
+    )
     @test isnan(intracluster_correlation(DataFrame(cluster = [1, 1, 2, 2], event = falses(4))))
     @test isnan(intracluster_correlation(DataFrame(cluster = [1, 1, 2, 2], event = trues(4))))
 
