@@ -16,7 +16,7 @@ function is zero when no stratum remains.
 
 The returned function accepts any real element type, so automatic
 differentiation, such as ForwardDiff.jl, can give its gradient and Hessian. Each
-stratum denominator uses the recursion of Gail, Lubin and Rubinstein (1981),
+stratum denominator uses the recursion of [Gail1981](@citet),
 scaled to keep strata with hundreds of cases within floating-point range.
 The caller does the fitting: the documentation shows a maximum likelihood fit
 with Optim.jl and a Bayesian fit with Wren.jl.

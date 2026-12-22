@@ -1,0 +1,1 @@
+The docstring of `RSIHRAllocation` says that the allocation gives the fewest expected cases for a given variance of the estimated difference between the arms. It referred to the variance of the test statistic, without saying which measure the test compares.

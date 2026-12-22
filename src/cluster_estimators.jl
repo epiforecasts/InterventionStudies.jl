@@ -73,7 +73,7 @@ of the cluster of a person, the sum of the squared cluster sizes over the number
 of people, which is the cluster size when all clusters are the same size, and `ρ` the [`intracluster_correlation`](@ref) of the same data, adjusted
 for arm and truncated at zero, so the interval is never narrower than that of
 `AttackRateRatio`. The interval has the form of that in the published code of
-Hitchings, Grais and Lipsitch (2017) for ring trials, but their code estimates
+[Hitchings2017](@citet) for ring trials, but their code estimates
 `ρ` around the risk pooled over both arms, which gives a wider interval when the
 intervention works. Unlike [`ClusterRiskRatio`](@ref) it weights every person
 equally.
