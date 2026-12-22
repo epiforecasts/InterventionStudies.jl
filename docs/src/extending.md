@@ -33,7 +33,7 @@ InterventionStudies.analysis_data(table, d::CoverageTrial; kwargs...) =
         table, ClusterRandomised(; cluster = d.cluster, intervention_time = d.time); kwargs...)
 ```
 
-Test a design with `check_analysis_data(table, design, analysis_times; kwargs...)` on a study table with cases after the earliest analysis time. It throws an `ArgumentError` if the data at an analysis time hold later follow-up, or if `columns`, or for a design with clusters `cluster`, is not honoured:
+Test a design with `check_analysis_data(table, design, analysis_times; kwargs...)` on a study table with cases after the earliest analysis time. It throws an `ArgumentError` if the data at an analysis time hold later follow-up, or if the method ignores `columns` or, for a design with clusters, `cluster`:
 
 ```julia
 using InterventionStudies, DataFrames
