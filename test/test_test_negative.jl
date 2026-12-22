@@ -88,7 +88,6 @@ end
         care_seeking = (v, positive, row) -> row.contact ? 0.9 : 0.1
     )
     @test names(data) == ["person", "time", "vaccinated", "test_positive", "cluster"]
-    # A typed person argument is accepted; shorter forms are refused.
     typed(v, positive, person::DataFrameRow) = 1.0
     @test test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = typed) isa DataFrame
     @test_throws ArgumentError test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = v -> 1.0)
