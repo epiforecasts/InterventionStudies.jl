@@ -216,7 +216,7 @@ function InterventionStudies.simulate_trial(
     current = model
     participants = Dict{Int, Tuple{Bool, Float64}}()
     allocation = Float64[]
-    p = _checked_probability(design.rule, rng, InterventionStudies._empty_summary())
+    p = _checked_probability(design.rule, rng, InterventionStudies.adaptive_summary(Bool[], Float64[], Float64[], 0, design))
     for look in 0:design.interval:(design.enrolment_end - 1)
         if look > 0
             p = _checked_probability(
@@ -273,9 +273,9 @@ function _summary(state, participants, day, design, event)
     people = individuals(state)
     ids = collect(keys(participants))
     case = Dict(ind.id => _case_time(ind, event) for ind in people if haskey(participants, ind.id))
-    return InterventionStudies._summary(
+    return InterventionStudies.adaptive_summary(
         [participants[id][1] for id in ids], [participants[id][2] for id in ids],
-        [case[id] for id in ids], day, design.count_from, design.follow_up
+        [case[id] for id in ids], day, design
     )
 end
 
