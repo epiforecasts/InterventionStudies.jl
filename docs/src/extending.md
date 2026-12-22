@@ -46,39 +46,28 @@ At the second, the simulator runs the study itself. It defines two methods:
 
 With both, `trial_data(simulation, design)` works on a simulation directly and leaves out the cases that started the outbreak. `test/testutils/outside_simulator.jl` is a complete simulator of this kind in under 70 lines. It infects people from outside at a constant hazard, with no transmission between them. It supports individuals and clusters.
 
-A simulator that can stop a run and continue it with new interventions can also define `simulate_trial(rng, model, design::AdaptiveTrial, intervention; end_of_follow_up)` to run an adaptive trial inside its outbreaks, as the EpiBranch.jl extension does. The simulator handles infection from outside the trial; in EpiBranch.jl this is the `introductions` of a model, such as an `IntroductionHazard`.
+A simulator that can stop a run and continue it with new interventions can also define `simulate_trial(rng, model, design::AdaptiveTrial, intervention; end_of_follow_up, event = :infection, kwargs...)` to run an adaptive trial inside its outbreaks, as the EpiBranch.jl extension does. The simulator handles infection from outside the trial; in EpiBranch.jl this is the `introductions` of a model, such as an `IntroductionHazard`.
 
 The EpiBranch.jl extension supports all three units. Its `intervention` is any EpiBranch intervention that reads the attributes `:arm` and `:intervention_time`, which `add_design` gives every person for `Individuals` and `Clusters` only. It can also be a function that builds an intervention from a `(rng, individual)` callable returning the intervention time of each person. A ring design needs such a function, and `add_design` raises an `ArgumentError` otherwise. Rings are the contacts traced by a `ContactTracing` among the interventions. For rings the callable returns the delay from enrolment, which `RingVaccination` takes as its `dose_delay`.
 
-## Allocation rules
+## Other components
 
-A rule for response-adaptive allocation is a subtype of `AbstractAllocationRule` with a method of `InterventionStudies.allocation_probability(rule, rng, summary)`. It returns the probability of allocating the next participants to the intervention arm. `summary` is a named tuple with `cases`, `participants` and `person_time`, each a named tuple `(intervention, control)`, and `day`, the day of the update. `RSIHRAllocation` and `NeymanAllocation` read the cases and participants as a binary outcome. `ThompsonAllocation` takes its posterior from an outcome model: `BinaryOutcome` reads the cases and participants, and `RateOutcome` the cases and person-time. A new outcome model is a subtype of `AbstractOutcomeModel` with a method of `InterventionStudies.arm_posterior(outcome, summary, arm)`, which returns the posterior distribution of a measure of risk in that arm, lower being better. A simulator that runs its own adaptive trial builds the summary with `adaptive_summary(treated, enrolment, case_time, day, design)`, as `simulate_trial` does.
+Each is a subtype of the supertype named, with the methods listed. `test/testutils/` has an example of each.
 
-## Test-negative studies
+| Supertype | Methods to define | Example file |
+|---|---|---|
+| [`AbstractAllocationRule`](@ref) | `allocation_probability(rule, rng, summary)` | `outside_allocation_rule.jl` |
+| [`AbstractOutcomeModel`](@ref) | `arm_posterior(outcome, summary, arm)` | `outside_outcome_model.jl` |
+| [`AbstractEstimator`](@ref) | `estimate_effect(estimator, data; level)`; optionally `log_ratio_se(estimator, data)`, for `InverseVarianceMeta` | `outside_estimator.jl` |
+| [`AbstractScoreBoundary`](@ref) | `score_bounds(boundary, v)` | `outside_score_boundary.jl` |
+| [`AbstractSingleArmRule`](@ref) | `conclusion(rule, successes, n)`, `maximum_size(rule)` | `outside_single_arm_rule.jl` |
+| [`AbstractSpending`](@ref) | `alpha_spent(spending, t, alpha)` | `outside_spending.jl` |
+| [`AbstractOtherIllness`](@ref) | `other_illness_times(illness, rng, person, vaccinated, start, stop)`; for an illness that lasts also `other_illness_episodes` | `outside_illness.jl` |
+| [`AbstractTestTiming`](@ref) | `illness_tests(timing, rng, person, illnesses, seeks_care, stop)`; optionally `infection_start_column`, `infection_end_column` | `outside_timing.jl` |
+| [`AbstractDiagnosticTest`](@ref) | `tests_positive(test, rng, person, cause, time)`; optionally `infection_start_column`, `infection_end_column` | `outside_diagnostic_test.jl` |
+| [`AbstractCaseFinding`](@ref) | `find_case(method, rng, onset)`, `scheduled_visits(method)` | `outside_case_finding.jl` |
 
-In `test_negative_data`, illness from other causes tests negative. It is drawn from an `AbstractOtherIllness`: `RecurrentIllness`, which can occur any number of times, or `ImmunisingIllness`, which occurs at most once in each person, each at a constant rate or a hazard for each day. A new kind, such as illness at a rate that differs with vaccination, subtypes it and defines `other_illness_times(illness, rng, person, vaccinated, start, stop)`, which returns the times of the illnesses of one person between `start` and `stop`. `vaccinated` is whether the person is vaccinated, as `test_negative_data` reads it, and `person` is their row of the table with all its columns. `rng` is a generator of that person alone: the illnesses of other people stay the same however many numbers the method draws.
-
-`EpisodicIllness` lasts a given time and recurs. An illness that lasts also defines `other_illness_episodes(illness, rng, person, vaccinated, start, stop)`. It returns the illnesses of one person that overlap `start` to `stop` as `(onset, recovery)` pairs, drawn from the same generator. Without it, each time from `other_illness_times` is an illness that ends at its onset.
-
-The timing of tests after illness is an `AbstractTestTiming`: `TestAtOnset` or `DailyTesting`. A new way, such as tests only on the second day of illness, subtypes it and defines `illness_tests(timing, rng, person, illnesses, seeks_care, stop)`. It returns the tests of one person up to `stop` as `(time, cause)` pairs, from their illnesses given as `(onset, recovery, cause)` with `cause` `true` for the infection under study. `seeks_care(cause)` draws whether one chance of a test is taken. A timing that reads the start or end of infection from the row of the person defines `infection_start_column` or `infection_end_column`, and one that wraps another forwards both to it.
-
-The result of a test comes from an `AbstractDiagnosticTest`: `CauseOfIllness`, positive for illness with the infection under study, or `InfectionAtTest`, positive while the person is infected whatever the cause of their illness. A new test, such as one that misses some infections, subtypes it and defines `tests_positive(test, rng, person, cause, time)`. It returns whether one test of the person at `time` is positive. `rng` is a generator for that person alone, used for all their tests. A test that reads the start or end of infection from the row of the person, as `InfectionAtTest` does, defines `infection_start_column(test)` or `infection_end_column(test)`, each returning the column it reads.
-
-## Finding cases in a household study
-
-`find_cases` draws which contacts of a case-ascertained household study are counted as cases, from an `AbstractCaseFinding`: `SymptomReports` for a clinical case definition with a sensitivity and a specificity, `HomeVisits` for specimens taken from every contact on scheduled days, or `TriggeredVisits` for a specimen taken from each contact who reports illness. A new way, such as serology at the end of follow-up, subtypes it and defines `find_case(method, rng, onset)` and `scheduled_visits(method)`. Here `onset` is the time from the start of follow-up to illness in one contact, or `NaN` if they are not infected, and `rng` is a generator for that contact alone. `find_case` returns a named tuple `(case, visits)` with whether the contact is counted as a case and the number of home visits made because of them. `scheduled_visits(method)` is the number of visits to every household, zero for a way that visits only because of a contact.
-
-## Estimators
-
-An estimator is a subtype of `AbstractEstimator` with a method of `estimate_effect(estimator, data; level = 0.95)`. It returns a named tuple `(effect, lower, upper)`: the effect as one minus a ratio, intervention over control, and its interval. With that method it works with `operating_characteristics`, `z_statistic` and `permutation_test`. With a method of `InterventionStudies.log_ratio_se(estimator, data)`, which returns the log of the ratio and its standard error, `InverseVarianceMeta` can also estimate it within strata and pool the estimates.
-
-## Stopping rules
-
-A sequential test on the score scale is a subtype of `AbstractScoreBoundary` with a method of `InterventionStudies.score_bounds(boundary, v)`. It returns the interval `(lower, upper)` of the score statistic within which a trial continues at the information `v`. `TriangularTest` and `OneSidedRepeatedTest` are the ones in the package. With that method `monitor` applies the boundary to the statistics of a trial, and `stopping_distribution` gives the probability of stopping at each look with each conclusion. `InterventionStudies.conclusion(boundary, z, v)` returns `:lower`, `:upper` or `:continue` for one look.
-
-The stopping rule of a single-arm trial with a binary outcome is a subtype of `AbstractSingleArmRule` with two methods. `InterventionStudies.conclusion(rule, successes, n)` returns the conclusion the trial stops with after `n` outcomes, as a `Symbol` of its own choosing, or `:continue`. `InterventionStudies.maximum_size(rule)` returns the number of outcomes by which the trial has always stopped. `SingleArmFutility` and `ThreeConclusionRule` are the ones in the package. `monitor` and `stopping_distribution` work with any such rule.
-
-A spending function for `sequential_boundaries` is a subtype of `AbstractSpending` with a method for `InterventionStudies.alpha_spent(spending, t, alpha)`. The method returns the one-sided type I error spent by information fraction `t`, rising from 0 at `t = 0` to `alpha` at `t = 1`. The package provides `OBrienFlemingSpending` and `PocockSpending`.
+An allocation rule must return a probability between 0 and 1. `simulate_trial` throws an `ArgumentError` for any other value, including `NaN`, so check the value in the tests of a new rule.
 
 ## Citing works
 
