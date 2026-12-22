@@ -519,7 +519,7 @@ end
 RecordedTiming(timing) = RecordedTiming(timing, Dict{Int, Vector{Tuple{Float64, Float64, Bool}}}())
 
 function InterventionStudies.illness_tests(r::RecordedTiming, rng, person, illnesses, seeks_care, stop)
-    r.illnesses[person.id] = copy(illnesses)
+    r.illnesses[person.id] = [Tuple(i) for i in illnesses]
     return InterventionStudies.illness_tests(r.timing, rng, person, illnesses, seeks_care, stop)
 end
 
@@ -960,4 +960,11 @@ end
     @test nrow(cohort) == n
     @test estimate_effect(AttackRateRatio(), cohort) == estimate_effect(AttackRateRatio(), by_hand)
     @test estimate_effect(AttackRateRatio(), cohort).effect ≈ 0.5 atol = 0.1
+end
+
+@testset "test_negative_data checks the table before drawing" begin
+    table = DataFrame(id = [1, 1, 2], vaccinated = [true, false, true], event_time = [1.0, 2.0, NaN])
+    rng = StableRNG(5)
+    @test_throws ArgumentError test_negative_data(rng, table; stop = 10.0, other_illness = 0.1)
+    @test rand(rng) == rand(StableRNG(5))
 end
