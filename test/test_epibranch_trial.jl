@@ -313,3 +313,18 @@ end
     @test 0 < count(enrolled) < 500
     @test half[enrolled] == everyone[enrolled]
 end
+
+@testset "arrivals from IntroducedCases are not trial cases" begin
+    design = IndividuallyRandomised()
+    model = ModelSpec(
+        HouseholdProcess(ones(Int, 2000), Exponential(1.0); introductions = IntroducedCases(rate = 5.0, until = 50.0));
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    m = add_design(model, design, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 1.0))
+    state = simulate(m; initial_cases = Int[], rng = StableRNG(1))
+    @test any(ind -> get(ind.state, :index, false) === true, state.individuals)
+    d = trial_data(state, design; end_of_follow_up = 60.0)
+    @test !any(d.event)
+end
