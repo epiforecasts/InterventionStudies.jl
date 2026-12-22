@@ -14,7 +14,7 @@ further columns of `table` to keep, such as the cluster of each person.
 
 `id` must hold a different, non-missing value for each person kept; without an `id` column the row number is used. `stop` must be finite unless illness always ends. A `RecurrentIllness` or `EpisodicIllness` at a positive rate, or a `DailyTesting` illness that never ends, needs a finite `stop`. `InfectionAtTest` needs infection and recovery times in `table`, finite for each person with an `event_time`.
 
-Each person draws from generators of their own, keyed by `id`. Runs from copies of `rng` then give everyone the same illnesses, whatever changes for other people.
+Each person draws from generators of their own, keyed by `id`.
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
@@ -73,8 +73,7 @@ function _kept_columns(table, columns)
     return kept
 end
 
-# The people who are kept, after the checks of their `id` and of the columns
-# of the start and end of infection that the timing and the test read.
+# The people kept, after checking `id` and the infection columns.
 function _participants(table, vaccinated, event_time, exclude, id, starts, ends)
     starts_lacking, ends_lacking = zeros(Int, length(starts)), zeros(Int, length(ends))
     people = NamedTuple[]
@@ -96,8 +95,7 @@ function _participants(table, vaccinated, event_time, exclude, id, starts, ends)
             (!ill || _has_value(Tables.getcolumn(row, name))) && continue
             starts_lacking[k] += 1
         end
-        # An infection without illness is read too, as by a test of illness
-        # from another cause.
+        # An infection without illness is read too.
         if ill || any(name -> _is_finite(Tables.getcolumn(row, name)), starts)
             for (k, name) in enumerate(ends)
                 _is_finite(Tables.getcolumn(row, name)) && continue
@@ -129,22 +127,18 @@ function _participants(table, vaccinated, event_time, exclude, id, starts, ends)
     return people
 end
 
-# The times and results of the tests of one person, drawn from generators of
-# their own, keyed by `key`.
+# The times and results of the tests of one person.
 function _person_tests(seed, person, illness, seeks_care, testing, test, illness_end, start, stop)
     (; row, key, vaccinated) = person
     illnesses = NamedTuple{(:onset, :recovery, :cause), Tuple{Float64, Float64, Bool}}[]
     if person.event_time !== nothing
-        # With no end column named, the end is unknown: a timing that
-        # needs it stops on the NaN.
+        # With no end column the end is NaN.
         recovery = illness_end === nothing ? NaN : _recovery(row, illness_end, person.event_time)
         push!(illnesses, (onset = person.event_time, recovery = recovery, cause = true))
     end
     for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, vaccinated, start, stop)
         push!(illnesses, (onset = onset, recovery = recovery, cause = false))
     end
-    # Care seeking for each cause, and test results, from streams of their
-    # own: a change in one leaves the draws of the others as they were.
     infection_care, other_care = _stream(seed, key, :infection_care), _stream(seed, key, :other_care)
     seeks(cause) = rand(cause ? infection_care : other_care) < seeks_care(vaccinated, cause, row)
     tests = illness_tests(testing, _stream(seed, key, :test_timing), row, illnesses, seeks, stop)
