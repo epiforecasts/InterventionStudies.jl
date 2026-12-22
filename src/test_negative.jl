@@ -433,7 +433,7 @@ function test_negative_data(
     )
     stop > start || throw(ArgumentError("stop must be after start"))
     illness = _other_illness(other_illness)
-    seeks_care = _care_seeking(care_seeking)
+    seeks_care = _care_seeking(care_seeking, eltype(Tables.rows(table)))
     kept = Symbol.(collect(columns))
     for name in kept
         name in (:person, :time, :vaccinated, :test_positive) && throw(
@@ -540,12 +540,15 @@ _columns(names...) = unique!(Symbol[name for name in names if name !== nothing])
 
 _people(n) = n == 1 ? "1 person" : "$n people"
 
-_care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _, _) -> p) :
+_care_seeking(p::Real, _) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
-function _care_seeking(f)
-    hasmethod(f, Tuple{Bool, Bool, Any}) && return f
-    hasmethod(f, Tuple{Bool, Bool}) && return (v, positive, _) -> f(v, positive)
-    return (v, _, _) -> f(v)
+function _care_seeking(f, row)
+    hasmethod(f, Tuple{Bool, Bool, row}) && return f
+    # When the row type is not concrete, a typed method cannot be checked against
+    # the rows of the table. Any method that takes three arguments is let through.
+    isconcretetype(row) ||
+        any(m -> m.nargs == 4 || m.isva, methods(f)) && return f
+    throw(ArgumentError("care_seeking must be a number or a function of (vaccinated, cause, person)"))
 end
 
 """
