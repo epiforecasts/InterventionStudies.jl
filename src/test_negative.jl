@@ -543,9 +543,9 @@ _people(n) = n == 1 ? "1 person" : "$n people"
 _care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
 function _care_seeking(f)
-    hasmethod(f, Tuple{Bool, Bool, Any}) && return f
-    hasmethod(f, Tuple{Bool, Bool}) && return (v, positive, _) -> f(v, positive)
-    return (v, _, _) -> f(v)
+    # Counting arguments rather than testing hasmethod accepts a typed `person`.
+    any(m -> m.nargs == 4, methods(f)) && return f
+    throw(ArgumentError("care_seeking must be a number or a function of (vaccinated, cause, person)"))
 end
 
 """
