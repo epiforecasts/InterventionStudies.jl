@@ -157,6 +157,9 @@ function InterventionStudies.person_table(
     for key in columns
         # A column the table already has is kept as built.
         hasproperty(table, key) && continue
+        isempty(people) || any(ind -> haskey(ind.state, key), people) || throw(
+            ArgumentError("no one in the simulation has the attribute `$key`")
+        )
         table[!, key] = [get(ind.state, key, missing) for ind in people]
     end
     return table
