@@ -182,6 +182,12 @@ end
     independent = DataFrame(cluster = repeat(1:k; inner = m), event = rand(rng, k * m) .< 0.2)
     @test intracluster_correlation(independent) ≈ 0 atol = 0.01
 
+    @test_throws ArgumentError intracluster_correlation(
+        DataFrame(cluster = 1:6, event = [true, false, true, false, false, true])
+    )
+    @test isnan(intracluster_correlation(DataFrame(cluster = [1, 1, 2, 2], event = falses(4))))
+    @test isnan(intracluster_correlation(DataFrame(cluster = [1, 1, 2, 2], event = trues(4))))
+
     # By hand, with the two-proportion formula.
     z = quantile(Normal(), 0.975) + quantile(Normal(), 0.8)
     people = z^2 * (0.2 * 0.8 + 0.1 * 0.9) / 0.1^2
