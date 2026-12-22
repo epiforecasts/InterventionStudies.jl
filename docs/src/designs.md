@@ -1,6 +1,6 @@
 # Designs
 
-One example of each trial design, simulated with [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl). Each builds the design into a model with [`add_design`](@ref), simulates, gets the trial data with [`trial_data`](@ref) and estimates the effect with [`estimate_effect`](@ref).
+One example of each trial design, simulated with [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl). Each example builds the design into a model with [`add_design`](@ref), simulates, extracts the trial data with [`trial_data`](@ref) and estimates the effect with [`estimate_effect`](@ref).
 
 ## Cluster-randomised trial
 
