@@ -58,8 +58,7 @@ InterventionStudies.estimate_effect(::IntervalOnly, data; level = 0.95) = (effec
     pooled = estimate_effect(clustered, vcat(small, large))
     @test pooled.effect ≈ 1 - exp(expected)
     @test pooled.lower ≈ 1 - exp(expected + 1.959963984540054 / sqrt(sum(w)))
-    # Clusters with the same risk in each arm give a standard error of NaN, however
-    # the zero comes out, and are left out.
+    # Clusters with the same risk in each arm give a NaN standard error and are left out.
     for (r_v, r_c, size) in (([0.1, 0.1, 0.1], [0.4, 0.4, 0.4], 10), ([0.25, 0.25], [0.5, 0.5], 4))
         equal = cluster_data(4, r_v, r_c; size)
         @test InterventionStudies.log_ratio_se(ClusterRiskRatio(), equal)[2] |> isnan

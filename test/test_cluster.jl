@@ -33,7 +33,6 @@ end
     t = quantile(TDist(2), 0.975)
     @test r.lower ≈ 1 - 0.5 * exp(t * se)
     @test r.upper ≈ 1 - 0.5 * exp(-t * se)
-    # Equal risks in every cluster of an arm leave no uncertainty to report
     same = DataFrame(
         arm = repeat(["intervention", "control"]; inner = 30), cluster = repeat(1:6; inner = 10),
         event = [i <= n for n in (2, 2, 2, 4, 4, 4) for i in 1:10]

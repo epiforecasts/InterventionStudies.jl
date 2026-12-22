@@ -165,7 +165,7 @@ cases gives a log ratio of `-Inf` (the intervention arm) or `Inf` (the control
 arm) and an infinite standard error. The log ratio is `NaN` where the data give no estimate, such as when
 neither arm has cases. Its standard error is then `NaN` or infinite. Test
 both with `isfinite` before using them. A standard error of zero, up to
-rounding, is also `NaN`, and the interval is then `NaN`. An estimator written outside the
+rounding, is also `NaN`. An estimator written outside the
 package defines a method to be pooled; without one,
 [`InverseVarianceMeta`](@ref) throws an `ArgumentError`.
 """
@@ -198,8 +198,6 @@ function log_ratio_se(::CumulativeHazardRatio, c::ArmCounts)
     return (log_ratio, _nonzero_se(se))
 end
 
-# A standard error of zero, up to rounding, means the data show no uncertainty
-# at all, which an estimate cannot claim; it becomes `NaN`.
 _nonzero_se(se) = se > sqrt(eps(Float64)) ? se : NaN
 
 function _effect_interval(log_ratio, se, level)
