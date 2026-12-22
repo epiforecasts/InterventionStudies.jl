@@ -161,13 +161,13 @@ end
 
 The estimate of `estimator` on `data` as the log of the ratio of intervention
 over control, with its standard error. The default
-[`estimate_effect`](@ref) and [`InverseVarianceMeta`](@ref) both use it. With [`AttackRateRatio`](@ref),
-[`IncidenceRateRatio`](@ref) or [`CoxHazardRatio`](@ref), an arm without
+[`estimate_effect`](@ref) and [`InverseVarianceMeta`](@ref) both use it. With
+[`AttackRateRatio`](@ref), [`IncidenceRateRatio`](@ref) or [`CoxHazardRatio`](@ref), an arm without
 cases gives a log ratio of `-Inf` (the intervention arm) or `Inf` (the control
 arm) and an infinite standard error. The log ratio is `NaN` where the data give no estimate, such as when
 neither arm has cases. Its standard error is then `NaN` or infinite. Test
 both with `isfinite` before using them. An estimator written outside the
-package defines a method to use them; without one, both throw an
+package defines a method of this function; without one, both throw an
 `ArgumentError`.
 """
 function log_ratio_se(estimator::AbstractEstimator, data)
