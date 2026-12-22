@@ -1,0 +1,1 @@
+`simulate_trial` with an `AdaptiveTrial` no longer returns rows whose follow-up ends at or before their entry. Those rows made `CoxHazardRatio(entry = :entry)` throw and counted people who were never at risk as participants without a case. The data now leave them out, as do the summaries used by the allocation rule.

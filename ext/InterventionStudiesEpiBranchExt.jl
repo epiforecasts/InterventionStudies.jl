@@ -277,6 +277,7 @@ function _adaptive_data(state, participants, design, event, end_of_follow_up)
         # People with a case before their cases count were not at risk then.
         case > enrolled + design.count_from || continue
         stop = min(float(end_of_follow_up), enrolled + design.follow_up)
+        stop > enrolled + design.count_from || continue
         push!(arm, treated ? "intervention" : "control")
         push!(entry, enrolled + design.count_from)
         push!(time, min(case, stop))
