@@ -26,11 +26,17 @@ using Random
 
     struct IgnoresEverything <: AbstractDesign end
     struct IgnoresAnalysisTime <: AbstractDesign end
+    struct KeepsLaterEvents <: AbstractDesign end
     struct IgnoresColumns <: AbstractDesign end
     struct IgnoresCluster <: AbstractDesign end
     InterventionStudies.allocation_unit(::IgnoresCluster) = Clusters(:cluster)
     InterventionStudies.analysis_data(table, ::IgnoresAnalysisTime; analysis_time = Inf, kwargs...) =
         InterventionStudies.analysis_data(table, IndividuallyRandomised(); kwargs...)
+    function InterventionStudies.analysis_data(table, ::KeepsLaterEvents; analysis_time = Inf, kwargs...)
+        data = InterventionStudies.analysis_data(table, IndividuallyRandomised(); kwargs...)
+        data.time .= min.(data.time, analysis_time)
+        return data
+    end
     InterventionStudies.analysis_data(table, ::IgnoresEverything; end_of_follow_up, kwargs...) =
         InterventionStudies.analysis_data(table, IndividuallyRandomised(); end_of_follow_up)
     InterventionStudies.analysis_data(table, ::IgnoresColumns; columns = (), kwargs...) =
@@ -42,6 +48,7 @@ using Random
         kwargs = (; end_of_follow_up = 70.0)
         @test_throws "follow-up after" check_analysis_data(table, IgnoresEverything(), times; kwargs...)
         @test_throws "follow-up after" check_analysis_data(table, IgnoresAnalysisTime(), times; kwargs...)
+        @test_throws "not hold exactly the cases" check_analysis_data(table, KeepsLaterEvents(), times; kwargs...)
         @test_throws "columns does not keep" check_analysis_data(table, IgnoresColumns(), times; kwargs...)
         @test_throws "cluster does not read" check_analysis_data(table, IgnoresCluster(), times; kwargs...)
     end
