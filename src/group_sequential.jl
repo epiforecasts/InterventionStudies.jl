@@ -62,24 +62,20 @@ end
 """
     test_statistic(estimator, data) -> z
 
-The z-statistic that [`group_sequential`](@ref) compares with its boundaries:
-negative when the intervention protects, and approximately standard normal
-under no effect. The default is the log ratio over its standard error from
+The z-statistic that [`group_sequential`](@ref) compares with its boundaries,
+negative when the intervention protects. The default is the log ratio over its standard error from
 [`log_ratio_se`](@ref). It is `NaN` when neither arm has cases, and an
 `ArgumentError` when an arm has cases but the statistic is undefined, as for an
 arm without cases under [`AttackRateRatio`](@ref). [`ScoreAttackRateRatio`](@ref)
 uses its score statistic, which is defined when an arm has no cases.
 [`ClusterRiskRatio`](@ref) converts its t statistic to the z-value with the same
-p-value. An estimator written outside the package defines a method of this, or
-`log_ratio_se`.
+p-value.
 """
 function test_statistic(estimator::AbstractEstimator, data)
     log_ratio, se = log_ratio_se(estimator, data)
     return _checked_statistic(log_ratio / se, estimator, data)
 end
 
-# Undefined with cases in the data is an error: a `NaN` would stop the trial
-# from ever crossing a boundary without saying so.
 function _checked_statistic(z, estimator, data)
     (isnan(z) && any(Tables.getcolumn(data, :event))) &&
         throw(
@@ -106,7 +102,6 @@ function test_statistic(estimator::ClusterRiskRatio, data)
     log_ratio, se = _cluster_log_ratio_se(intervention, control)
     t = log_ratio / se
     isnan(t) && return _checked_statistic(t, estimator, data)
-    # The normal quantile with the tail probability of the t statistic.
     tail = logccdf(TDist(length(intervention) + length(control) - 2), abs(t))
     return sign(t) * invlogccdf(Normal(), tail)
 end
