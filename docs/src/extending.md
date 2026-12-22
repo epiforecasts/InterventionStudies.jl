@@ -48,7 +48,7 @@ With both, `trial_data(simulation, design)` works on a simulation directly and l
 
 A simulator that can stop a run and continue it with new interventions can also define `simulate_trial(rng, model, design::AdaptiveTrial, intervention; end_of_follow_up)` to run an adaptive trial inside its outbreaks, as the EpiBranch.jl extension does. The simulator handles infection from outside the trial; in EpiBranch.jl this is the `introductions` of a model, such as an `IntroductionHazard`.
 
-The EpiBranch.jl extension supports all three units. Its `intervention` is any EpiBranch intervention that reads the attributes `:arm` and `:intervention_time`, which `add_design` gives every person. It can also be a function that builds an intervention from a `(rng, individual)` callable returning the intervention time of each person. Rings are the contacts traced by a `ContactTracing` among the interventions. For rings the callable returns the delay from enrolment, which `RingVaccination` takes as its `dose_delay`.
+The EpiBranch.jl extension supports all three units. Its `intervention` is any EpiBranch intervention that reads the attributes `:arm` and `:intervention_time`, which `add_design` gives every person for `Individuals` and `Clusters` only. It can also be a function that builds an intervention from a `(rng, individual)` callable returning the intervention time of each person. A ring design needs such a function, and `add_design` raises an `ArgumentError` otherwise. Rings are the contacts traced by a `ContactTracing` among the interventions. For rings the callable returns the delay from enrolment, which `RingVaccination` takes as its `dose_delay`.
 
 ## Allocation rules
 

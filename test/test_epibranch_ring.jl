@@ -45,6 +45,14 @@ using Statistics
     @test median(finite) ≈ efficacy atol = 0.05
 end
 
+@testset "add_design with rings needs an intervention builder" begin
+    outbreak = ModelSpec(BranchingProcess(Poisson(20.0), Exponential(10.0)))
+    iso = Isolation(; delay = 0.0, duration = Inf)
+    @test_throws ArgumentError add_design(outbreak, RingTrial(), iso)
+    @test_throws ArgumentError add_design(outbreak, RingTrial(), [iso])
+    @test add_design(outbreak, RingTrial(), when -> iso) isa ModelSpec
+end
+
 struct NamedRings <: AbstractDesign
     units::Vector{Int}
 end
