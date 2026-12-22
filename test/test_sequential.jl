@@ -77,3 +77,16 @@ end
     @test crossing_probability(b, [0.25, 0.5, 0.75, 1.0]) ≈ 0.05 atol = 1.0e-6
     @test_throws ArgumentError crossing_probability([1.96], [0.5, 1.0])
 end
+
+@testset "looks very close together" begin
+    reference = sequential_boundaries([0.5, 1.0])
+    for gap in (1.0e-3, 1.0e-4, 1.0e-6)
+        t = [0.5, 0.5 + gap, 1.0]
+        b = sequential_boundaries(t)
+        @test last(b) ≈ last(reference) atol = 2.0e-3
+        @test last(b) >= last(reference) - 1.0e-6
+        @test crossing_probability(b, t) ≈ 0.05 atol = 1.0e-4
+    end
+    @test_throws ArgumentError sequential_boundaries([0.5, 0.5 + 1.0e-8, 1.0])
+    @test_throws ArgumentError crossing_probability([3.0, 3.0, 2.0], [0.5, 0.5 + 1.0e-8, 1.0])
+end
