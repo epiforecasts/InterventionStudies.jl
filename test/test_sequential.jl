@@ -79,8 +79,6 @@ end
 end
 
 @testset "looks very close together" begin
-    # A look added a hair after another leaves the final boundary where the
-    # design without it puts it, and the boundaries still spend alpha.
     reference = sequential_boundaries([0.5, 1.0])
     for gap in (1.0e-3, 1.0e-4, 1.0e-6)
         t = [0.5, 0.5 + gap, 1.0]
