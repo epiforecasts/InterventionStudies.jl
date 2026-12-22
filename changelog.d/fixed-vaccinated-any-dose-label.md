@@ -1,1 +1,1 @@
-The `vaccinated` column of `person_table` counts a dose given under any label, not only the default one. `test_negative_data` and `cohort_data`, which read it, no longer find no vaccinated people when the intervention sets `dose_label`.
+The `vaccinated` column of `person_table` counts a dose given under any label, not only the default one. `test_negative_data` and `cohort_data` read this column and now find the vaccinated people when the intervention sets `dose_label`.
