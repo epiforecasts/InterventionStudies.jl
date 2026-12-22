@@ -14,7 +14,6 @@ using Random
     @test arm_counts(symbols; arm = :group, outcome = :case, intervention = :a, control = "b") ==
         ArmCounts(1, 1, 1, 2)
 
-    # The default column is the one `trial_data` writes.
     data = trial_data(
         DataFrame(arm = ["intervention", "control", "control"], event_time = [1.0, 2.0, NaN]),
         IndividuallyRandomised(); end_of_follow_up = 10.0
