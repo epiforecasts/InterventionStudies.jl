@@ -162,8 +162,9 @@ end
 """
     cox_score_residuals(data; cluster, strata = nothing, entry = nothing)
 
-The score residuals of Lin and Wei of the Cox model of [`cox_loglikelihood`](@ref),
-summed within each cluster, as a function of the log hazard ratio. `cluster`
+The score residuals of [LinWei1989](@citet) for the Cox model of
+[`cox_loglikelihood`](@ref), summed within each cluster, as a function of the
+log hazard ratio. `cluster`
 names a column of the unit of randomisation, such as the ring or community;
 `data`, `strata` and `entry` are as for [`cox_loglikelihood`](@ref). The function
 returns one total per cluster, in order of first appearance. The totals sum to
