@@ -82,4 +82,4 @@ A spending function for `sequential_boundaries` is a subtype of `AbstractSpendin
 
 ## Citing works
 
-A work newly cited in a docstring or a documentation page gets an entry in `docs/src/refs.bib`, built from the full text of the work, and is cited as `[Key](@citet)` in running text or `[Key](@cite)` in parentheses, with `Key` the key of its entry. The citation then links to its entry on the references page. Citations still in plain text get entries as the full texts of their works come in.
+A work newly cited in a docstring or a documentation page gets an entry in `docs/src/refs.bib`, built from the full text of the work, and is cited as `[Key](@citet)` in running text or `[Key](@cite)` in parentheses, with `Key` the key of its entry. The citation then links to its entry on the references page.

@@ -14,8 +14,8 @@ An allocation with every case in one arm has an infinite statistic. One where
 the estimator gives no effect, as when neither arm has a case, has a statistic
 of zero.
 Unlike a model-based test, it keeps its type I error when risk changes over
-time differently in different clusters, as Bellan et al. (2015) found for
-stepped-wedge trials.
+time differently in different clusters, as [Bellan2015](@citet) found
+for stepped-wedge trials.
 
 Returns a named tuple `(p_value, z)` with the observed z-statistic.
 """
