@@ -12,10 +12,8 @@ that names the first fault found. The checks are that:
 - for a design whose unit is `Clusters`, `cluster` names the column with the
   cluster of each person.
 
-`table` must have a case after the earliest of `analysis_times`, or the first
-check has nothing to find. `kwargs` are passed to `analysis_data`, as the
-keywords of [`trial_data`](@ref) are, and `cluster` also names the column that
-the third check replaces.
+`table` must have a case after the earliest of `analysis_times`. `kwargs` are
+passed to `analysis_data`.
 """
 function check_analysis_data(table, design::AbstractDesign, analysis_times::AbstractVector{<:Real}; kwargs...)
     times = sort(collect(analysis_times))
