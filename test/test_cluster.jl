@@ -216,6 +216,8 @@ end
     @test_throws ArgumentError cluster_power(0.3, 0.2; clusters = 10, cluster_size = 0, icc = 0.1)
     @test_throws ArgumentError cluster_power(0.3, 0.2; clusters = 10, cluster_size = 10, icc = 2)
     @test_throws ArgumentError cluster_power(0.3, 0.2; clusters = 10, ok..., alpha = 2)
+    @test_throws ArgumentError cluster_power(0.0, 0.0; clusters = 10, ok...)
+    @test_throws ArgumentError cluster_power(1.0, 1.0; clusters = 10, ok...)
     @test cluster_sample_size(0.3, 0.2; ok...) > 0
 end
 

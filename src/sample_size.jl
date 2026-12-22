@@ -55,8 +55,6 @@ function cluster_sample_size(
     )
     _check_cluster_inputs(risk_control, risk_intervention, cluster_size, icc, alpha)
     0 < power < 1 || throw(ArgumentError("power must be between 0 and 1"))
-    risk_control != risk_intervention ||
-        throw(ArgumentError("the risks must differ"))
     z = quantile(Normal(), 1 - alpha / 2) + quantile(Normal(), power)
     variance = risk_control * (1 - risk_control) + risk_intervention * (1 - risk_intervention)
     individuals = z^2 * variance / (risk_control - risk_intervention)^2
@@ -66,6 +64,8 @@ end
 function _check_cluster_inputs(risk_control, risk_intervention, cluster_size, icc, alpha)
     0 <= risk_control <= 1 && 0 <= risk_intervention <= 1 ||
         throw(ArgumentError("the risks must be between 0 and 1"))
+    risk_control != risk_intervention ||
+        throw(ArgumentError("the risks must differ"))
     cluster_size >= 1 || throw(ArgumentError("cluster_size must be at least 1"))
     0 <= icc <= 1 || throw(ArgumentError("icc must be between 0 and 1"))
     0 < alpha < 1 || throw(ArgumentError("alpha must be between 0 and 1"))
