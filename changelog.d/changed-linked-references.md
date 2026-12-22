@@ -1,1 +1,1 @@
-Every work cited in a docstring or a documentation page now links to its entry on the references page.
+Twelve more works cited in docstrings and documentation pages link to their entries on the references page.
