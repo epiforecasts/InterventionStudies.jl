@@ -62,6 +62,15 @@ end
         @test median(total) ≈ 0 atol = 0.05
     end
 
+    @testset "passes the check of analysis_data" begin
+        people = DataFrame(
+            arm = repeat(["intervention", "control"], 50), event_time = 1.0:100.0,
+            cluster = repeat(1:10, 10), eligible = true
+        )
+        design = OutsideScope.CoverageTrial(:cluster, 0.9, 0.3, 0.0)
+        @test check_analysis_data(people, design, [10.0, 50.0]; end_of_follow_up = 80.0) === nothing
+    end
+
     @testset "refuses an event it does not record" begin
         design = IndividuallyRandomised()
         run = OutsideScope.simulate_study(StableRNG(1), add_design(model, design, efficacy))
