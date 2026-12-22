@@ -35,7 +35,7 @@ end
         state = simulate(model; initial_cases = seeds, rng = StableRNG(seed))
         data = trial_data(state, design; end_of_follow_up = 1000.0)
         @test all(length(unique(g.arm)) == 1 for g in groupby(data, :cluster))
-        risk_ratio(d) = estimate_effect(AttackRateRatio(), arm_counts(d; outcome = :event)).effect
+        risk_ratio(d) = estimate_effect(AttackRateRatio(), arm_counts(d)).effect
         push!(effects[:overall], risk_ratio(data))
         push!(effects[:total], risk_ratio(data[data.eligible, :]))
         push!(effects[:indirect], risk_ratio(data[.!data.eligible, :]))

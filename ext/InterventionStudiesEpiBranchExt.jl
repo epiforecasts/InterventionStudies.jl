@@ -12,6 +12,9 @@ using InterventionStudies: InterventionStudies, AbstractDesign, AbstractUnit,
 
 function InterventionStudies.add_design(model::ModelSpec, design::AbstractDesign, intervention)
     unit = allocation_unit(design)
+    if unit isa Rings && (intervention isa AbstractIntervention || intervention isa AbstractVector)
+        throw(ArgumentError("a ring design needs an intervention built from the intervention time, `when -> ...`"))
+    end
     attributes, allocation = _allocation(unit, design)
     return ModelSpec(
         model;
@@ -181,6 +184,14 @@ function _allocation_columns!(table, people, ::Rings)
     return table
 end
 
+function _checked_probability(rule, rng, summary)
+    p = allocation_probability(rule, rng, summary)
+    (p isa Real && 0 <= p <= 1) || throw(
+        ArgumentError("allocation_probability of $(typeof(rule)) must be between 0 and 1, got $p")
+    )
+    return p
+end
+
 function InterventionStudies.simulate_trial(
         rng::AbstractRNG, model::ModelSpec, design::AdaptiveTrial, intervention;
         end_of_follow_up::Real, event::Symbol = :infection, kwargs...
@@ -197,10 +208,10 @@ function InterventionStudies.simulate_trial(
     current = model
     participants = Dict{Int, Tuple{Bool, Float64}}()
     allocation = Float64[]
-    p = allocation_probability(design.rule, rng, InterventionStudies._empty_summary())
+    p = _checked_probability(design.rule, rng, InterventionStudies._empty_summary())
     for look in 0:design.interval:(design.enrolment_end - 1)
         if look > 0
-            p = allocation_probability(
+            p = _checked_probability(
                 design.rule, rng, _summary(state, participants, look, design, event)
             )
         end
@@ -269,6 +280,7 @@ function _adaptive_data(state, participants, design, event, end_of_follow_up)
         # People with a case before their cases count were not at risk then.
         case > enrolled + design.count_from || continue
         stop = min(float(end_of_follow_up), enrolled + design.follow_up)
+        stop > enrolled + design.count_from || continue
         push!(arm, treated ? "intervention" : "control")
         push!(entry, enrolled + design.count_from)
         push!(time, min(case, stop))

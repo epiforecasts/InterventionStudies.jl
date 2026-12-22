@@ -1,4 +1,5 @@
 """
+    operating_characteristics(rng, trial, n_sim; truth)
     operating_characteristics(trial, n_sim; truth, rng = Random.default_rng())
 
 Bias, root mean squared error, coverage and power of an analysis over
@@ -18,6 +19,10 @@ covering `truth` nor showing an effect.
 function operating_characteristics(
         trial, n_sim::Integer; truth::Real, rng::AbstractRNG = Random.default_rng()
     )
+    return operating_characteristics(rng, trial, n_sim; truth)
+end
+
+function operating_characteristics(rng::AbstractRNG, trial, n_sim::Integer; truth::Real)
     n_sim > 0 || throw(ArgumentError("n_sim must be positive"))
     estimates = [trial(rng) for _ in 1:n_sim]
     analysed = filter(!isnothing, estimates)

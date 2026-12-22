@@ -21,11 +21,9 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         perfect = find_cases(StableRNG(1), data, SymptomReports(sensitivity = 1, specificity = 1))
         @test perfect.event == data.event
         @test perfect.truly_infected == data.event
-        # The infections are not under the name `arm_counts` reads by default.
         missed = find_cases(StableRNG(1), data, SymptomReports(sensitivity = 0, specificity = 1))
-        @test_throws Exception arm_counts(missed)
-        @test arm_counts(missed; outcome = :event).cases_intervention == 0
-        @test arm_counts(missed; outcome = :event).cases_control == 0
+        @test arm_counts(missed).cases_intervention == 0
+        @test arm_counts(missed).cases_control == 0
         @test perfect.visits == zeros(Int, 4)
         @test perfect.arm == data.arm
         @test perfect.cluster == data.cluster
@@ -137,6 +135,7 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         @test affordable_households(100_000; enrolment_cost = 360, visit_cost = 120, visits = 0.5) == 238
         @test affordable_households(100; enrolment_cost = 360) == 0
         @test_throws ArgumentError affordable_households(100; enrolment_cost = 0)
+        @test_throws ArgumentError affordable_households(-1; enrolment_cost = 1)
         @test_throws ArgumentError affordable_households(100; enrolment_cost = 360, visits = -1)
 
         costs = (enrolment_cost = 360, visit_cost = 120)

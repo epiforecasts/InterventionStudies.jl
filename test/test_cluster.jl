@@ -54,7 +54,7 @@ end
         )
         r = estimate_effect(ClusterRiskRatio(), data)
         covered += r.lower <= efficacy <= r.upper
-        c = arm_counts(data; outcome = :event)
+        c = arm_counts(data)
         a = estimate_effect(AttackRateRatio(), c)
         naive += a.lower <= efficacy <= a.upper
     end
@@ -182,11 +182,18 @@ end
     independent = DataFrame(cluster = repeat(1:k; inner = m), event = rand(rng, k * m) .< 0.2)
     @test intracluster_correlation(independent) ≈ 0 atol = 0.01
 
+    @test_throws ArgumentError intracluster_correlation(
+        DataFrame(cluster = 1:6, event = [true, false, true, false, false, true])
+    )
+    @test isnan(intracluster_correlation(DataFrame(cluster = [1, 1, 2, 2], event = falses(4))))
+    @test isnan(intracluster_correlation(DataFrame(cluster = [1, 1, 2, 2], event = trues(4))))
+
     # By hand, with the two-proportion formula.
     z = quantile(Normal(), 0.975) + quantile(Normal(), 0.8)
     people = z^2 * (0.2 * 0.8 + 0.1 * 0.9) / 0.1^2
     @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.0) == ceil(Int, people / 10)
     @test cluster_sample_size(0.2, 0.1; cluster_size = 10, icc = 0.1) == ceil(Int, people / 10 * 1.9)
+    @test_throws ArgumentError cluster_sample_size(0.2, 0.2; cluster_size = 10, icc = 0.0)
 
     # The power is the inverse of the sample size: at the unrounded size it
     # is the power the size was computed for.
@@ -199,6 +206,26 @@ end
     @test cluster_power(0.3, 0.15; clusters = 100, cluster_size = 1, icc = 0.0, alpha = 0.1) >
         cluster_power(0.3, 0.15; clusters = 100, cluster_size = 1, icc = 0.0)
     @test_throws ArgumentError cluster_power(0.2, 0.1; clusters = 0, cluster_size = 1, icc = 0.0)
+end
+
+@testset "cluster sample size and power reject impossible inputs" begin
+    ok = (cluster_size = 10, icc = 0.1)
+    @test_throws ArgumentError cluster_sample_size(1.5, 0.2; ok...)
+    @test_throws ArgumentError cluster_sample_size(0.3, -0.1; ok...)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; cluster_size = 0.5, icc = 0.1)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; cluster_size = 10, icc = 1.5)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; cluster_size = 10, icc = -0.1)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; ok..., alpha = 0.0)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; ok..., alpha = 2)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; ok..., power = 1.0)
+    @test_throws ArgumentError cluster_sample_size(0.3, 0.2; ok..., power = NaN)
+    @test_throws ArgumentError cluster_power(1.5, 0.2; clusters = 10, ok...)
+    @test_throws ArgumentError cluster_power(0.3, 0.2; clusters = 10, cluster_size = 0, icc = 0.1)
+    @test_throws ArgumentError cluster_power(0.3, 0.2; clusters = 10, cluster_size = 10, icc = 2)
+    @test_throws ArgumentError cluster_power(0.3, 0.2; clusters = 10, ok..., alpha = 2)
+    @test_throws ArgumentError cluster_power(0.0, 0.0; clusters = 10, ok...)
+    @test_throws ArgumentError cluster_power(1.0, 1.0; clusters = 10, ok...)
+    @test cluster_sample_size(0.3, 0.2; ok...) > 0
 end
 
 @testset "cluster power against CRTSize" begin
@@ -349,6 +376,50 @@ end
 
     r = ClusterRandomised()
     @test InterventionStudies.assign(r, StableRNG(2), "x") == InterventionStudies.assign(r, StableRNG(2))
+end
+
+@testset "intracluster_correlation with unequal clusters" begin
+    cluster_data(sizes, cases, arms) = DataFrame(
+        arm = reduce(vcat, [fill(a, n) for (a, n) in zip(arms, sizes)]),
+        cluster = reduce(vcat, [fill(c, n) for (c, n) in enumerate(sizes)]),
+        event = reduce(vcat, [vcat(trues(y), falses(n - y)) for (y, n) in zip(cases, sizes)]),
+    )
+
+    sizes, cases = [5, 20, 8, 40, 12, 3], [1, 9, 2, 20, 3, 2]
+    N, k, p = sum(sizes), length(sizes), sum(cases) / sum(sizes)
+    msb = sum(sizes .* (cases ./ sizes .- p) .^ 2) / (k - 1)
+    msw = sum(cases .* (1 .- cases ./ sizes)) / (N - k)
+    n0 = (N - sum(abs2, sizes) / N) / (k - 1)
+    ρ = (msb - msw) / (msb + (n0 - 1) * msw)
+    @test ρ ≈ 0.003037 atol = 1.0e-7
+    data = cluster_data(sizes, cases, fill("a", k))
+    @test intracluster_correlation(data) ≈ ρ
+    mean_size = (msb - msw) / (msb + (N / k - 1) * msw)
+    @test mean_size ≈ 0.0025904 atol = 1.0e-7
+    @test !isapprox(intracluster_correlation(data), mean_size; atol = 1.0e-4)
+
+    sizes = [6, 14, 10, 25, 8, 12, 30, 5, 15]
+    cases = [1, 3, 2, 6, 2, 4, 9, 1, 5]
+    arms = [fill("intervention", 4); fill("control", 5)]
+    data = cluster_data(sizes, cases, arms)
+    N, k = sum(sizes), length(sizes)
+    groups = unique(arms)
+    between = squares = 0.0
+    for g in groups
+        i = arms .== g
+        p_g = sum(cases[i]) / sum(sizes[i])
+        between += sum(sizes[i] .* (cases[i] ./ sizes[i] .- p_g) .^ 2)
+        squares += sum(abs2, sizes[i]) / sum(sizes[i])
+    end
+    df = k - length(groups)
+    msb = between / df
+    msw = sum(cases .* (1 .- cases ./ sizes)) / (N - k)
+    n0 = (N - squares) / df
+    ρ = (msb - msw) / (msb + (n0 - 1) * msw)
+    @test intracluster_correlation(data; by = :arm) ≈ ρ
+    @test !isapprox(intracluster_correlation(data), ρ; atol = 1.0e-3)
+    wrong = (msb - msw) / (msb + ((N - sum(abs2, sizes) / N) / df - 1) * msw)
+    @test !isapprox(wrong, ρ; atol = 1.0e-4)
 end
 
 @testset "An allocation other than one half sets the share in the intervention arm" begin

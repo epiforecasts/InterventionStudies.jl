@@ -1,0 +1,1 @@
+`sequential_boundaries` and `crossing_probability` now size the integration grid from the gap between looks. Boundaries for looks very close together now spend all of `alpha`. Looks too close to resolve throw an `ArgumentError` asking for them to be merged.

@@ -54,7 +54,7 @@ end
 @testset "repeated tests on the score scale" begin
     # One look: the power of a one-sided z-test.
     v, effect = 30.0, 0.5
-    one_look = stopping_distribution(OneSidedRepeatedTest(0.025), [v]; effect)
+    one_look = stopping_distribution(OneSidedRepeatedTest(0.025), [v]; log_odds_ratio = effect)
     @test only(stopped(one_look, :upper)) ≈
         ccdf(Normal(), quantile(Normal(), 0.975) - effect * sqrt(v))
     @test sum(one_look.probability) ≈ 1
@@ -78,6 +78,7 @@ end
     @test sum(one_sided.probability) ≈ 1
 
     @test_throws ArgumentError OneSidedRepeatedTest(1.2)
+    @test_throws MethodError stopping_distribution(OneSidedRepeatedTest(0.05), [1.0]; effect = 0.5)
     @test_throws ArgumentError stopping_distribution(OneSidedRepeatedTest(0.05), [2.0, 1.0])
     @test_throws ArgumentError stopping_distribution(OneSidedRepeatedTest(0.05), [1.0]; grid = 200)
 end
@@ -93,14 +94,14 @@ end
     # 0.025, and one that doubles the odds of survival with probability 0.9.
     none = stopping_distribution(test, looks(0.5))
     @test sum(stopped(none, :upper)) ≈ 0.025 atol = 1.0e-3
-    doubled = stopping_distribution(test, looks((0.5 + 2 / 3) / 2); effect = log(2))
+    doubled = stopping_distribution(test, looks((0.5 + 2 / 3) / 2); log_odds_ratio = log(2))
     @test sum(stopped(doubled, :upper)) ≈ 0.9 atol = 2.0e-3
     @test sum(none.probability) ≈ 1
     @test sum(doubled.probability) ≈ 1
 
     # Against simulated trials, look by look.
     for (v, effect) in ((looks(0.5), 0.0), (looks(0.58), log(2)), (looks(0.58), -0.3))
-        expected = stopping_distribution(test, v; effect)
+        expected = stopping_distribution(test, v; log_odds_ratio = effect)
         lower, upper = simulated_stopping(StableRNG(5), test, v, effect, 200_000)
         @test stopped(expected, :lower) ≈ lower atol = 3.0e-3
         @test stopped(expected, :upper) ≈ upper atol = 3.0e-3
