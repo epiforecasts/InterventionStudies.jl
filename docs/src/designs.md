@@ -1,10 +1,10 @@
 # Designs
 
-One example of each trial design, simulated with [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl). Each builds the design into a model with [`add_design`](@ref), simulates, gets the trial data with [`trial_data`](@ref) and estimates the effect with [`estimate_effect`](@ref). The estimates of a single simulated trial vary from run to run.
+One example of each trial design, simulated with [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl). Each builds the design into a model with [`add_design`](@ref), simulates, gets the trial data with [`trial_data`](@ref) and estimates the effect with [`estimate_effect`](@ref).
 
 ## Cluster-randomised trial
 
-[`ClusterRandomised`](@ref) allocates whole clusters to an arm, here communities of 500 people with vaccine offered to 60% of the people in the intervention clusters. [`ClusterRiskRatio`](@ref) compares the risks of the clusters, so it allows for people in a cluster being correlated.
+[`ClusterRandomised`](@ref) allocates whole clusters to an arm, here communities of 500 people with vaccine offered to 60% of the people in the intervention clusters. [`ClusterRiskRatio`](@ref) compares the risks of the clusters.
 
 ```@example designs
 using EpiBranch, InterventionStudies, Distributions, StableRNGs
@@ -25,7 +25,7 @@ data = trial_data(state, design; end_of_follow_up = 1000.0)
 estimate_effect(ClusterRiskRatio(), data)
 ```
 
-The effect is that of offering the vaccine to a cluster, including the protection of people who were not vaccinated, so it is smaller than the efficacy of 0.8.
+The effect is that of offering the vaccine to a cluster, so it is smaller than the efficacy of 0.8.
 
 ## Ring trial
 
@@ -48,7 +48,7 @@ estimate_effect(AttackRateRatio(), arm_counts(data))
 
 ## Stepped-wedge trial
 
-[`SteppedWedge`](@ref) gives every cluster the intervention, at a step that differs between clusters. The incidence changes over time, so [`CoxHazardRatio`](@ref) on calendar time with `entry` compares vaccinated and unvaccinated person-time at the same time.
+[`SteppedWedge`](@ref) gives every cluster the intervention, at a step that differs between clusters. [`CoxHazardRatio`](@ref) on calendar time with `entry` compares vaccinated and unvaccinated person-time at the same time.
 
 ```@example designs
 outbreak = ModelSpec(
@@ -67,7 +67,7 @@ estimate_effect(CoxHazardRatio(entry = :entry), data)
 
 ## Adaptive trial
 
-[`AdaptiveTrial`](@ref) enrols participants over time and updates the probability of allocation to the intervention from the cases so far, here by [`ThompsonAllocation`](@ref). The arms are then enrolled at different points of the epidemic, so the analysis uses [`CoxHazardRatio`](@ref) on calendar time, not pooled attack rates. [`simulate_trial`](@ref) simulates the trial and returns its data.
+[`AdaptiveTrial`](@ref) enrols participants over time and updates the probability of allocation to the intervention from the cases so far, here by [`ThompsonAllocation`](@ref). The analysis uses [`CoxHazardRatio`](@ref) on calendar time. [`simulate_trial`](@ref) simulates the trial and returns its data.
 
 ```@example designs
 n = 6000
