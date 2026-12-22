@@ -99,14 +99,14 @@ end
     )
     r = permutation_test(
         StableRNG(1), table, RingTrial(), AttackRateRatio();
-        allocation = :arm, cluster = :group, count_until = 40.0, n_permutations = 99
+        allocation_column = :arm, cluster = :group, count_until = 40.0, n_permutations = 99
     )
     @test r.z == Inf
     @test 0.0 < r.p_value < 0.3
     renamed = rename(table, :group => :cluster)
     r2 = permutation_test(
         StableRNG(1), renamed, RingTrial(), AttackRateRatio();
-        allocation = :arm, count_until = 40.0, n_permutations = 99
+        allocation_column = :arm, count_until = 40.0, n_permutations = 99
     )
     @test r2 == r
     @test trial_data(table, RingTrial(); cluster = :group, count_until = 40.0).cluster == rings

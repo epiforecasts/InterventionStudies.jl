@@ -51,7 +51,7 @@ A test-negative study needs the people tested, not only the cases. [`test_negati
 vaccinated = ModelSpec(outbreak; interventions = [MassVaccination(; eligibility_time = 0.0,
     coverage = 0.5, leaky_efficacy = 0.6)])
 table = person_table(simulate(vaccinated; n_initial = 10, rng = StableRNG(1)))
-tnd = test_negative_data(StableRNG(2), table; other_illness = 0.005, stop = 100.0,
+tnd = test_negative_data(StableRNG(2), table; other_illness = 0.005, end_of_follow_up = 100.0,
     exclude = :index)
 estimate_effect(TestNegativeOddsRatio(), tnd)
 ```

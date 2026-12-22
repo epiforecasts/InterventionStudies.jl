@@ -5,7 +5,7 @@
 Interval-censored analysis data from trial data in which some infections, such
 as symptomatic ones, are seen when they happen. The others are found by
 serological tests. The result has the columns of `data` and two more,
-`lower` and `upper`, for [`interval_cox_loglikelihood`](@ref).
+`lower` and `upper`, for [`cox_interval_loglikelihood`](@ref).
 
 `data` is trial data with the columns `arm`, `time` and `event`, as
 [`trial_data`](@ref) returns, and a column named by `observed` that is `true`
@@ -19,13 +19,13 @@ of `time`.
 [`trial_data`](@ref) gives for a stepped-wedge trial. A row is taken to be
 known uninfected at its entry, as after a test at enrolment, so its intervals
 start no earlier than its entry. Data with an entry column are analysed with
-`interval_cox_loglikelihood(data; entry = :entry)`.
+`cox_interval_loglikelihood(data; entry = :entry)`.
 
 `crossover` and `person` name the columns with the crossover time and the
 identity of the person, as [`analysis_data`](@ref) gives them. The rows of a
 person are merged into one, from the first entry to the end of the last row,
 with the `crossover` column kept, for
-`interval_cox_loglikelihood(data; entry = :entry, crossover = :crossover)`. The rows of
+`cox_interval_loglikelihood(data; entry = :entry, crossover = :crossover)`. The rows of
 a person must follow on from each other, so `count_from` of
 [`analysis_data`](@ref) must be zero.
 
@@ -93,7 +93,7 @@ function serology_data(
 end
 
 """
-    interval_cox_loglikelihood(data; lower = :lower, upper = :upper, entry = nothing,
+    cox_interval_loglikelihood(data; lower = :lower, upper = :upper, entry = nothing,
                                crossover = nothing, strata = nothing) -> IntervalCoxLikelihood
 
 The log-likelihood of a proportional hazards model for interval-censored event
@@ -127,7 +127,7 @@ Its maximum over all the parameters is the estimate of `ic_sp` in the R
 package icenReg; the
 documentation page [Fitting a model to a study](@ref) shows a fit.
 """
-function interval_cox_loglikelihood(
+function cox_interval_loglikelihood(
         data; lower::Symbol = :lower, upper::Symbol = :upper, entry::Union{Nothing, Symbol} = nothing,
         crossover::Union{Nothing, Symbol} = nothing, strata::Union{Nothing, Symbol} = nothing
     )
@@ -161,7 +161,7 @@ end
 """
     IntervalCoxLikelihood
 
-The log-likelihood that [`interval_cox_loglikelihood`](@ref) returns. Call it
+The log-likelihood that [`cox_interval_loglikelihood`](@ref) returns. Call it
 as `ℓ(beta, masses)`. `ℓ.n_masses` is the number of baseline masses. For each
 mass, in the order `ℓ` takes them, `ℓ.stratum` gives its stratum, and
 `ℓ.lower` and `ℓ.upper` give the interval in which the cumulative baseline

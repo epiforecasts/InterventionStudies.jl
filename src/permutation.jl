@@ -1,10 +1,10 @@
 """
-    permutation_test(rng, table, design, estimator; allocation,
+    permutation_test(rng, table, design, estimator; allocation_column,
                      cluster = :cluster, n_permutations = 999,
                      trial_kwargs...)
 
 A permutation (randomisation) test of no effect for a cluster-randomised
-design. The allocation of clusters, in the column `allocation` of `table`
+design. The allocation of clusters, in the column `allocation_column` of `table`
 (`:arm`, or `:intervention_time` for a stepped-wedge trial), is shuffled among
 the clusters `n_permutations` times. Each time the analysis data are rebuilt
 with [`trial_data`](@ref), with `trial_kwargs`, and analysed with
@@ -21,17 +21,17 @@ Returns a named tuple `(p_value, z)` with the observed z-statistic.
 """
 function permutation_test(
         rng::AbstractRNG, table, design::AbstractDesign, estimator::AbstractEstimator;
-        allocation::Symbol, cluster::Symbol = :cluster,
+        allocation_column::Symbol, cluster::Symbol = :cluster,
         n_permutations::Integer = 999, trial_kwargs...
     )
     n_permutations >= 1 || throw(ArgumentError("n_permutations must be at least 1"))
     columns = Tables.columntable(table)
     clusters = collect(Tables.getcolumn(columns, cluster))
-    values = collect(Tables.getcolumn(columns, allocation))
+    values = collect(Tables.getcolumn(columns, allocation_column))
     by_cluster = Dict{eltype(clusters), eltype(values)}()
     for (c, v) in zip(clusters, values)
         isequal(get(by_cluster, c, v), v) ||
-            throw(ArgumentError("$allocation must be the same for everyone in a cluster"))
+            throw(ArgumentError("$allocation_column must be the same for everyone in a cluster"))
         by_cluster[c] = v
     end
     keys_ = collect(keys(by_cluster))
@@ -45,7 +45,7 @@ function permutation_test(
     at_least = 1
     for _ in 1:n_permutations
         shuffled = Dict(zip(keys_, shuffle(rng, [by_cluster[c] for c in keys_])))
-        permuted[!, allocation] = [shuffled[c] for c in clusters]
+        permuted[!, allocation_column] = [shuffled[c] for c in clusters]
         z = statistic(permuted)
         at_least += !(z < observed)
     end

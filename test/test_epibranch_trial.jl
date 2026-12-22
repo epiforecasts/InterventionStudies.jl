@@ -103,7 +103,7 @@ end
         attack < 0.05 && return NaN
         cumulative_hazard = -log(1 - attack)
         data = test_negative_data(
-            rng, table; stop = 1000.0, other_illness = 0.01, exclude = :index
+            rng, table; end_of_follow_up = 1000.0, other_illness = 0.01, exclude = :index
         )
         expected = 1 - (1 - exp(-theta * cumulative_hazard)) / (1 - exp(-cumulative_hazard))
         estimate_effect(TestNegativeOddsRatio(), data).effect - expected
@@ -131,7 +131,7 @@ end
     @test all(isnan, table.recovery_time[.!infected])
 
     data = test_negative_data(
-        StableRNG(4), table; stop = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
+        StableRNG(4), table; end_of_follow_up = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
         testing = DailyTesting(), test = InfectionAtTest(), exclude = :index
     )
     rows = table[data.person, :]
@@ -139,7 +139,7 @@ end
     @test count(data.test_positive) > 100
     # Without other illness, each infection of d days gives ceil(d) tests.
     tested = test_negative_data(
-        StableRNG(4), table; stop = 200.0, other_illness = 0.0, testing = DailyTesting(),
+        StableRNG(4), table; end_of_follow_up = 200.0, other_illness = 0.0, testing = DailyTesting(),
         test = InfectionAtTest(), exclude = :index
     )
     @test all(tested.test_positive)
@@ -148,7 +148,7 @@ end
 
     # A model without a terminal step ends no infection: the recovery time is
     # `Inf` for everyone infected, an error where it would test each of them
-    # daily until `stop`.
+    # daily until `end_of_follow_up`.
     endless = person_table(
         simulate(
             ModelSpec(HomogeneousProcess(; transmission_rate = 1.5, population_size = 2000));
@@ -161,7 +161,7 @@ end
     n = count(infected .& .!endless.index)
     for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
         @test_throws Regex("`recovery_time`.*not finite for $n people.*terminal step") test_negative_data(
-            StableRNG(4), endless; stop = 200.0, other_illness = 0.0, testing, test, exclude = :index
+            StableRNG(4), endless; end_of_follow_up = 200.0, other_illness = 0.0, testing, test, exclude = :index
         )
     end
 
@@ -182,7 +182,7 @@ end
     @test 0 < n < count(infected)
     for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
         @test_throws Regex("`recovery_time`.*not finite for $n people.*terminal step") test_negative_data(
-            StableRNG(4), asymptomatic; stop = 200.0, other_illness = 0.0, testing, test, exclude = :index
+            StableRNG(4), asymptomatic; end_of_follow_up = 200.0, other_illness = 0.0, testing, test, exclude = :index
         )
     end
 
@@ -204,13 +204,13 @@ end
     n = count(kept .& .!isnan.(onset.infection_time) .& isinf.(onset.recovery_time))
     @test n > 0
     @test_throws Regex("`recovery_time`.*not finite for $n people.*terminal step") test_negative_data(
-        StableRNG(4), onset; stop = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
+        StableRNG(4), onset; end_of_follow_up = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
         test = InfectionAtTest(), exclude = :index
     )
     # DailyTesting by cause reads the end of illness with the infection alone.
     @test nrow(
         test_negative_data(
-            StableRNG(4), onset; stop = 200.0, other_illness = 0.0, testing = DailyTesting(), exclude = :index
+            StableRNG(4), onset; end_of_follow_up = 200.0, other_illness = 0.0, testing = DailyTesting(), exclude = :index
         )
     ) > 0
 
@@ -245,7 +245,7 @@ end
     for (testing, test) in ((DailyTesting(), CauseOfIllness()), (DailyTesting(), InfectionAtTest()), (TestAtOnset(), InfectionAtTest()))
         @test nrow(
             test_negative_data(
-                StableRNG(4), table; stop = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
+                StableRNG(4), table; end_of_follow_up = 200.0, other_illness = EpisodicIllness(0.05, 5.0),
                 testing, test, exclude = :index
             )
         ) > 0

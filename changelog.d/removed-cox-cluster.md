@@ -1,1 +1,1 @@
-`CoxHazardRatio` no longer takes `cluster`. Fit the model with [`cox_loglikelihood`](@ref) and take the robust standard error from [`cox_score_residuals`](@ref), as the page "Fitting a model to a study" shows.
+`CoxHazardRatio` no longer takes `cluster`. Fit the model with [`cox_loglikelihood`](@ref) and take the robust standard error from [`cox_cluster_scores`](@ref), as the page "Fitting a model to a study" shows.

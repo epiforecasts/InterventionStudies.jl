@@ -22,24 +22,24 @@ struct VaccineReducedIllness <: AbstractOtherIllness
 end
 
 function InterventionStudies.other_illness_times(
-        illness::VaccineReducedIllness, rng, person, vaccinated, start, stop
+        illness::VaccineReducedIllness, rng, person, vaccinated, start, end_of_follow_up
     )
     rate = illness.rate * (vaccinated ? illness.relative_rate : 1.0)
-    return start .+ (stop - start) .* sort!(rand(rng, rand(rng, Poisson(rate * (stop - start)))))
+    return start .+ (end_of_follow_up - start) .* sort!(rand(rng, rand(rng, Poisson(rate * (end_of_follow_up - start)))))
 end
 
 # Illness from other causes, written outside the package, that never ends.
 struct EndlessIllness <: AbstractOtherIllness end
 
-InterventionStudies.other_illness_episodes(::EndlessIllness, rng, person, vaccinated, start, stop) =
+InterventionStudies.other_illness_episodes(::EndlessIllness, rng, person, vaccinated, start, end_of_follow_up) =
     [(1.0, Inf)]
 
 @testset "illness from other causes" begin
     @test_throws ArgumentError RecurrentIllness(-0.1)
     @test_throws ArgumentError ImmunisingIllness([0.1, Inf])
     rng = StableRNG(7)
-    illnesses(illness, start, stop) =
-        [length(InterventionStudies.other_illness_times(illness, rng, nothing, false, start, stop)) for _ in 1:100_000]
+    illnesses(illness, start, end_of_follow_up) =
+        [length(InterventionStudies.other_illness_times(illness, rng, nothing, false, start, end_of_follow_up)) for _ in 1:100_000]
 
     @test mean(illnesses(RecurrentIllness(0.02), 10.0, 60.0)) ≈ 1.0 atol = 0.01
     # The hazard of each day: illness only on days 2 and 4 to 5.
@@ -56,7 +56,7 @@ InterventionStudies.other_illness_episodes(::EndlessIllness, rng, person, vaccin
     # Each illness is tested with the care-seeking probability.
     table = DataFrame(vaccinated = rand(rng, 100_000) .< 0.5, event_time = fill(NaN, 100_000))
     data = test_negative_data(
-        rng, table; stop = 50.0, other_illness = RecurrentIllness(0.02),
+        rng, table; end_of_follow_up = 50.0, other_illness = RecurrentIllness(0.02),
         care_seeking = v -> v ? 0.8 : 0.4
     )
     @test !any(data.test_positive)
@@ -67,7 +67,7 @@ InterventionStudies.other_illness_episodes(::EndlessIllness, rng, person, vaccin
     # people, with vaccination in a column of another name.
     other = DataFrame(vax = table.vaccinated, event_time = table.event_time)
     data = test_negative_data(
-        rng, other; vaccinated = :vax, stop = 50.0,
+        rng, other; vaccinated = :vax, end_of_follow_up = 50.0,
         other_illness = VaccineReducedIllness(0.02, 0.5)
     )
     @test count(data.vaccinated) / count(other.vax) ≈ 0.5 atol = 0.02
@@ -83,7 +83,7 @@ end
     )
     table.event_time[1:100] .= 25.0
     data = test_negative_data(
-        rng, table; start = 10.0, stop = 50.0, other_illness = 0.01,
+        rng, table; start = 10.0, end_of_follow_up = 50.0, other_illness = 0.01,
         columns = (:cluster,),
         care_seeking = (v, positive, row) -> row.contact ? 0.9 : 0.1
     )
@@ -96,32 +96,32 @@ end
         count(.!data.test_positive) ≈ 0.3 * 0.9 / (0.3 * 0.9 + 0.7 * 0.1) atol = 0.02
     # The times follow the hazard of each day: no illness after day 2.
     daily = test_negative_data(
-        rng, table; stop = 10.0, other_illness = RecurrentIllness([0.0, 0.2])
+        rng, table; end_of_follow_up = 10.0, other_illness = RecurrentIllness([0.0, 0.2])
     )
     @test all(1.0 .<= daily.time[.!daily.test_positive] .<= 2.0)
     # Kept names may not replace a column of the result or be missing from the table.
     clash = hcat(table, DataFrame(time = zeros(n)))
     @test_throws ArgumentError test_negative_data(
-        rng, clash; stop = 10.0, other_illness = 0.01, columns = (:time,)
+        rng, clash; end_of_follow_up = 10.0, other_illness = 0.01, columns = (:time,)
     )
     @test_throws ArgumentError test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.01, columns = (:missing_column,)
+        rng, table; end_of_follow_up = 10.0, other_illness = 0.01, columns = (:missing_column,)
     )
     # Illness that lasts recurs without end, so needs follow-up that ends.
     one = DataFrame(vaccinated = [false], event_time = [1.0], recovery_time = [5.0])
     for testing in (TestAtOnset(), DailyTesting())
-        @test_throws r"EpisodicIllness.*finite `stop`" test_negative_data(
-            rng, one; stop = Inf, other_illness = EpisodicIllness(0.1, 3.0), testing
+        @test_throws r"EpisodicIllness.*finite `end_of_follow_up`" test_negative_data(
+            rng, one; end_of_follow_up = Inf, other_illness = EpisodicIllness(0.1, 3.0), testing
         )
     end
     # So does daily testing of an illness that never ends.
-    @test_throws r"DailyTesting.*finite `stop`" test_negative_data(
-        rng, one; stop = Inf, other_illness = EndlessIllness(), testing = DailyTesting()
+    @test_throws r"DailyTesting.*finite `end_of_follow_up`" test_negative_data(
+        rng, one; end_of_follow_up = Inf, other_illness = EndlessIllness(), testing = DailyTesting()
     )
-    @test test_negative_data(rng, one; stop = 3.5, other_illness = EndlessIllness(), testing = DailyTesting()).time == [1.0, 2.0, 3.0]
+    @test test_negative_data(rng, one; end_of_follow_up = 3.5, other_illness = EndlessIllness(), testing = DailyTesting()).time == [1.0, 2.0, 3.0]
     # Illnesses that end, or do not recur, need no end of follow-up.
     @test test_negative_data(
-        rng, one; stop = Inf, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0),
+        rng, one; end_of_follow_up = Inf, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0),
         testing = DailyTesting()
     ).time == [0.0, 1.0, 2.0, 3.0, 4.0]
 end
@@ -137,14 +137,14 @@ end
             ),
             (RecurrentIllness([0.1, 0.1, 0.1]), [1, 2], [1.0, 2.0], [true, true]),
         )
-        data = test_negative_data(StableRNG(1), table; stop = Inf, other_illness = illness)
+        data = test_negative_data(StableRNG(1), table; end_of_follow_up = Inf, other_illness = illness)
         @test data.person == person
         @test data.time == time
         @test data.vaccinated == table.vaccinated[person]
         @test data.test_positive == positive
     end
-    @test_throws r"RecurrentIllness at a positive constant rate needs a finite `stop`" test_negative_data(
-        StableRNG(1), table; stop = Inf, other_illness = 0.1
+    @test_throws r"RecurrentIllness at a positive constant rate needs a finite `end_of_follow_up`" test_negative_data(
+        StableRNG(1), table; end_of_follow_up = Inf, other_illness = 0.1
     )
 end
 
@@ -177,7 +177,7 @@ end
         expected = lewnard_cumulative(φ, θ, λ * t)
         @test (0.5 - expected) / 0.5 ≈ bias atol = 5.0e-4
         table = lewnard_table(rng, n, λ, φ, θ)
-        data = test_negative_data(rng, table; stop = t, other_illness = 0.005, care_seeking = 0.6)
+        data = test_negative_data(rng, table; end_of_follow_up = t, other_illness = 0.005, care_seeking = 0.6)
         @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ expected atol = 0.02
     end
 
@@ -185,7 +185,7 @@ end
     # illness cancels in the odds ratio.
     table = lewnard_table(rng, n, 0.005, 1.0, 0.5)
     data = test_negative_data(
-        rng, table; stop = t, other_illness = 0.005, care_seeking = v -> v ? 0.8 : 0.4
+        rng, table; end_of_follow_up = t, other_illness = 0.005, care_seeking = v -> v ? 0.8 : 0.4
     )
     @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ lewnard_cumulative(1, 0.5, 0.45) atol = 0.03
 
@@ -193,7 +193,7 @@ end
     # with a seasonal hazard, leaves the estimate unchanged.
     table = lewnard_table(rng, n, 0.01, 0.9, 4 / 9)
     seasonal = [0.02 * exp(-((d - 45) / 20)^2) for d in 0:(t - 1)]
-    data = test_negative_data(rng, table; stop = t, other_illness = ImmunisingIllness(seasonal))
+    data = test_negative_data(rng, table; end_of_follow_up = t, other_illness = ImmunisingIllness(seasonal))
     @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ lewnard_cumulative(0.9, 4 / 9, 0.9) atol = 0.02
 
     # Their Web Appendix 2: the estimate from the rates of ascertainment turns
@@ -203,11 +203,11 @@ end
     for day in (100, 180)
         @test sign(lewnard_rate(1, 0.5, 0.01 * day)) == (day < log(0.5) / (0.5 - 1) / 0.01 ? 1 : -1)
         window = test_negative_data(
-            rng, table; start = day - 5, stop = day + 5, other_illness = 0.005
+            rng, table; start = day - 5, end_of_follow_up = day + 5, other_illness = 0.005
         )
         @test estimate_effect(TestNegativeOddsRatio(), window).effect ≈ lewnard_rate(1, 0.5, 0.01 * day) atol = 0.08
     end
-    cumulative = test_negative_data(rng, table; stop = 180, other_illness = 0.005)
+    cumulative = test_negative_data(rng, table; end_of_follow_up = 180, other_illness = 0.005)
     @test estimate_effect(TestNegativeOddsRatio(), cumulative).effect ≈ lewnard_cumulative(1, 0.5, 1.8) atol = 0.02
 end
 
@@ -219,7 +219,7 @@ end
     table = DataFrame(vaccinated = vaccinated, event_time = ifelse.(infection .<= t, infection, NaN))
     seeks(v, positive) = positive ? (v ? 0.9 : 0.45) : 0.3
     data = test_negative_data(
-        rng, table; stop = t, other_illness = 0.005, care_seeking = seeks
+        rng, table; end_of_follow_up = t, other_illness = 0.005, care_seeking = seeks
     )
     odds_ratio = (1 - exp(-theta * lambda * t)) / (1 - exp(-lambda * t))
     expected = 1 - 2 * odds_ratio
@@ -234,8 +234,8 @@ end
     @test_throws ArgumentError EpisodicIllness(0.1, "ten days")
     @test_throws ArgumentError EpisodicIllness(0.1, 10.0; ill_at_start = 1.5)
     rng = StableRNG(11)
-    episodes(illness, start, stop) =
-        [InterventionStudies.other_illness_episodes(illness, rng, nothing, false, start, stop) for _ in 1:20_000]
+    episodes(illness, start, end_of_follow_up) =
+        [InterventionStudies.other_illness_episodes(illness, rng, nothing, false, start, end_of_follow_up) for _ in 1:20_000]
 
     # Well spells last 1 / rate and illnesses `duration` on average, so the
     # share ill approaches rate * d / (1 + rate * d).
@@ -268,8 +268,8 @@ end
 
 @testset "daily testing" begin
     rng = StableRNG(12)
-    tests(timing, illnesses, p; stop = 100.0) =
-        InterventionStudies.illness_tests(timing, rng, (;), illnesses, cause -> rand(rng) < p, stop)
+    tests(timing, illnesses, p; end_of_follow_up = 100.0) =
+        InterventionStudies.illness_tests(timing, rng, (;), illnesses, cause -> rand(rng) < p, end_of_follow_up)
 
     # One test at the onset of each illness.
     @test tests(TestAtOnset(), [(2.0, 9.0, true), (20.5, 30.0, false)], 1.0) == [(2.0, true), (20.5, false)]
@@ -283,12 +283,12 @@ end
     # row of the person holds.
     @test InterventionStudies.illness_tests(DailyTesting(), rng, (;), [(2.0, 5.0, true)], c -> true, 20.0) ==
         [(2.0, true), (3.0, true), (4.0, true)]
-    # A test is never after `stop`.
-    @test tests(DailyTesting(), [(2.0, 4.5, true)], 1.0; stop = 3.5) == [(2.0, true), (3.0, true)]
+    # A test is never after `end_of_follow_up`.
+    @test tests(DailyTesting(), [(2.0, 4.5, true)], 1.0; end_of_follow_up = 3.5) == [(2.0, true), (3.0, true)]
     # In the data, the infection lasts until the time in the column `until`.
     @test test_negative_data(
         rng, DataFrame(vaccinated = [false], event_time = [2.0], r = [4.5]);
-        stop = 10.0, other_illness = 0.0, testing = DailyTesting(until = :r)
+        end_of_follow_up = 10.0, other_illness = 0.0, testing = DailyTesting(until = :r)
     ).time == [2.0, 3.0, 4.0]
     # Infection that ends at its onset, or before it, gives one chance.
     @test tests(DailyTesting(), [(2.0, 2.0, true)], 1.0) == [(2.0, true)]
@@ -322,10 +322,10 @@ end
     @test tests(DailyTesting(), [(0.0, 2.5, false), (2.5, 2.5, true)], 1.0) ==
         [(0.0, false), (1.0, false), (2.0, false), (2.5, true)]
     # Two such illnesses at one time give one chance, and an illness that a
-    # day after `stop` covers gets none.
+    # day after `end_of_follow_up` covers gets none.
     @test tests(DailyTesting(), [(0.0, 3.0, false), (1.5, 1.5, true), (1.5, 1.5, false)], 1.0) ==
         [(0.0, false), (1.0, false), (1.5, true), (2.0, false)]
-    @test tests(DailyTesting(), [(0.0, 3.0, false), (2.2, 4.0, true)], 1.0; stop = 2.5) ==
+    @test tests(DailyTesting(), [(0.0, 3.0, false), (2.2, 4.0, true)], 1.0; end_of_follow_up = 2.5) ==
         [(0.0, false), (1.0, false), (2.0, false)]
 
     # The chance of a test over an illness of d days is 1 - (1 - p)^d.
@@ -340,7 +340,7 @@ end
     draws = StableRNG(14)
     @test all(1:200_000) do _
         onset, d = 365 * rand(draws), Float64(rand(draws, Poisson(7)))
-        chances = length(tests(DailyTesting(), [(onset, onset + d, false)], 1.0; stop = 400.0))
+        chances = length(tests(DailyTesting(), [(onset, onset + d, false)], 1.0; end_of_follow_up = 400.0))
         chances == max(ceil(Int, d), 1)
     end
 
@@ -353,7 +353,7 @@ end
     table.event_time[1:5000] .= 10.0
     table.recovery_time[1:5000] .= 15.0
     data = test_negative_data(
-        rng, table; stop = 60.0, other_illness = EpisodicIllness(0.0, 5.0),
+        rng, table; end_of_follow_up = 60.0, other_illness = EpisodicIllness(0.0, 5.0),
         testing = DailyTesting(), care_seeking = 0.2
     )
     @test all(data.test_positive .== (data.person .<= 5000))
@@ -364,14 +364,14 @@ end
     # which is positive.
     onset = test_negative_data(
         rng, DataFrame(vaccinated = [false], event_time = [0.0], recovery_time = [0.0]);
-        stop = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
+        end_of_follow_up = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
     )
     @test sort(collect(zip(onset.time, onset.test_positive))) == [(0.0, true), (1.0, false), (2.0, false)]
     # Infection that ends at its onset between the days of other illness
     # gives one test at its onset, which is positive.
     inside = test_negative_data(
         rng, DataFrame(vaccinated = [false], event_time = [1.5], recovery_time = [1.5]);
-        stop = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
+        end_of_follow_up = 2.5, other_illness = EpisodicIllness(0.0, 3.0; ill_at_start = 1.0), testing = DailyTesting()
     )
     @test sort(collect(zip(inside.time, inside.test_positive))) ==
         [(0.0, false), (1.0, false), (1.5, true), (2.0, false)]
@@ -407,7 +407,7 @@ InterventionStudies.tests_positive(test::ImperfectTest, rng, person, cause, time
         )
         for test in (CauseOfIllness(), InfectionAtTest())
             data = test_negative_data(
-                rng, table; stop = 2.5, other_illness = 0.0, testing = DailyTesting(), test
+                rng, table; end_of_follow_up = 2.5, other_illness = 0.0, testing = DailyTesting(), test
             )
             @test collect(zip(data.time, data.test_positive)) == [(0.0, true)]
         end
@@ -426,16 +426,16 @@ InterventionStudies.tests_positive(test::ImperfectTest, rng, person, cause, time
     )
     illness = EpisodicIllness(0.0, 20.0; ill_at_start = 1.0)
     data = test_negative_data(
-        rng, table; stop = 30.0, other_illness = illness, testing = DailyTesting(),
+        rng, table; end_of_follow_up = 30.0, other_illness = illness, testing = DailyTesting(),
         test = InfectionAtTest()
     )
     @test nrow(data) == 20n
     @test data.test_positive == ((data.person .<= 1000) .& (5.0 .<= data.time .< 12.0))
-    by_cause = test_negative_data(rng, table; stop = 30.0, other_illness = illness, testing = DailyTesting())
+    by_cause = test_negative_data(rng, table; end_of_follow_up = 30.0, other_illness = illness, testing = DailyTesting())
     @test !any(by_cause.test_positive)
 
     table.event_time = table.infection_time
-    imperfect = test_negative_data(rng, table; stop = 30.0, other_illness = 0.0, test = ImperfectTest(0.7))
+    imperfect = test_negative_data(rng, table; end_of_follow_up = 30.0, other_illness = 0.0, test = ImperfectTest(0.7))
     @test nrow(imperfect) == 1000
     @test mean(imperfect.test_positive) ≈ 0.7 atol = 0.05
 end
@@ -447,23 +447,23 @@ end
         infection_time = [1.0, 2.0, NaN], recovery_time = [3.5, 4.0, NaN]
     )
     data = test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(), test = InfectionAtTest()
+        rng, table; end_of_follow_up = 10.0, other_illness = 0.0, testing = DailyTesting(), test = InfectionAtTest()
     )
     @test collect(zip(data.person, data.time, data.test_positive)) ==
         [(1, 1.0, true), (1, 2.0, true), (1, 3.0, true), (2, 2.0, true), (2, 3.0, true)]
     # An infection that never ends, as person_table gives for a case that
     # reaches no terminal step, or without an end, is an error: it would
-    # otherwise be tested until `stop`, or present at its onset alone.
+    # otherwise be tested until `end_of_follow_up`, or present at its onset alone.
     for (recovery, n) in (([Inf, NaN, NaN], "2 people"), ([Inf, 4.0, NaN], "1 person"), ([3.5, missing, NaN], "1 person"))
         table.recovery_time = recovery
         for (testing, test) in ((DailyTesting(), CauseOfIllness()), (TestAtOnset(), InfectionAtTest()))
             @test_throws Regex("`recovery_time` as the end of infection.*not finite for $n.*terminal step") test_negative_data(
-                rng, table; stop = 10.0, other_illness = 0.0, testing, test
+                rng, table; end_of_follow_up = 10.0, other_illness = 0.0, testing, test
             )
         end
     end
     @test_throws r"`until` as the end.*1 person" test_negative_data(
-        rng, rename(table, :recovery_time => :until); stop = 10.0, other_illness = 0.0,
+        rng, rename(table, :recovery_time => :until); end_of_follow_up = 10.0, other_illness = 0.0,
         testing = DailyTesting(until = :until)
     )
     # The same holds for the start of infection, which is `missing` or `NaN`.
@@ -471,7 +471,7 @@ end
     for (infection, n) in (([NaN, 2.0, NaN], "1 person"), ([missing, missing, NaN], "2 people"))
         table.infection_time = infection
         @test_throws Regex("`infection_time` as the start of infection.*`missing` or `NaN` for $n") test_negative_data(
-            rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
+            rng, table; end_of_follow_up = 10.0, other_illness = 0.0, test = InfectionAtTest()
         )
     end
     # An infection without illness needs an end when the test reads it, and a
@@ -479,17 +479,17 @@ end
     table.infection_time = [1.0, 2.0, 3.0]
     table.recovery_time = [Inf, 4.0, Inf]
     @test_throws r"`recovery_time` as the end of infection.*not finite for 2 people" test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
+        rng, table; end_of_follow_up = 10.0, other_illness = 0.0, test = InfectionAtTest()
     )
     @test_throws r"`recovery_time` as the end of infection.*not finite for 2 people" test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(), test = InfectionAtTest()
+        rng, table; end_of_follow_up = 10.0, other_illness = 0.0, testing = DailyTesting(), test = InfectionAtTest()
     )
     table.recovery_time = [3.5, 4.0, missing]
     @test_throws r"`recovery_time` as the end of infection.*not finite for 1 person" test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.0, test = InfectionAtTest()
+        rng, table; end_of_follow_up = 10.0, other_illness = 0.0, test = InfectionAtTest()
     )
     # Testing by cause reads the end of illness with the infection alone.
-    @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting())) == 5
+    @test nrow(test_negative_data(rng, table; end_of_follow_up = 10.0, other_illness = 0.0, testing = DailyTesting())) == 5
     # A person without an event time or a start of infection, or excluded,
     # needs neither.
     table.infection_time = [1.0, 2.0, NaN]
@@ -497,16 +497,16 @@ end
     table.excluded = [false, true, false]
     @test nrow(
         test_negative_data(
-            rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(),
+            rng, table; end_of_follow_up = 10.0, other_illness = 0.0, testing = DailyTesting(),
             test = InfectionAtTest(), exclude = :excluded
         )
     ) == 3
     @test_throws r"`recovered_time`.*not a column" test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.0, testing = DailyTesting(until = :recovered_time)
+        rng, table; end_of_follow_up = 10.0, other_illness = 0.0, testing = DailyTesting(until = :recovered_time)
     )
     # Neither is read by default.
     table.infection_time = [missing, missing, NaN]
-    @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0)) == 2
+    @test nrow(test_negative_data(rng, table; end_of_follow_up = 10.0, other_illness = 0.0)) == 2
 end
 
 # A timing written outside the package that records the illnesses it is
@@ -518,9 +518,9 @@ end
 
 RecordedTiming(timing) = RecordedTiming(timing, Dict{Int, Vector{Tuple{Float64, Float64, Bool}}}())
 
-function InterventionStudies.illness_tests(r::RecordedTiming, rng, person, illnesses, seeks_care, stop)
+function InterventionStudies.illness_tests(r::RecordedTiming, rng, person, illnesses, seeks_care, end_of_follow_up)
     r.illnesses[person.id] = copy(illnesses)
-    return InterventionStudies.illness_tests(r.timing, rng, person, illnesses, seeks_care, stop)
+    return InterventionStudies.illness_tests(r.timing, rng, person, illnesses, seeks_care, end_of_follow_up)
 end
 
 InterventionStudies.infection_end_column(r::RecordedTiming) = InterventionStudies.infection_end_column(r.timing)
@@ -536,7 +536,7 @@ InterventionStudies.infection_end_column(r::RecordedTiming) = InterventionStudie
     function setting(table, timing; kwargs...)
         recorded = RecordedTiming(timing)
         data = test_negative_data(
-            StableRNG(21), table; stop = 60.0, other_illness = illness, testing = recorded,
+            StableRNG(21), table; end_of_follow_up = 60.0, other_illness = illness, testing = recorded,
             columns = (:id,), kwargs...
         )
         return recorded.illnesses, data
@@ -566,14 +566,14 @@ end
 struct SecondDay <: AbstractTestTiming end
 struct SecondDayToEnd <: AbstractTestTiming end
 
-function second_day_tests(rng, person, illnesses, seeks_care, stop)
-    return [(o + 1, c) for (o, r, c) in illnesses if o + 1 < r && o + 1 <= stop && seeks_care(c)]
+function second_day_tests(rng, person, illnesses, seeks_care, end_of_follow_up)
+    return [(o + 1, c) for (o, r, c) in illnesses if o + 1 < r && o + 1 <= end_of_follow_up && seeks_care(c)]
 end
 
-InterventionStudies.illness_tests(::SecondDay, rng, person, illnesses, seeks_care, stop) =
-    second_day_tests(rng, person, illnesses, seeks_care, stop)
-InterventionStudies.illness_tests(::SecondDayToEnd, rng, person, illnesses, seeks_care, stop) =
-    second_day_tests(rng, person, illnesses, seeks_care, stop)
+InterventionStudies.illness_tests(::SecondDay, rng, person, illnesses, seeks_care, end_of_follow_up) =
+    second_day_tests(rng, person, illnesses, seeks_care, end_of_follow_up)
+InterventionStudies.illness_tests(::SecondDayToEnd, rng, person, illnesses, seeks_care, end_of_follow_up) =
+    second_day_tests(rng, person, illnesses, seeks_care, end_of_follow_up)
 InterventionStudies.infection_end_column(::SecondDayToEnd) = :recovery_time
 
 # Timings written outside the package that wrap another and forward both
@@ -587,10 +587,10 @@ struct FirstTwoDays <: AbstractTestTiming
     inner::Any
 end
 
-InterventionStudies.illness_tests(l::Logged, rng, person, ill, sc, stop) =
-    InterventionStudies.illness_tests(l.inner, rng, person, ill, sc, stop)
-InterventionStudies.illness_tests(f::FirstTwoDays, rng, person, ill, sc, stop) =
-    InterventionStudies.illness_tests(f.inner, rng, person, [(o, c ? min(r, o + 2) : r, c) for (o, r, c) in ill], sc, stop)
+InterventionStudies.illness_tests(l::Logged, rng, person, ill, sc, end_of_follow_up) =
+    InterventionStudies.illness_tests(l.inner, rng, person, ill, sc, end_of_follow_up)
+InterventionStudies.illness_tests(f::FirstTwoDays, rng, person, ill, sc, end_of_follow_up) =
+    InterventionStudies.illness_tests(f.inner, rng, person, [(o, c ? min(r, o + 2) : r, c) for (o, r, c) in ill], sc, end_of_follow_up)
 
 for T in (Logged, FirstTwoDays)
     @eval InterventionStudies.infection_start_column(t::$T) = InterventionStudies.infection_start_column(t.inner)
@@ -607,15 +607,15 @@ struct UnforwardedTest <: AbstractDiagnosticTest
     inner::Any
 end
 
-InterventionStudies.illness_tests(u::Unforwarded, rng, person, ill, sc, stop) =
-    InterventionStudies.illness_tests(u.inner, rng, person, ill, sc, stop)
+InterventionStudies.illness_tests(u::Unforwarded, rng, person, ill, sc, end_of_follow_up) =
+    InterventionStudies.illness_tests(u.inner, rng, person, ill, sc, end_of_follow_up)
 InterventionStudies.tests_positive(u::UnforwardedTest, rng, person, cause, time) =
     InterventionStudies.tests_positive(u.inner, rng, person, cause, time)
 
 # Illness from other causes written outside the package with no end.
 struct NoEnd <: AbstractOtherIllness end
-InterventionStudies.other_illness_times(::NoEnd, rng, person, v, start, stop) = [3.0]
-InterventionStudies.other_illness_episodes(::NoEnd, rng, person, v, start, stop) = [(3.0, NaN)]
+InterventionStudies.other_illness_times(::NoEnd, rng, person, v, start, end_of_follow_up) = [3.0]
+InterventionStudies.other_illness_episodes(::NoEnd, rng, person, v, start, end_of_follow_up) = [(3.0, NaN)]
 
 # A test written outside the package that is positive from the start of
 # infection, with no end.
@@ -637,20 +637,20 @@ InterventionStudies.infection_start_column(::SinceInfection) = :infection_time
     # The illness from the infection under study ends at the end of infection
     # for a timing that reads it: a test on the second day of illness when the
     # person is still infected then.
-    data = test_negative_data(rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDayToEnd())
+    data = test_negative_data(rng, table; end_of_follow_up = 10.0, other_illness = 0.0, testing = SecondDayToEnd())
     @test collect(zip(data.person, data.time, data.test_positive)) == [(1, 2.0, true)]
     table.recovery_time = [4.0, Inf, 3.0]
     @test_throws r"`recovery_time` as the end of infection.*not finite for 1 person" test_negative_data(
-        rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDayToEnd()
+        rng, table; end_of_follow_up = 10.0, other_illness = 0.0, testing = SecondDayToEnd()
     )
     # Without the method, the end of the illness is unknown, and no second
     # day of illness is known to come before it.
-    @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDay())) == 0
+    @test nrow(test_negative_data(rng, table; end_of_follow_up = 10.0, other_illness = 0.0, testing = SecondDay())) == 0
 
     # A timing that wraps DailyTesting tests on the days of the illness it
     # passes on.
     one = DataFrame(vaccinated = [false], event_time = [2.0], infection_time = [1.0], recovery_time = [6.0])
-    one_tests(testing) = test_negative_data(StableRNG(1), one; stop = 20.0, other_illness = 0.0, testing).time
+    one_tests(testing) = test_negative_data(StableRNG(1), one; end_of_follow_up = 20.0, other_illness = 0.0, testing).time
     @test one_tests(Logged(DailyTesting())) == [2.0, 3.0, 4.0, 5.0]
     @test one_tests(FirstTwoDays(DailyTesting())) == [2.0, 3.0]
     # A wrapper that forwards neither column stops with an error, as the
@@ -662,24 +662,24 @@ InterventionStudies.infection_start_column(::SinceInfection) = :infection_time
     # a person who was never infected.
     @test_throws r"`other_illness_episodes` gave an illness from another cause a `NaN` end" test_negative_data(
         StableRNG(1), DataFrame(vaccinated = [false], event_time = [NaN], infection_time = [NaN], recovery_time = [NaN]);
-        stop = 10.0, other_illness = NoEnd(), testing = DailyTesting()
+        end_of_follow_up = 10.0, other_illness = NoEnd(), testing = DailyTesting()
     )
     # A test that wraps InfectionAtTest without forwarding stops at the test
     # of an infected person with no end of infection.
     one.recovery_time = [NaN]
     @test_throws r"InfectionAtTest needs a finite `recovery_time`.*infected at 1.0 has `NaN`" test_negative_data(
-        StableRNG(1), one; stop = 20.0, other_illness = 0.0, test = UnforwardedTest(InfectionAtTest())
+        StableRNG(1), one; end_of_follow_up = 20.0, other_illness = 0.0, test = UnforwardedTest(InfectionAtTest())
     )
 
     # A test that reads the start of infection gets the same check as
     # InfectionAtTest.
     table.recovery_time = [4.0, 2.5, 3.0]
-    data = test_negative_data(rng, table; stop = 10.0, other_illness = 0.0, test = SinceInfection())
+    data = test_negative_data(rng, table; end_of_follow_up = 10.0, other_illness = 0.0, test = SinceInfection())
     @test data.test_positive == [true, true, true]
     table.infection_time = [0.5, missing, NaN]
     for test in (SinceInfection(), InfectionAtTest())
         @test_throws r"`infection_time` as the start of infection.*`missing` or `NaN` for 2 people" test_negative_data(
-            rng, table; stop = 10.0, other_illness = 0.0, test
+            rng, table; end_of_follow_up = 10.0, other_illness = 0.0, test
         )
     end
 end
@@ -876,7 +876,7 @@ end
     )
     tests(d, i) = sort(d.time[d.person .== i])
     draw(table; kwargs...) = test_negative_data(
-        StableRNG(3), table; stop = 30.0, other_illness = 0.05, kwargs...
+        StableRNG(3), table; end_of_follow_up = 30.0, other_illness = 0.05, kwargs...
     )
     base = draw(table)
 
@@ -930,7 +930,7 @@ end
         time = [3.0, 8.0, 4.0, 12.0, 9.0, 6.0, 8.0, 1.0, 2.0],
         test_positive = [false, true, false, true, true, true, true, true, true],
     )
-    data = cohort_data(table, tests; start = 2.0, stop = 10.0, exclude = :index, columns = (:community,))
+    data = cohort_data(table, tests; start = 2.0, end_of_follow_up = 10.0, exclude = :index, columns = (:community,))
     # Person 1 is a case at their positive test, person 4 at the earliest of
     # three inside follow-up, listed neither first nor last,
     # person 5 tested positive before follow-up and person 6 is excluded.
@@ -938,10 +938,10 @@ end
     @test data.arm == ["intervention", "intervention", "intervention", "control"]
     @test data.event == [true, false, false, true]
     @test data.time == [6.0, 8.0, 8.0, 4.0]
-    # A positive test after `stop` is not counted.
-    @test !any(cohort_data(table, tests; stop = 5.0, exclude = :index).event[[1, 4]])
-    @test_throws ArgumentError cohort_data(table, tests; stop = 0.0)
-    @test_throws ArgumentError cohort_data(table, tests; stop = 10.0, columns = (:arm,))
+    # A positive test after `end_of_follow_up` is not counted.
+    @test !any(cohort_data(table, tests; end_of_follow_up = 5.0, exclude = :index).event[[1, 4]])
+    @test_throws ArgumentError cohort_data(table, tests; end_of_follow_up = 0.0)
+    @test_throws ArgumentError cohort_data(table, tests; end_of_follow_up = 10.0, columns = (:arm,))
 
     # The cohort estimate counts each person with a positive test once, over
     # the whole population.
@@ -949,14 +949,14 @@ end
     n = 4000
     population = DataFrame(vaccinated = (1:n) .<= n ÷ 2)
     population.event_time = [rand(rng) < (v ? 0.1 : 0.2) ? 30 * rand(rng) : NaN for v in population.vaccinated]
-    tested = test_negative_data(rng, population; stop = 30.0, other_illness = 0.01, care_seeking = 0.5)
+    tested = test_negative_data(rng, population; end_of_follow_up = 30.0, other_illness = 0.01, care_seeking = 0.5)
     positive = unique(tested.person[tested.test_positive])
     cases_vaccinated = count(population.vaccinated[positive])
     by_hand = ArmCounts(
         cases_vaccinated, count(population.vaccinated),
         length(positive) - cases_vaccinated, count(.!population.vaccinated)
     )
-    cohort = cohort_data(population, tested; stop = 30.0)
+    cohort = cohort_data(population, tested; end_of_follow_up = 30.0)
     @test nrow(cohort) == n
     @test estimate_effect(AttackRateRatio(), cohort) == estimate_effect(AttackRateRatio(), by_hand)
     @test estimate_effect(AttackRateRatio(), cohort).effect ≈ 0.5 atol = 0.1

@@ -8,28 +8,28 @@ a method of [`other_illness_times`](@ref).
 abstract type AbstractOtherIllness end
 
 """
-    other_illness_times(illness, rng, person, vaccinated, start, stop) -> Vector
+    other_illness_times(illness, rng, person, vaccinated, start, end_of_follow_up) -> Vector
 
 Draw the times of the illnesses of one person from the other causes of
-`illness` between `start` and `stop`. `vaccinated` is `true` for a vaccinated
+`illness` between `start` and `end_of_follow_up`. `vaccinated` is `true` for a vaccinated
 person and `person` is their row in the table given to `test_negative_data`.
 Every [`AbstractOtherIllness`](@ref) defines this method.
 """
 function other_illness_times end
 
 """
-    other_illness_episodes(illness, rng, person, vaccinated, start, stop) -> Vector
+    other_illness_episodes(illness, rng, person, vaccinated, start, end_of_follow_up) -> Vector
 
 Draw the illnesses of one person from the other causes of `illness` as
-`(onset, recovery)` pairs, each overlapping the time from `start` to `stop`.
+`(onset, recovery)` pairs, each overlapping the time from `start` to `end_of_follow_up`.
 The arguments are those of [`other_illness_times`](@ref). The default takes
 each time that `other_illness_times` draws as an illness that ends at its
 onset. An illness that lasts, such as [`EpisodicIllness`](@ref), defines this
 method, which [`DailyTesting`](@ref) reads. A recovery must not be `NaN`:
 [`DailyTesting`](@ref) stops with an error on one.
 """
-other_illness_episodes(illness, rng, person, vaccinated, start, stop) =
-    [(t, t) for t in other_illness_times(illness, rng, person, vaccinated, start, stop)]
+other_illness_episodes(illness, rng, person, vaccinated, start, end_of_follow_up) =
+    [(t, t) for t in other_illness_times(illness, rng, person, vaccinated, start, end_of_follow_up)]
 
 # A hazard given for each day. A constant hazard is kept as a `Float64` rate.
 struct _DailyHazard
@@ -87,9 +87,9 @@ function RecurrentIllness(hazard::Union{Real, AbstractVector{<:Real}})
     return RecurrentIllness{typeof(h)}(h)
 end
 
-function other_illness_times(illness::RecurrentIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
-    low, high = _cumulative_hazard(illness.hazard, start), _cumulative_hazard(illness.hazard, stop)
-    high == Inf && throw(ArgumentError("RecurrentIllness at a positive constant rate needs a finite `stop`: the number of its illnesses has no limit"))
+function other_illness_times(illness::RecurrentIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, end_of_follow_up::Real)
+    low, high = _cumulative_hazard(illness.hazard, start), _cumulative_hazard(illness.hazard, end_of_follow_up)
+    high == Inf && throw(ArgumentError("RecurrentIllness at a positive constant rate needs a finite `end_of_follow_up`: the number of its illnesses has no limit"))
     high > low || return Float64[]
     n = rand(rng, Poisson(high - low))
     return sort!([_time_at(illness.hazard, low + (high - low) * rand(rng)) for _ in 1:n])
@@ -113,9 +113,9 @@ function ImmunisingIllness(hazard::Union{Real, AbstractVector{<:Real}})
     return ImmunisingIllness{typeof(h)}(h)
 end
 
-function other_illness_times(illness::ImmunisingIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
+function other_illness_times(illness::ImmunisingIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, end_of_follow_up::Real)
     t = _first_illness(illness.hazard, rng)
-    return !isnan(t) && start <= t <= stop ? [t] : Float64[]
+    return !isnan(t) && start <= t <= end_of_follow_up ? [t] : Float64[]
 end
 
 """
@@ -127,7 +127,7 @@ a distribution drawn for each illness. Each person is ill at time 0 with
 probability `ill_at_start`, for a new draw of `duration`. Over long follow-up
 the share of people who are ill approaches `rate * d / (1 + rate * d)` for a
 mean duration `d`. With a positive `rate`, [`test_negative_data`](@ref) needs
-a finite `stop`.
+a finite `end_of_follow_up`.
 """
 struct EpisodicIllness{D} <: AbstractOtherIllness
     rate::Float64
@@ -151,13 +151,13 @@ _check_duration(d) = throw(ArgumentError("the duration of other illness must be 
 _draw_duration(d::Real, rng) = Float64(d)
 _draw_duration(d::UnivariateDistribution, rng) = Float64(rand(rng, d))
 
-function other_illness_episodes(illness::EpisodicIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
-    illness.rate > 0 && !isfinite(stop) && throw(
-        ArgumentError("EpisodicIllness with a positive rate needs a finite `stop`: its illnesses recur without end")
+function other_illness_episodes(illness::EpisodicIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, end_of_follow_up::Real)
+    illness.rate > 0 && !isfinite(end_of_follow_up) && throw(
+        ArgumentError("EpisodicIllness with a positive rate needs a finite `end_of_follow_up`: its illnesses recur without end")
     )
     episodes = Tuple{Float64, Float64}[]
     onset = rand(rng) < illness.ill_at_start ? 0.0 : _next_onset(illness, rng, 0.0)
-    while isfinite(onset) && onset <= stop
+    while isfinite(onset) && onset <= end_of_follow_up
         recovery = onset + _draw_duration(illness.duration, rng)
         recovery >= start && push!(episodes, (onset, recovery))
         onset = _next_onset(illness, rng, recovery)
@@ -168,8 +168,8 @@ end
 _next_onset(illness::EpisodicIllness, rng, well_from) =
     illness.rate > 0 ? well_from + randexp(rng) / illness.rate : Inf
 
-other_illness_times(illness::EpisodicIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real) =
-    [onset for (onset, _) in other_illness_episodes(illness, rng, person, vaccinated, start, stop) if onset >= start]
+other_illness_times(illness::EpisodicIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, end_of_follow_up::Real) =
+    [onset for (onset, _) in other_illness_episodes(illness, rng, person, vaccinated, start, end_of_follow_up) if onset >= start]
 
 _other_illness(rate::Real) = RecurrentIllness(rate)
 _other_illness(illness::AbstractOtherIllness) = illness
@@ -236,9 +236,9 @@ infection_end_column(::Any) = nothing
 infection_end_column(timing::DailyTesting) = timing.until
 
 """
-    illness_tests(timing, rng, person, illnesses, seeks_care, stop) -> Vector
+    illness_tests(timing, rng, person, illnesses, seeks_care, end_of_follow_up) -> Vector
 
-Draw the tests of one person up to `stop` as `(time, cause)` pairs, `cause`
+Draw the tests of one person up to `end_of_follow_up` as `(time, cause)` pairs, `cause`
 being `true` for a test of illness with the infection under study.
 `illnesses` lists the illnesses of the person as `(onset, recovery, cause)`
 triples. The illness from the infection under study ends at the time in the
@@ -255,22 +255,22 @@ defines this method.
 """
 function illness_tests end
 
-function illness_tests(::TestAtOnset, rng::AbstractRNG, person, illnesses, seeks_care, stop::Real)
+function illness_tests(::TestAtOnset, rng::AbstractRNG, person, illnesses, seeks_care, end_of_follow_up::Real)
     tests = Tuple{Float64, Bool}[]
     for (onset, _, cause) in illnesses
-        seeks_care(cause) && onset <= stop && push!(tests, (onset, cause))
+        seeks_care(cause) && onset <= end_of_follow_up && push!(tests, (onset, cause))
     end
     return tests
 end
 
-function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses, seeks_care, stop::Real)
+function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses, seeks_care, end_of_follow_up::Real)
     spells = sort!(
         [
             (onset, max(recovery, onset), cause)
                 for (onset, recovery, cause) in illnesses
         ]; by = first
     )
-    # Days are counted to `stop` while a spell lasts, which is for ever for
+    # Days are counted to `end_of_follow_up` while a spell lasts, which is for ever for
     # an illness that never ends, such as one from other causes written
     # outside the package.
     any(s -> !s[3] && isnan(s[2]), spells) && throw(
@@ -284,8 +284,8 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
                 "a timing that wraps DailyTesting forwards `infection_end_column` to it"
         )
     )
-    !isfinite(stop) && any(s -> s[2] == Inf, spells) && throw(
-        ArgumentError("DailyTesting needs a finite `stop` when an illness never ends")
+    !isfinite(end_of_follow_up) && any(s -> s[2] == Inf, spells) && throw(
+        ArgumentError("DailyTesting needs a finite `end_of_follow_up` when an illness never ends")
     )
     tests = Tuple{Float64, Bool}[]
     i = 1
@@ -299,23 +299,23 @@ function illness_tests(timing::DailyTesting, rng::AbstractRNG, person, illnesses
             recovery = max(recovery, spells[j][2])
         end
         spell = view(spells, i:j)
-        # Days are counted past `stop` far enough to know which illnesses
-        # starting by `stop` a day covers. Each day is the first onset plus a
+        # Days are counted past `end_of_follow_up` far enough to know which illnesses
+        # starting by `end_of_follow_up` a day covers. Each day is the first onset plus a
         # whole number of days, the same sum as a recovery that many days
         # after that onset.
         days = Float64[]
         first_onset = spells[i][1]
         t = first_onset
-        while t <= stop + 1 && any(s -> _ill_at(s, t), spell)
+        while t <= end_of_follow_up + 1 && any(s -> _ill_at(s, t), spell)
             push!(days, t)
             t = first_onset + length(days)
         end
         times = vcat(
             days,
-            [s[1] for s in spell if s[1] <= stop && !any(d -> _ill_at(s, d), days)]
+            [s[1] for s in spell if s[1] <= end_of_follow_up && !any(d -> _ill_at(s, d), days)]
         )
         for t in sort!(unique!(times))
-            t <= stop || break
+            t <= end_of_follow_up || break
             cause = any(s -> s[3] && _ill_at(s, t), spell)
             seeks_care(cause) && push!(tests, (t, cause))
         end
@@ -407,31 +407,31 @@ end
 
 """
     test_negative_data(rng, table; vaccinated = :vaccinated,
-                       event_time = :event_time, start = 0.0, stop,
+                       event_time = :event_time, start = 0.0, end_of_follow_up,
                        other_illness, care_seeking = 1.0,
                        testing = TestAtOnset(), test = CauseOfIllness(),
                        exclude = nothing, columns = (), id = :id)
 
 The data of a test-negative study: one row per test between `start` and
-`stop`, with the columns `person` (the row of the person in `table`), `time`
+`end_of_follow_up`, with the columns `person` (the row of the person in `table`), `time`
 (the time of the test), `vaccinated` and `test_positive`. `columns` names
 further columns of `table` to keep, such as the cluster of each person.
 
 `table` has one row per person, such as [`person_table`](@ref) gives. Illness with the infection under study starts at `event_time`, and illness from other causes is drawn from `other_illness`, an [`AbstractOtherIllness`](@ref) or a constant rate. `testing` says when illness leads to a test ([`TestAtOnset`](@ref), [`DailyTesting`](@ref)), `care_seeking` the probability that each chance of a test is taken (a number, or a function of vaccination status, cause of illness and the row of the person), and `test` the tests that are positive ([`CauseOfIllness`](@ref), [`InfectionAtTest`](@ref)).
 
-`id` must hold a different, non-missing value for each person kept; without an `id` column the row number is used. `stop` must be finite unless illness always ends. A `RecurrentIllness` or `EpisodicIllness` at a positive rate, or a `DailyTesting` illness that never ends, needs a finite `stop`. `InfectionAtTest` needs infection and recovery times in `table`, finite for each person with an `event_time`.
+`id` must hold a different, non-missing value for each person kept; without an `id` column the row number is used. `end_of_follow_up` must be finite unless illness always ends. A `RecurrentIllness` or `EpisodicIllness` at a positive rate, or a `DailyTesting` illness that never ends, needs a finite `end_of_follow_up`. `InfectionAtTest` needs infection and recovery times in `table`, finite for each person with an `event_time`.
 
 Each person draws from generators of their own, keyed by `id`. Runs from copies of `rng` then give everyone the same illnesses, whatever changes for other people.
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
-        event_time::Symbol = :event_time, start::Real = 0.0, stop::Real,
+        event_time::Symbol = :event_time, start::Real = 0.0, end_of_follow_up::Real,
         other_illness, care_seeking = 1.0,
         testing::AbstractTestTiming = TestAtOnset(),
         test::AbstractDiagnosticTest = CauseOfIllness(),
         exclude::Union{Nothing, Symbol} = nothing, columns = (), id::Symbol = :id
     )
-    stop > start || throw(ArgumentError("stop must be after start"))
+    end_of_follow_up > start || throw(ArgumentError("end_of_follow_up must be after start"))
     illness = _other_illness(other_illness)
     seeks_care = _care_seeking(care_seeking)
     kept = Symbol.(collect(columns))
@@ -495,7 +495,7 @@ function test_negative_data(
             recovery = illness_end === nothing ? NaN : _recovery(row, illness_end, t)
             push!(illnesses, (t, recovery, true))
         end
-        for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, v, start, stop)
+        for (onset, recovery) in other_illness_episodes(illness, _stream(seed, key, :other_illness), row, v, start, end_of_follow_up)
             push!(illnesses, (onset, recovery, false))
         end
         # Care seeking for each cause, and test results, from streams of their
@@ -503,8 +503,8 @@ function test_negative_data(
         infection_care, other_care = _stream(seed, key, :infection_care), _stream(seed, key, :other_care)
         seeks(cause) = rand(cause ? infection_care : other_care) < seeks_care(v, cause, row)
         results = _stream(seed, key, :test_result)
-        for (s, cause) in illness_tests(testing, _stream(seed, key, :test_timing), row, illnesses, seeks, stop)
-            start <= s <= stop || continue
+        for (s, cause) in illness_tests(testing, _stream(seed, key, :test_timing), row, illnesses, seeks, end_of_follow_up)
+            start <= s <= end_of_follow_up || continue
             push!(person_out, i)
             push!(time_out, s)
             push!(vaccinated_out, v)
