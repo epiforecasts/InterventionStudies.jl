@@ -1,0 +1,1 @@
+Estimates whose standard error on the log scale is zero, up to rounding, such as `ClusterRiskRatio` when all clusters in each arm have the same risk and `AttackRateRatio` when everyone in both arms is a case, now return `NaN` for both limits instead of a zero-width interval. `log_ratio_se` returns `NaN` for that standard error, so `InverseVarianceMeta` leaves such a stratum out.
