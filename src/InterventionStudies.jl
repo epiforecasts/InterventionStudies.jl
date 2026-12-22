@@ -7,7 +7,7 @@ from any model that can write one.
 """
 module InterventionStudies
 
-using DataFrames: DataFrame, DataFrameRow, nrow
+using DataFrames: DataFrame, nrow
 using LinearAlgebra: dot
 using SpecialFunctions: logbeta, loggamma
 using Distributions: Beta, Binomial, Gamma, Normal, Poisson, TDist, UnivariateDistribution, cdf, ccdf, pdf, quantile
