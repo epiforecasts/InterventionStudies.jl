@@ -1,0 +1,1 @@
+The extending guide no longer names `simulate_site_trial` and a hazard-taking `simulate_trial` method, which do not exist. The front page and README list the ranking of sites by forecast risk instead of trials across several sites.
