@@ -62,7 +62,7 @@ stratified by community.
 each person, and `event_time` the column with the time of the event that
 counts as a case, `missing` or `NaN` for people without one. Rows with a `missing` or
 `"not_enrolled"` arm are left out, and so are rows whose `exclude` column is
-`true`. Any other label than `"intervention"` and `"control"` raises an
+`true`. Any label other than `"intervention"` and `"control"` raises an
 `ArgumentError`.
 
 Follow-up starts `count_from` after the intervention arm receives the
