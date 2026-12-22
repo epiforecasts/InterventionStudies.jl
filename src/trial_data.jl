@@ -5,19 +5,38 @@ The analysis data of a study of `design`. `source` is either a study table in
 any form Tables.jl reads, with one row per person and the columns listed under
 [`person_table`](@ref), or a simulation from a simulator that defines
 `person_table`. From a simulation the cases that started the outbreak are left
-out, and `event` names the event that counts as a case. `columns` names further
+out, and `event` (default `:infection`) names the event that counts as a case.
+For a table, give the column with the event time by `event_time` instead: `event`
+raises an `ArgumentError`, and so does a table with `true` values in an `index`
+column unless `exclude` is set, for example to `:index`. `columns` names further
 columns to keep, read from the table or, for a simulation, from the table
 `person_table` builds with these columns added. The other keywords and the columns returned are
 those of the [`analysis_data`](@ref) method of the design.
 """
 function trial_data(
-        source, design::AbstractDesign; event::Symbol = :infection, columns = (), kwargs...
+        source, design::AbstractDesign; event::Union{Nothing, Symbol} = nothing, columns = (), kwargs...
     )
     # Designs and simulators written outside the package need not take `columns`.
     keep = isempty(columns) ? (;) : (; columns)
-    Tables.istable(source) && return analysis_data(source, design; keep..., kwargs...)
+    if Tables.istable(source)
+        _check_study_table(source, event, get(kwargs, :exclude, nothing))
+        return analysis_data(source, design; keep..., kwargs...)
+    end
+    event = something(event, :infection)
     table = _without_index(person_table(source, design; event, keep...))
     return analysis_data(table, design; keep..., kwargs...)
+end
+
+# A study table has its event in a column, chosen by `event_time`, and its index
+# cases are left out by `exclude`; neither is done for it unless asked.
+function _check_study_table(table, event, exclude)
+    event === nothing ||
+        throw(ArgumentError("event applies to simulations only; for a table, name the column with the event time by event_time"))
+    if exclude === nothing && :index in Tables.columnnames(table) &&
+            any(x -> coalesce(x, false) === true, Tables.getcolumn(table, :index))
+        throw(ArgumentError("the table has index cases; leave them out with exclude = :index"))
+    end
+    return nothing
 end
 
 function _without_index(table)

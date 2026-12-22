@@ -65,10 +65,14 @@ rows.
 """
 function arm_counts(
         source, design::AbstractDesign, analysis_times::AbstractVector{<:Real};
-        event::Symbol = :infection, columns = (), kwargs...
+        event::Union{Nothing, Symbol} = nothing, columns = (), kwargs...
     )
     keep = isempty(columns) ? (;) : (; columns)
-    Tables.istable(source) && return _arm_counts(source, design, analysis_times; keep..., kwargs...)
+    if Tables.istable(source)
+        _check_study_table(source, event, get(kwargs, :exclude, nothing))
+        return _arm_counts(source, design, analysis_times; keep..., kwargs...)
+    end
+    event = something(event, :infection)
     table = _without_index(person_table(source, design; event, keep...))
     return _arm_counts(table, design, analysis_times; keep..., kwargs...)
 end

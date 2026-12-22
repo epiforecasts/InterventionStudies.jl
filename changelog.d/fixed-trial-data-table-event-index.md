@@ -1,0 +1,1 @@
+`trial_data` and `arm_counts` on a study table raise an `ArgumentError` when `event` is given, which applies to simulations only and points to `event_time`, and when the table has index cases in an `index` column and `exclude` is not set.
