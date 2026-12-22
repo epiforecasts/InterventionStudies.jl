@@ -6,7 +6,7 @@ intervention arm than in the control arm, computed exactly from the cases and
 participants of each arm, with independent beta priors on the two risks.
 `prior` holds the two parameters of the beta prior as whole numbers: the
 cases and the non-cases it adds to those observed in each arm. The default is
-the uniform prior, with which Proschan, Dodd and Price (2016) monitor a trial
+the uniform prior, with which [Proschan2016](@citet) monitor a trial
 by stopping once this probability reaches a threshold.
 
 The posterior of each risk is a beta distribution, and the probability is a

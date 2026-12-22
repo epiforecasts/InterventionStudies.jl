@@ -197,7 +197,7 @@ end
 The number of households a case-ascertained study can enrol within `budget`,
 when each household costs `enrolment_cost` to recruit and receives `visits`
 home visits at `visit_cost` each: `budget / (enrolment_cost + visits *
-visit_cost)`, rounded down (Klick, Leung and Cowling 2012). `visits` is the
+visit_cost)`, rounded down [Klick2012](@cite). `visits` is the
 number of scheduled visits, or the expected number for each household when
 visits follow reports of illness.
 """

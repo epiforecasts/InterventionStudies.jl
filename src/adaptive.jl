@@ -55,14 +55,15 @@ end
 """
     RSIHRAllocation(; bounds = (0.1, 0.9))
 
-Response-adaptive allocation by the rule of Rosenberger, Stallard, Ivanova,
-Harper and Ricks (2001) for a binary outcome, as [Johnson2022](@citet) apply it
-to a vaccine trial. With `p` the share of participants of an arm without a case
+Response-adaptive allocation by the rule of [Rosenberger2001](@citet)
+for a binary outcome, as [Johnson2022](@citet) apply it to a vaccine trial.
+With `p` the share of participants of an arm without a case
 so far, the probability of allocating to the intervention arm is
 `sqrt(p_intervention) / (sqrt(p_intervention) + sqrt(p_control))`, kept within
-`bounds`. For a given variance of the test statistic, this allocation gives the
-fewest expected cases. The probability is 0.5 while an arm has no participants
-or no participant of either arm is without a case.
+`bounds`. For a given variance of the estimated difference in `p` between the
+arms, this allocation gives the fewest expected cases. The probability is 0.5
+while an arm has no participants or no participant of either arm is without a
+case.
 
 Bounds of 0 and 1 let the rule close an arm for good: an arm in which every
 participant so far is a case gets no further participants, and its share can
@@ -181,8 +182,8 @@ end
     ThompsonAllocation(; outcome = RateOutcome(), exponent = 0.5,
                        bounds = (0.1, 0.9), draws = 2000)
 
-Response-adaptive allocation by Thompson sampling, in the form of Thall and
-Wathen (2007). The probability of allocating to the intervention arm is
+Response-adaptive allocation by Thompson sampling, in the form of
+[ThallWathen2007](@citet). The probability of allocating to the intervention arm is
 `q^c / (q^c + (1 - q)^c)`, kept within `bounds`. `q` is the
 [`probability_of_superiority`](@ref) of the intervention under the `outcome`
 model, estimated from `draws` posterior draws, and `c` is the `exponent`. An
