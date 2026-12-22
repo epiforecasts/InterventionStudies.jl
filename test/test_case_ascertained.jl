@@ -40,7 +40,6 @@ using StableRNGs
     )
     @test propertynames(unlabelled) == [:cluster, :id, :time, :event]
     @test unlabelled.event == data.event
-    # Further columns of the table are kept for the contacts followed.
     kept = case_ascertained_data(
         StableRNG(1), transform(table, :household => (h -> 'a' .+ (h .- 1)) => :community);
         arm = :vaccinated, coprimary_window = 1.0, follow_up = 10.0, stop = 20.0,
