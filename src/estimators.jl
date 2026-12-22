@@ -2,7 +2,8 @@
     AbstractEstimator
 
 Supertype of the estimators of intervention effects. A new estimator
-subtypes it and adds a method of [`estimate_effect`](@ref).
+subtypes it and adds a method of [`log_ratio_se`](@ref), or of
+[`estimate_effect`](@ref) if its interval is not a Wald interval on the log ratio.
 """
 abstract type AbstractEstimator end
 
