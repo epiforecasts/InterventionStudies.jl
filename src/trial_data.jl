@@ -114,10 +114,8 @@ function _follow_up(design, count_from, end_of_follow_up)
     return start, stop
 end
 
-# The rules of follow-up, written once for each design: one entry for each
-# person (two for a person in a stepped-wedge trial) with the row of `table`, the
-# arm, the start and end of follow-up and the time of the event (`Inf` if there is
-# none within follow-up). `analysis_data` and `arm_counts` both read them.
+# One entry for each person (two in a stepped-wedge trial): row, arm, start and
+# stop of follow-up, and event time (`Inf` if none within follow-up).
 function _follow_up_rows end
 
 function _follow_up_rows(table, design::IndividuallyRandomised; kwargs...)
@@ -210,8 +208,6 @@ end
 
 _event_time(row, name) = (t = Tables.getcolumn(row, name); ismissing(t) || isnan(t) ? Inf : t)
 
-# The follow-up that an analysis at `analysis_time` sees: it ends there at the
-# latest, and an entry that has not started by then is left out.
 function _until(rows, analysis_time)
     stop = min.(rows.stop, analysis_time)
     keep = stop .> rows.start
@@ -220,11 +216,10 @@ function _until(rows, analysis_time)
     event = event_time .<= stop
     return (
         row = rows.row[keep], arm = rows.arm[keep], start = rows.start[keep],
-        event_time, event, time = ifelse.(event, event_time, stop),
+        event, time = ifelse.(event, event_time, stop),
     )
 end
 
-# Indexing the columns keeps their element types.
 function _read_columns(table, rows, names::NamedTuple)
     columns = Tables.columns(table)
     return map(name -> Tables.getcolumn(columns, name)[rows], names)
