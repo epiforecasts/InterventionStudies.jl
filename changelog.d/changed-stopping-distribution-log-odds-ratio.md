@@ -1,1 +1,1 @@
-The keyword `effect` of `stopping_distribution` for score boundaries is now `log_odds_ratio`, which is what it always was: the log odds ratio of a case, control over intervention, and not one minus a ratio as elsewhere in the package.
+The keyword `effect` of `stopping_distribution` for score boundaries is now `log_odds_ratio`, the log odds ratio of a case, control over intervention.
