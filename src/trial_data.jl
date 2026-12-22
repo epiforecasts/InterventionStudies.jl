@@ -6,8 +6,8 @@ any form Tables.jl reads, with one row per person and the columns listed under
 [`person_table`](@ref), or a simulation from a simulator that defines
 `person_table`. From a simulation the cases that started the outbreak are left
 out, and `event` (default `:infection`) names the event that counts as a case.
-For a table, `event` raises an `ArgumentError`, as does a table with `true`
-values in an `index` column unless `exclude` is set. `columns` names further
+For a table, giving `event` is an error, as is a table with `true` values in an
+`index` column unless `exclude` is set; both raise an `ArgumentError`. `columns` names further
 columns to keep, read from the table or, for a simulation, from the table
 `person_table` builds with these columns added. The other keywords and the columns returned are
 those of the [`analysis_data`](@ref) method of the design.
