@@ -1,0 +1,1 @@
+`permutation_test` now works on a `RingTrial`. The `ring` keyword of `analysis_data` and `trial_data` for a ring trial is renamed `cluster`, as in the other designs. This breaks any caller that passes `ring =`; pass `cluster =` instead.
