@@ -1,6 +1,6 @@
 # Fitting a model to a study
 
-[`CoxHazardRatio`](@ref) fits a Cox model with the arm as its only covariate. For anything more, such as a robust standard error, a frailty, a prior or infection times known only to an interval, the package provides the likelihood and this page fits it with Survival.jl, Optim.jl or Wren.jl. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref). [`operating_characteristics`](@ref) can then run it over many simulated trials.
+[`CoxHazardRatio`](@ref) fits a Cox model with the arm as its only covariate. For anything more, such as a robust standard error, a frailty, a prior or infection times known only to an interval, the package provides the likelihood. This page fits it with Survival.jl, Optim.jl or Wren.jl. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref). [`operating_characteristics`](@ref) can then run it over many simulated trials.
 
 ## A trial at four sites
 
@@ -132,7 +132,7 @@ The robust interval is wider.
 
 ## Bayesian inference with Wren.jl
 
-[Wren.jl](https://github.com/epiforecasts/Wren.jl) reads a likelihood from a method of `logdensityof`, which here belongs to a small wrapper around the function that [`cox_loglikelihood`](@ref) returns. The model puts a prior on the log hazard ratio and adds the likelihood with `@addloglikelihood`. `nuts` samples it and differentiates the likelihood with Enzyme.jl. The estimate is the posterior median of the efficacy, with a credible interval from the quantiles of the posterior.
+[Wren.jl](https://github.com/epiforecasts/Wren.jl) reads a likelihood from a method of `logdensityof`, defined here on a small wrapper around the function returned by [`cox_loglikelihood`](@ref). The model puts a prior on the log hazard ratio and adds the likelihood with `@addloglikelihood`. `nuts` samples it and differentiates the likelihood with Enzyme.jl. The estimate is the posterior median of the efficacy, with a credible interval from the quantiles of the posterior.
 
 ```@example fitting
 using Wren: Wren, @wren, @addloglikelihood, @vn, logdensityof, nuts
@@ -166,7 +166,7 @@ end
 estimate_effect(BayesianCox(:site, Normal(0, 1), StableRNG(4)), data)
 ```
 
-The fit by maximum likelihood agrees:
+The maximum likelihood fit agrees:
 
 ```@example fitting
 estimate_effect(MaximumLikelihoodCox(:site), data)
@@ -267,7 +267,7 @@ loglik = interval_cox_loglikelihood(serology; strata = :site)
 loglik.n_masses
 ```
 
-In Wren.jl the masses get a prior of their own, here exponential with mean one, which is wide for the cumulative hazard of a ten-day interval.
+In Wren.jl the masses get a prior of their own, here exponential with mean one. That is wide for the cumulative hazard of a ten-day interval.
 
 ```@example fitting
 struct IntervalCoxLikelihood{F}
