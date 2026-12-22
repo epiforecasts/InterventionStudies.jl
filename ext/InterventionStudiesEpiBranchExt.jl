@@ -15,6 +15,7 @@ function InterventionStudies.add_design(model::ModelSpec, design::AbstractDesign
     if unit isa Rings && (intervention isa AbstractIntervention || intervention isa AbstractVector)
         throw(ArgumentError("a ring design needs an intervention built from the intervention time, `when -> ...`"))
     end
+    unit isa Rings && _check_ring_depth(model)
     attributes, allocation = _allocation(unit, design)
     return ModelSpec(
         model;
@@ -77,13 +78,25 @@ end
 # passes it to its contacts, with the allocations of the rings it belongs to.
 # Tracing at depth two reaches contacts of contacts, so each person keeps the
 # allocations of the rings of their infector and of the infector of their
-# infector. The ring that enrols them, `:traced_by`, is one of these. Whether
-# they would receive the intervention in each ring is drawn at the same time.
+# infector. The ring that enrols them is the one of the case whose detection
+# started the walk, `:trace_origin`, which is one of these. Whether they would
+# receive the intervention in each ring is drawn at the same time.
 struct _RingAllocation{D} <: AbstractIntervention
     design::D
 end
 
 const _RING_DEPTH = 2
+
+function _check_ring_depth(model)
+    for iv in EpiBranch.interventions(model)
+        iv isa EpiBranch.ContactTracing && iv.depth > _RING_DEPTH && throw(
+            ArgumentError(
+                "ring trials support tracing to depth $_RING_DEPTH at most, got depth $(iv.depth)"
+            )
+        )
+    end
+    return nothing
+end
 
 function EpiBranch.trace_contacts!(r::_RingAllocation, state, infector, contacts)
     # The rings the infector passes on: its own first, then those it belongs to.
@@ -112,7 +125,7 @@ end
 # intervention in it, or `nothing` if no ring enrolled them.
 function _ring_allocation(ind)
     is_traced(ind) || return nothing
-    ring = ind.state[:traced_by]
+    ring = ind.state[:trace_origin]
     for (id, membership) in get(ind.state, :ring_allocations, ())
         id == ring && return membership
     end
@@ -179,7 +192,7 @@ function _allocation_columns!(table, people, ::Rings)
         r === nothing || !r.eligible ? Inf : t + r.allocation.intervention_time
             for (r, t) in zip(rings, enrolment)
     ]
-    table.cluster = [e ? ind.state[:traced_by] : missing for (ind, e) in zip(people, enrolled)]
+    table.cluster = [e ? ind.state[:trace_origin] : missing for (ind, e) in zip(people, enrolled)]
     table.enrolment_time = enrolment
     return table
 end
