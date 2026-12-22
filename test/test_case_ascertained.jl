@@ -40,6 +40,21 @@ using StableRNGs
     )
     @test propertynames(unlabelled) == [:cluster, :id, :time, :event]
     @test unlabelled.event == data.event
+    # Further columns of the table are kept for the contacts followed.
+    kept = case_ascertained_data(
+        StableRNG(1), transform(table, :household => (h -> 'a' .+ (h .- 1)) => :community);
+        arm = :vaccinated, coprimary_window = 1.0, follow_up = 10.0, stop = 20.0,
+        columns = (:community, :vaccinated)
+    )
+    @test propertynames(kept) == [:arm, :cluster, :id, :time, :event, :community, :vaccinated]
+    @test kept.community == ['a', 'a']
+    @test kept.vaccinated == [false, true]
+    @test propertynames(
+        case_ascertained_data(StableRNG(1), table; arm = nothing, follow_up = 10.0, columns = (:vaccinated,))
+    ) == [:cluster, :id, :time, :event, :vaccinated]
+    @test_throws ArgumentError case_ascertained_data(
+        StableRNG(1), table; arm = :vaccinated, follow_up = 10.0, columns = (:time,)
+    )
     labelled = DataFrame(household = [1, 1, 1], group = ["control", "other", "intervention"], event_time = [1.0, 2.0, NaN])
     @test nrow(case_ascertained_data(StableRNG(1), labelled; arm = :group, follow_up = 10.0)) == 1
     @test nrow(case_ascertained_data(StableRNG(1), labelled; arm = nothing, follow_up = 10.0)) == 2
