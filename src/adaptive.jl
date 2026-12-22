@@ -17,7 +17,8 @@ abstract type AbstractAllocationRule end
 The probability of allocating the next participants to the intervention arm
 under `rule`, given the `summary` of the trial so far that
 [`AbstractAllocationRule`](@ref) describes. A simulator of an adaptive trial
-calls it at each update of the allocation.
+calls it at each update of the allocation. The value must lie between 0 and 1;
+`simulate_trial` throws an `ArgumentError` for any other value, including `NaN`.
 """
 function allocation_probability end
 
