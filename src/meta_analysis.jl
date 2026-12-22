@@ -11,7 +11,8 @@ an `ArgumentError`; use [`AttackRateRatio`](@ref). Strata without a finite
 estimate and standard error, such as those without cases in an arm, are left
 out. Strata with a standard error of zero up to rounding, such as clusters that
 all have the same risk, are also left out because they give no estimate of the
-variance.
+variance. The effect and interval are all `NaN` when no stratum has a finite
+estimate and standard error.
 """
 struct InverseVarianceMeta{E <: AbstractEstimator} <: AbstractEstimator
     estimator::E
@@ -20,18 +21,6 @@ end
 
 InverseVarianceMeta(estimator::AbstractEstimator; strata::Symbol) =
     InverseVarianceMeta(estimator, strata)
-
-"""
-    estimate_effect(estimator::InverseVarianceMeta, data; level = 0.95)
-
-Estimate efficacy in each stratum of `data` and pool the estimates. Returns a
-named tuple `(effect, lower, upper)`, all `NaN` when no stratum has a finite
-estimate and standard error.
-"""
-function estimate_effect(est::InverseVarianceMeta, data; level::Real = 0.95)
-    0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
-    return _effect_interval(log_ratio_se(est, data)..., level)
-end
 
 function log_ratio_se(est::InverseVarianceMeta, data)
     table = DataFrame(data; copycols = false)

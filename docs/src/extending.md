@@ -58,7 +58,7 @@ Each is a subtype of the supertype named, with the methods listed. `test/testuti
 |---|---|---|
 | [`AbstractAllocationRule`](@ref) | `allocation_probability(rule, rng, summary)` | `outside_allocation_rule.jl` |
 | [`AbstractOutcomeModel`](@ref) | `arm_posterior(outcome, summary, arm)` | `outside_outcome_model.jl` |
-| [`AbstractEstimator`](@ref) | `estimate_effect(estimator, data; level)`; optionally `log_ratio_se(estimator, data)`, for `InverseVarianceMeta` | `outside_estimator.jl` |
+| [`AbstractEstimator`](@ref) | `log_ratio_se(estimator, data)`, returning the log of the ratio and its standard error. The default `estimate_effect(estimator, data; level)` builds a Wald interval from these; an estimator with a different interval defines `estimate_effect` itself | `outside_estimator.jl` |
 | [`AbstractScoreBoundary`](@ref) | `score_bounds(boundary, v)` | `outside_score_boundary.jl` |
 | [`AbstractSingleArmRule`](@ref) | `conclusion(rule, successes, n)`, `maximum_size(rule)` | `outside_single_arm_rule.jl` |
 | [`AbstractSpending`](@ref) | `alpha_spent(spending, t, alpha)` | `outside_spending.jl` |

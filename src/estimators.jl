@@ -2,7 +2,8 @@
     AbstractEstimator
 
 Supertype of the estimators of intervention effects. A new estimator
-subtypes it and adds a method of [`estimate_effect`](@ref).
+subtypes it and defines a method for [`log_ratio_se`](@ref), or for
+[`estimate_effect`](@ref) if its interval is not a Wald interval on the log ratio.
 """
 abstract type AbstractEstimator end
 
@@ -82,23 +83,25 @@ interval in both.
 function estimate_effect end
 
 """
-    estimate_effect(estimator::Union{AttackRateRatio, CumulativeHazardRatio, ScoreAttackRateRatio}, data; level = 0.95)
+    estimate_effect(estimator::AbstractEstimator, data; level = 0.95)
+
+The default method: the effect as one minus the ratio from
+[`log_ratio_se`](@ref), with a Wald interval at `level` on the log scale. The
+interval is `NaN` where the log ratio or its standard error is not finite.
+"""
+function estimate_effect(est::AbstractEstimator, data; level::Real = 0.95)
+    return _effect_interval(log_ratio_se(est, data)..., level)
+end
+
+"""
+    estimate_effect(estimator::ScoreAttackRateRatio, data; level = 0.95)
 
 Estimate efficacy from analysis data with the columns `arm` and `event`, as
 [`trial_data`](@ref) returns, by counting the cases and participants of each
 arm.
 """
-function estimate_effect(
-        est::Union{AttackRateRatio, CumulativeHazardRatio, ScoreAttackRateRatio}, data;
-        level::Real = 0.95
-    )
+function estimate_effect(est::ScoreAttackRateRatio, data; level::Real = 0.95)
     return estimate_effect(est, _data_counts(data); level)
-end
-
-function estimate_effect(
-        est::Union{AttackRateRatio, CumulativeHazardRatio}, c::ArmCounts; level::Real = 0.95
-    )
-    return _effect_interval(log_ratio_se(est, c)..., level)
 end
 
 function estimate_effect(::ScoreAttackRateRatio, c::ArmCounts; level::Real = 0.95)
@@ -158,15 +161,15 @@ end
     log_ratio_se(estimator, data) -> (log_ratio, se)
 
 The estimate of `estimator` on `data` as the log of the ratio of intervention
-over control, with its standard error, for pooling estimates as
-[`InverseVarianceMeta`](@ref) does. With [`AttackRateRatio`](@ref),
-[`IncidenceRateRatio`](@ref) or [`CoxHazardRatio`](@ref), an arm without
+over control, with its standard error. The default
+[`estimate_effect`](@ref) and [`InverseVarianceMeta`](@ref) both use it. With
+[`AttackRateRatio`](@ref), [`IncidenceRateRatio`](@ref) or [`CoxHazardRatio`](@ref), an arm without
 cases gives a log ratio of `-Inf` (the intervention arm) or `Inf` (the control
 arm) and an infinite standard error. The log ratio is `NaN` where the data give no estimate, such as when
 neither arm has cases. Its standard error is then `NaN` or infinite. Test
 both with `isfinite` before using them. An estimator written outside the
-package defines a method to be pooled; without one,
-[`InverseVarianceMeta`](@ref) throws an `ArgumentError`.
+package defines a method of this function; without one, both throw an
+`ArgumentError`.
 """
 function log_ratio_se(estimator::AbstractEstimator, data)
     throw(ArgumentError("$(typeof(estimator)) does not give a log ratio and standard error"))
@@ -197,17 +200,14 @@ function log_ratio_se(::CumulativeHazardRatio, c::ArmCounts)
     return (log_ratio, se)
 end
 
-function _effect_interval(log_ratio, se, level)
+function _effect_interval(log_ratio, se, level, distribution = Normal())
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
-    z = quantile(Normal(), (1 + level) / 2)
+    z = quantile(distribution, (1 + level) / 2)
     defined = isfinite(log_ratio) && isfinite(se)
     lower = defined ? 1 - exp(log_ratio + z * se) : NaN
     upper = defined ? 1 - exp(log_ratio - z * se) : NaN
     return (effect = 1 - exp(log_ratio), lower = lower, upper = upper)
 end
-
-estimate_effect(est::IncidenceRateRatio, data; level::Real = 0.95) =
-    _effect_interval(log_ratio_se(est, data)..., level)
 
 function log_ratio_se(est::IncidenceRateRatio, data)
     columns = Tables.columntable(data)
