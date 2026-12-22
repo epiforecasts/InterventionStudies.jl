@@ -47,6 +47,26 @@ each look.
 abstract type AbstractScoreBoundary end
 
 """
+    InterventionStudies.score_bounds(boundary::AbstractScoreBoundary, v)
+
+The interval `(lower, upper)` of the score statistic at information `v` inside
+which a test with `boundary` continues. A new boundary adds a method. An end of
+`-Inf` or `Inf` is a side without a boundary.
+"""
+function score_bounds end
+
+"""
+    InterventionStudies.conclusion(boundary::AbstractScoreBoundary, z::Real, v::Real)
+
+The conclusion of a test with `boundary` at a look with score statistic `z` and
+information `v`: `:lower` when `z <= lower`, `:upper` when `z >= upper`, with
+`(lower, upper)` from [`score_bounds`](@ref InterventionStudies.score_bounds),
+and otherwise `:continue`. It is `:continue` while `v` is not positive. There
+is a second method for [`AbstractSingleArmRule`](@ref).
+"""
+conclusion(boundary::AbstractScoreBoundary, z::Real, v::Real)
+
+"""
     TriangularTest(intercept, slope)
 
 The triangular test of Whitehead: a sequential test that stops with `:upper`,
