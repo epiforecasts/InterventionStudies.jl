@@ -166,7 +166,7 @@ end
 estimate_effect(BayesianCox(:site, Normal(0, 1), StableRNG(4)), data)
 ```
 
-With a prior this wide the posterior is close to the likelihood, so it agrees with the fit by maximum likelihood above:
+The fit by maximum likelihood agrees:
 
 ```@example fitting
 estimate_effect(MaximumLikelihoodCox(:site), data)
