@@ -1,0 +1,1 @@
+The description of the `index` column of `simulate` now includes arrivals from `IntroducedCases`. These are index cases and never trial cases. A new test checks that a fully protective vaccine leaves no trial cases among them.
