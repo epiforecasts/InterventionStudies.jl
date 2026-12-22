@@ -54,6 +54,7 @@ end
             (RingTrial(), (; count_from = 0.0, count_until = 15.0, exclude = :excluded)),
             (SteppedWedge(steps = 3, step_length = 10.0), (; end_of_follow_up = 55.0)),
             (SteppedWedge(steps = 3, step_length = 10.0), (; count_from = 5.0, start = 2.0, end_of_follow_up = 55.0)),
+            (SteppedWedge(steps = 3, step_length = 10.0), (; end_of_follow_up = 55.0, exclude = :excluded)),
         )
         @test arm_counts(table, design, times; kwargs...) == reference(design; kwargs...)
     end

@@ -70,7 +70,7 @@ end
     end
 
     @testset "refuses a unit it does not support" begin
-        study = add_design(model, RingTrial(), efficacy)
+        study = add_design(model, OutsideScope.CouplesTrial(), efficacy)
         @test_throws ArgumentError OutsideScope.simulate_study(StableRNG(1), study)
     end
 end
@@ -226,6 +226,118 @@ end
         @test only(sequential_boundaries([1.0]; spending)) ≈ critical atol = 1.0e-6
         @test 2 * (1 - cdf(Normal(), bounds[1])) ≈ 0.05 / 2 atol = 1.0e-4
         @test crossing_probability(bounds, [0.5, 1.0]) ≈ 0.05 atol = 1.0e-4
+    end
+end
+
+@testset "A design and an estimator written outside the package in sequential and permutation analyses" begin
+    model = OutsideScope.ConstantHazard(60, 40, 0.01, 40.0)
+    design = OutsideScope.ClusterVersusNone()
+    study = add_design(model, design, 0.6)
+    run = OutsideScope.simulate_study(StableRNG(5), study)
+    table = person_table(run, design; columns = (:age_group,))
+    built_in = ClusterRandomised()
+
+    @testset "honours analysis_time, columns and cluster" begin
+        data = trial_data(run, design; end_of_follow_up = 40.0, analysis_time = 20.0, columns = (:age_group,))
+        reference = trial_data(run, built_in; end_of_follow_up = 40.0, analysis_time = 20.0)
+        @test data.age_group == table.age_group
+        @test data.time == reference.time
+        @test data.event == reference.event
+        @test maximum(data.time) <= 20.0
+        @test data.event == (table.event_time .<= 20.0)
+        renamed = merge(table, (; ward = table.cluster))
+        @test trial_data(renamed, design; end_of_follow_up = 40.0, cluster = :ward).cluster == table.cluster
+    end
+
+    estimators = (CoxHazardRatio(), OutsideScope.SmoothedRiskRatio())
+    @testset "runs in group_sequential with $(nameof(typeof(estimator)))" for estimator in estimators
+        monitor(d) = group_sequential(
+            run, d, estimator; analysis_times = [10.0, 20.0, 30.0, 40.0], planned_events = 150,
+            end_of_follow_up = 40.0, grid = 201, columns = (:age_group,)
+        )
+        result = monitor(design)
+        reference = monitor(built_in)
+        @test result.looks.events == reference.looks.events
+        @test result.looks.z ≈ reference.looks.z
+        @test result.rejected == reference.rejected
+        @test result.looks.events == [count(table.event_time .<= t) for t in result.looks.time]
+        @test result.rejected
+        @test result.estimate.effect ≈ 0.6 atol = 0.15
+    end
+
+    @testset "runs in permutation_test with $(nameof(typeof(estimator)))" for estimator in estimators
+        test(d, seed) = permutation_test(
+            StableRNG(seed), table, d, estimator; allocation = :arm, cluster = :cluster,
+            n_permutations = 99, end_of_follow_up = 40.0, columns = (:age_group,)
+        )
+        result = test(design, 1)
+        @test result == test(built_in, 1)
+        @test result.p_value <= 0.05
+        null = OutsideScope.simulate_study(StableRNG(5), add_design(model, design, 0.0))
+        null_table = person_table(null, design; columns = (:age_group,))
+        @test permutation_test(
+            StableRNG(1), null_table, design, estimator; allocation = :arm, n_permutations = 99,
+            end_of_follow_up = 40.0, columns = (:age_group,)
+        ).p_value > 0.05
+    end
+end
+
+@testset "A simulator written outside the package with columns, rings and adaptive trials" begin
+    hazard, efficacy = 0.01, 0.6
+    model = OutsideScope.ConstantHazard(100, 30, hazard, 60.0)
+
+    @testset "columns" begin
+        design = IndividuallyRandomised()
+        run = OutsideScope.simulate_study(StableRNG(1), add_design(model, design, efficacy))
+        @test :age_group in propertynames(person_table(run, design; columns = (:age_group,)))
+        @test :age_group ∉ propertynames(person_table(run, design))
+        data = trial_data(run, design; end_of_follow_up = 60.0, columns = (:age_group,))
+        @test data.age_group == mod.(1:(100 * 30), 3)
+        @test person_table(run, design; columns = (:cluster,)).cluster == run.columns.cluster
+        @test_throws ArgumentError person_table(run, design; columns = (:ward,))
+        @test_throws ArgumentError trial_data(run, design; end_of_follow_up = 60.0, columns = (:ward,))
+    end
+
+    @testset "rings" begin
+        design = RingTrial()
+        estimates = Float64[]
+        for seed in 1:20
+            run = OutsideScope.simulate_study(StableRNG(seed), add_design(model, design, efficacy))
+            table = person_table(run, design)
+            @test count(table.index) == model.clusters
+            @test all(table.index[1:model.cluster_size:end])
+            data = trial_data(run, design; count_until = 20.0, columns = (:age_group,))
+            @test nrow(data) <= model.clusters * (model.cluster_size - 1)
+            @test all(length(unique(g.arm)) == 1 for g in groupby(data, :cluster))
+            @test length(unique(data.cluster)) == model.clusters
+            push!(estimates, estimate_effect(CoxHazardRatio(), data).effect)
+        end
+        @test median(estimates) ≈ efficacy atol = 0.05
+        run = OutsideScope.simulate_study(StableRNG(1), add_design(model, design, efficacy))
+        table = person_table(run, design)
+        @test all(0 <= t <= model.end_time / 3 for t in table.enrolment_time)
+        @test length(unique(table.enrolment_time)) == model.clusters
+    end
+
+    @testset "simulate_trial" begin
+        design = AdaptiveTrial(; rule = RSIHRAllocation(), enrolment_rate = 15, enrolment_end = 60, count_from = 2)
+        estimates = Float64[]
+        for seed in 1:20
+            run = simulate_trial(StableRNG(seed), model, design, efficacy; end_of_follow_up = 90)
+            @test first(run.allocation) == 0.5
+            @test length(run.allocation) == 91
+            @test all(0.1 <= p <= 0.9 for p in run.allocation)
+            @test all(run.data.entry .== run.data.enrolment .+ design.count_from)
+            @test all(run.data.time .> run.data.entry)
+            push!(estimates, estimate_effect(CoxHazardRatio(entry = :entry), run.data).effect)
+        end
+        @test median(estimates) ≈ efficacy atol = 0.1
+        run = simulate_trial(StableRNG(2), model, design, 0.9; end_of_follow_up = 90)
+        @test last(run.allocation) > 0.5
+        counts = arm_counts(run.data)
+        @test counts.cases_intervention / counts.n_intervention < counts.cases_control / counts.n_control
+        @test_throws ArgumentError simulate_trial(StableRNG(1), model, design, efficacy; end_of_follow_up = 60)
+        @test_throws ArgumentError simulate_trial(StableRNG(1), model, design, efficacy; end_of_follow_up = 90, event = :onset)
     end
 end
 

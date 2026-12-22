@@ -91,3 +91,27 @@ end
     # Interim information just below one is not capped.
     @test monitor(planned_events = 4.04).looks.information == [3 / 4.04, 4 / 4.04, 1.0]
 end
+
+@testset "group_sequential at another level" begin
+    data = constant_hazard_trial(StableRNG(8), 600, 0.01, 0.5)
+    monitor(level) = group_sequential(
+        data, IndividuallyRandomised(), CoxHazardRatio();
+        analysis_times = [10.0, 20.0, 40.0], planned_events = 100, end_of_follow_up = 40.0,
+        grid = 201, level
+    )
+    wide, narrow = monitor(0.99), monitor(0.5)
+    @test wide.looks.z ≈ narrow.looks.z
+    for (result, level) in ((wide, 0.99), (narrow, 0.5))
+        last_look = result.looks[end, :]
+        reference = estimate_effect(
+            CoxHazardRatio(),
+            trial_data(data, IndividuallyRandomised(); end_of_follow_up = 40.0, analysis_time = last_look.time);
+            level
+        )
+        @test result.estimate.lower ≈ reference.lower
+        @test result.estimate.upper ≈ reference.upper
+        @test last_look.lower ≈ reference.lower
+        @test last_look.upper ≈ reference.upper
+    end
+    @test wide.estimate.upper - wide.estimate.lower > narrow.estimate.upper - narrow.estimate.lower
+end
