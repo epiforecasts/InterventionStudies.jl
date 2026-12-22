@@ -329,3 +329,19 @@ end
     d = trial_data(state, design; end_of_follow_up = 60.0)
     @test !any(d.event)
 end
+
+struct UnsupportedUnit <: AbstractUnit end
+struct UnsupportedDesign <: AbstractDesign end
+InterventionStudies.allocation_unit(::UnsupportedDesign) = UnsupportedUnit()
+
+@testset "EpiBranch rejects an unsupported allocation unit" begin
+    base = ModelSpec(HomogeneousProcess(; transmission_rate = 2.0, population_size = 100))
+    err = try
+        add_design(base, UnsupportedDesign(), when -> MassVaccination(; eligibility_time = when))
+        nothing
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("UnsupportedUnit", err.msg)
+end
