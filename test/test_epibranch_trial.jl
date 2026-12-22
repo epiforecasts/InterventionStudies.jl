@@ -345,3 +345,18 @@ InterventionStudies.allocation_unit(::UnsupportedDesign) = UnsupportedUnit()
     @test err isa ArgumentError
     @test occursin("UnsupportedUnit", err.msg)
 end
+
+@testset "vaccinated counts a dose under any label" begin
+    design = IndividuallyRandomised()
+    base = ModelSpec(
+        HomogeneousProcess(; transmission_rate = 2.0, population_size = 300);
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
+        ]
+    )
+    for keywords in ((;), (; dose_label = :trial))
+        model = add_design(base, design, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6, keywords...))
+        people = person_table(simulate(model; n_initial = 10, rng = StableRNG(2)), design)
+        @test count(people.vaccinated) == count(==("intervention"), people.arm) > 0
+    end
+end

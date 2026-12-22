@@ -49,7 +49,7 @@ The table has the columns
 - `event_time`: the time of the event that counts as a case (infection by
   default, or the event named by `event`), `NaN` for people without one,
   including people whose infection was stopped before the event;
-- `vaccinated`: `true` for people vaccinated in the simulation, for
+- `vaccinated`: `true` for people given a dose under any label in the simulation, for
   observational designs such as the test-negative design;
 - `infection_time`: the time of infection, `NaN` for people never infected;
 - `recovery_time`: the end of infection, by recovery or death or at the time
