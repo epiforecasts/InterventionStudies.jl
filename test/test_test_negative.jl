@@ -90,6 +90,10 @@ end
     @test names(data) == ["person", "time", "vaccinated", "test_positive", "cluster"]
     typed(v, positive, person::DataFrameRow) = 1.0
     @test test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = typed) isa DataFrame
+    rows = NamedTuple.(eachrow(table))
+    named(v, positive, person::NamedTuple) = 1.0
+    @test test_negative_data(rng, rows; stop = 10.0, other_illness = 0.01, care_seeking = named) isa DataFrame
+    @test_throws ArgumentError test_negative_data(rng, rows; stop = 10.0, other_illness = 0.01, care_seeking = typed)
     @test test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = (v, rest...) -> 1.0) isa DataFrame
     @test_throws ArgumentError test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = v -> 1.0)
     @test_throws ArgumentError test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = (v, c) -> 1.0)
