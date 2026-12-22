@@ -83,7 +83,7 @@ estimate_effect(MaximumLikelihoodCox(:site), data)
 
 ## A robust standard error for clusters
 
-When people in the same ring or community have correlated outcomes, the model-based standard error is too small. [`cox_score_residuals`](@ref) gives the score residuals of [LinWei1989](@citet) summed within each cluster, as a function of the log hazard ratio. Their sandwich variance is the sum of the squared totals divided by the squared observed information.
+When people in the same ring or community have correlated outcomes, the model-based standard error is too small. [`cox_cluster_scores`](@ref) gives the score residuals of [LinWei1989](@citet) summed within each cluster, as a function of the log hazard ratio. Their sandwich variance is the sum of the squared totals divided by the squared observed information.
 
 ```@example fitting
 struct RobustCox <: AbstractEstimator
@@ -92,7 +92,7 @@ end
 
 function InterventionStudies.estimate_effect(est::RobustCox, data; level = 0.95)
     loglik = cox_loglikelihood(data)
-    residuals = cox_score_residuals(data; cluster = est.cluster)
+    residuals = cox_cluster_scores(data; cluster = est.cluster)
     fit = optimize(b -> -loglik(only(b)), [0.0], Newton(); autodiff = AutoForwardDiff())
     beta = only(Optim.minimizer(fit))
     information = -ForwardDiff.derivative(b -> ForwardDiff.derivative(loglik, b), beta)
@@ -101,7 +101,7 @@ end
 nothing # hide
 ```
 
-`cox_score_residuals` takes `strata` and `entry` as `cox_loglikelihood` does. The trial below randomises twenty communities. Because the hazard varies between them, outcomes within a community are correlated.
+`cox_cluster_scores` takes `strata` and `entry` as `cox_loglikelihood` does. The trial below randomises twenty communities. Because the hazard varies between them, outcomes within a community are correlated.
 
 ```@example fitting
 function community_trial(rng; n_communities = 20, n_per_community = 60, efficacy = 0.6, follow_up = 30.0)
@@ -258,12 +258,12 @@ The fit without strata is biased towards no effect, and its interval covers the 
 
 ## Infections found by serology
 
-When most infections are found at a blood test some time after they happen, each infection time is known only to lie between two tests. [`serology_data`](@ref) turns trial data into such intervals, and [`interval_cox_loglikelihood`](@ref) gives the likelihood of a Cox model for them. Besides the log hazard ratio, that likelihood has a non-negative mass for each step in the baseline cumulative hazard, here one for each test interval at each site. Below, every infection in the trial above is found at the next of three tests, ten days apart.
+When most infections are found at a blood test some time after they happen, each infection time is known only to lie between two tests. [`serology_data`](@ref) turns trial data into such intervals, and [`cox_interval_loglikelihood`](@ref) gives the likelihood of a Cox model for them. Besides the log hazard ratio, that likelihood has a non-negative mass for each step in the baseline cumulative hazard, here one for each test interval at each site. Below, every infection in the trial above is found at the next of three tests, ten days apart.
 
 ```@example fitting
 data.symptomatic .= false
 serology = serology_data(data, [10.0, 20.0, 30.0])
-loglik = interval_cox_loglikelihood(serology; strata = :site)
+loglik = cox_interval_loglikelihood(serology; strata = :site)
 loglik.n_masses
 ```
 
@@ -289,7 +289,7 @@ struct BayesianIntervalCox{P <: UnivariateDistribution} <: AbstractEstimator
 end
 
 function InterventionStudies.estimate_effect(est::BayesianIntervalCox, data; level = 0.95)
-    loglik = interval_cox_loglikelihood(data; strata = est.strata)
+    loglik = cox_interval_loglikelihood(data; strata = est.strata)
     model = interval_cox_model(IntervalCoxLikelihood(loglik), est.prior, loglik.n_masses)
     chain = nuts(est.rng, model, 1000; progress = false)
     efficacy = 1 .- exp.(vec(chain[@vn(beta)]))

@@ -119,7 +119,7 @@ end
         )
         illness = OutsideScope.VaccineSensitiveIllness(0.04, 0.01)
         timing = OutsideScope.FirstTestOnly(DailyTesting())
-        data = test_negative_data(StableRNG(1), table; stop = 50.0, other_illness = illness, testing = timing)
+        data = test_negative_data(StableRNG(1), table; end_of_follow_up = 50.0, other_illness = illness, testing = timing)
         @test allunique(data.person)
         @test !any(data.test_positive)
         tested(v) = count(data.vaccinated .== v) / count(table.vaccinated .== v)
@@ -130,13 +130,13 @@ end
             vaccinated = falses(5000), event_time = fill(10.0, 5000), recovery_time = fill(15.0, 5000)
         )
         data = test_negative_data(
-            StableRNG(2), infected; stop = 50.0, other_illness = OutsideScope.VaccineSensitiveIllness(0.0, 0.0),
+            StableRNG(2), infected; end_of_follow_up = 50.0, other_illness = OutsideScope.VaccineSensitiveIllness(0.0, 0.0),
             testing = timing, test = OutsideScope.ImperfectTest(0.7)
         )
         @test nrow(data) == 5000
         @test mean(data.test_positive) ≈ 0.7 atol = 0.03
         @test_throws ArgumentError test_negative_data(
-            StableRNG(2), select(infected, Not(:recovery_time)); stop = 50.0, other_illness = illness, testing = timing
+            StableRNG(2), select(infected, Not(:recovery_time)); end_of_follow_up = 50.0, other_illness = illness, testing = timing
         )
     end
 

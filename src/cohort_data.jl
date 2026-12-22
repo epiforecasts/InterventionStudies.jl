@@ -1,12 +1,12 @@
 """
-    cohort_data(table, tests; vaccinated = :vaccinated, start = 0.0, stop,
+    cohort_data(table, tests; vaccinated = :vaccinated, start = 0.0, end_of_follow_up,
                 exclude = nothing, columns = ())
 
 The data of a cohort study whose cases are confirmed by a test: one row per
 person in the population, with the columns `arm` (`"intervention"` for
 vaccinated people, `"control"` for the others), `time` and `event`. A person
-is a case when they have a positive test between `start` and `stop`. `time`
-is the time from `start` to their first positive test, or to `stop` for
+is a case when they have a positive test between `start` and `end_of_follow_up`. `time`
+is the time from `start` to their first positive test, or to `end_of_follow_up` for
 people without one. People with a positive test before `start` were not at
 risk at the start of follow-up and are left out.
 
@@ -24,16 +24,16 @@ estimates the ratio of hazards. A [`TestNegativeOddsRatio`](@ref) on the same
 tests gives the estimate of the test-negative design, for comparison.
 """
 function cohort_data(
-        table, tests; vaccinated::Symbol = :vaccinated, start::Real = 0.0, stop::Real,
+        table, tests; vaccinated::Symbol = :vaccinated, start::Real = 0.0, end_of_follow_up::Real,
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
-    stop > start || throw(ArgumentError("stop must be after start"))
+    end_of_follow_up > start || throw(ArgumentError("end_of_follow_up must be after start"))
     kept = Symbol.(collect(columns))
     _check_columns(kept, (:arm, :time, :event))
     test_columns = Tables.columntable(tests)
     first_positive = Dict{Int, Float64}()
     for (person, t, positive) in zip(test_columns.person, test_columns.time, test_columns.test_positive)
-        positive === true && t <= stop || continue
+        positive === true && t <= end_of_follow_up || continue
         first_positive[person] = min(get(first_positive, person, Inf), Float64(t))
     end
     arms, times, events = String[], Float64[], Bool[]
@@ -46,7 +46,7 @@ function cohort_data(
         t < start && continue
         event = isfinite(t)
         push!(arms, Tables.getcolumn(row, vaccinated) === true ? "intervention" : "control")
-        push!(times, (event ? t : stop) - start)
+        push!(times, (event ? t : end_of_follow_up) - start)
         push!(events, event)
         foreach((v, name) -> push!(v, Tables.getcolumn(row, name)), extra, kept)
     end

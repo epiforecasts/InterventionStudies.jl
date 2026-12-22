@@ -239,5 +239,5 @@ end
     @test_throws "\"other\"" estimate_effect(ClusterRiskRatio(), clustered)
     @test_throws "\"other\"" InterventionStudies.log_ratio_se(DesignEffectAttackRateRatio(), clustered)
     @test_throws "\"other\"" cox_loglikelihood(third)
-    @test_throws "\"Intervention\"" interval_cox_loglikelihood(interval)
+    @test_throws "\"Intervention\"" cox_interval_loglikelihood(interval)
 end

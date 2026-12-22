@@ -1,6 +1,6 @@
 # Conditional logistic regression
 
-For test-negative data in strata, such as sites, weeks or age bands, the odds of vaccination among test-positive over test-negative participants can be estimated within strata, with no parameter for the stratum itself. [`conditional_loglikelihood`](@ref) gives the exact conditional log-likelihood, the one that `survival::clogit(method = "exact")` maximises in R, as a function of the coefficient vector. Because the package supplies only the likelihood, any optimiser or sampler can use it. Each example below wraps its fit in a small estimator, which works with [`operating_characteristics`](@ref) like any other.
+For test-negative data in strata, such as sites, weeks or age bands, the odds of vaccination among test-positive over test-negative participants can be estimated within strata, with no parameter for the stratum itself. [`conditional_logistic_loglikelihood`](@ref) gives the exact conditional log-likelihood, the one that `survival::clogit(method = "exact")` maximises in R, as a function of the coefficient vector. Because the package supplies only the likelihood, any optimiser or sampler can use it. Each example below wraps its fit in a small estimator, which works with [`operating_characteristics`](@ref) like any other.
 
 The data have one row per tested participant, with the columns `vaccinated` and `test_positive`, a stratum column and any covariates. The first coefficient is the log odds ratio of vaccination, followed by one for each covariate, and efficacy is one minus the odds ratio. Because the function accepts any real element type, ForwardDiff.jl can differentiate it.
 
@@ -19,7 +19,7 @@ function matched_data(rng; strata = 30)
     table = person_table(simulate(vaccinated; n_initial = 10, rng))
     table.stratum = rand(rng, 1:strata, nrow(table))
     table.age = rand(rng, Normal(50, 15), nrow(table))
-    tests = test_negative_data(rng, table; other_illness = 0.005, stop = 100.0,
+    tests = test_negative_data(rng, table; other_illness = 0.005, end_of_follow_up = 100.0,
         exclude = :index, columns = (:stratum, :age))
     return match_test_negatives(rng, tests; strata = :stratum, ratio = 4)
 end
@@ -43,7 +43,7 @@ struct OptimConditionalLogistic <: AbstractEstimator
 end
 
 function InterventionStudies.estimate_effect(est::OptimConditionalLogistic, data; level = 0.95)
-    loglik = conditional_loglikelihood(data; strata = est.strata, covariates = est.covariates)
+    loglik = conditional_logistic_loglikelihood(data; strata = est.strata, covariates = est.covariates)
     negative(beta) = -loglik(beta)
     gradient!(g, beta) = ForwardDiff.gradient!(g, negative, beta)
     fit = optimize(negative, gradient!, zeros(length(est.covariates) + 1), BFGS())
@@ -73,7 +73,7 @@ end
 
 ## Bayesian fit with Wren.jl
 
-Wren.jl reads the likelihood from a method of `logdensityof`, which here belongs to a small wrapper around the function returned by `conditional_loglikelihood`. The model puts a normal prior with standard deviation 1 on each coefficient and adds the log-likelihood with `@addloglikelihood`. `nuts` samples it and uses Enzyme.jl to differentiate the likelihood. The estimator reports the posterior median of efficacy with a central credible interval.
+Wren.jl reads the likelihood from a method of `logdensityof`, which here belongs to a small wrapper around the function returned by `conditional_logistic_loglikelihood`. The model puts a normal prior with standard deviation 1 on each coefficient and adds the log-likelihood with `@addloglikelihood`. `nuts` samples it and uses Enzyme.jl to differentiate the likelihood. The estimator reports the posterior median of efficacy with a central credible interval.
 
 ```@example clogit
 using Wren, Enzyme
@@ -96,7 +96,7 @@ struct WrenConditionalLogistic <: AbstractEstimator
 end
 
 function InterventionStudies.estimate_effect(est::WrenConditionalLogistic, data; level = 0.95)
-    loglik = conditional_loglikelihood(data; strata = est.strata, covariates = est.covariates)
+    loglik = conditional_logistic_loglikelihood(data; strata = est.strata, covariates = est.covariates)
     model = clogit_model(ConditionalLogisticLikelihood(loglik), length(est.covariates) + 1)
     chain = nuts(est.rng, model, 1000; progress = false)
     efficacy = 1 .- exp.(vec(chain[@vn(beta[1])]))
