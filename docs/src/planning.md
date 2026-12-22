@@ -53,4 +53,4 @@ This gives 12 clusters in each arm. [`cluster_power`](@ref) does the reverse. Fo
 cases_needed(0.6; null_efficacy = 0.3)
 ```
 
-This gives 154 cases. [`group_sequential`](@ref) and [`stopping_distribution`](@ref) plan a trial that can end_of_follow_up early.
+This gives 154 cases. [`group_sequential`](@ref) and [`stopping_distribution`](@ref) plan a trial that can stop early.
