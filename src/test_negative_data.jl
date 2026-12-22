@@ -14,7 +14,7 @@ further columns of `table` to keep, such as the cluster of each person.
 
 `id` must hold a different, non-missing value for each person kept; without an `id` column the row number is used. `stop` must be finite unless illness always ends. A `RecurrentIllness` or `EpisodicIllness` at a positive rate needs a finite `stop`, as does a `DailyTesting` illness that never ends; the first is checked before anything is drawn, the second while the tests are drawn. `InfectionAtTest` needs infection and recovery times in `table`, finite for each person with an `event_time`.
 
-Each person draws from generators of their own, keyed by `id`.
+Each person draws from generators of their own, keyed by `id`. Runs from copies of `rng` then give everyone the same illnesses, whatever changes for other people.
 """
 function test_negative_data(
         rng::AbstractRNG, table; vaccinated::Symbol = :vaccinated,
