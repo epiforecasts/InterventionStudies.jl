@@ -182,7 +182,6 @@ end
     independent = DataFrame(cluster = repeat(1:k; inner = m), event = rand(rng, k * m) .< 0.2)
     @test intracluster_correlation(independent) ≈ 0 atol = 0.01
 
-    # Clusters of one person throw; a constant outcome gives NaN.
     @test_throws ArgumentError intracluster_correlation(
         DataFrame(cluster = 1:6, event = [true, false, true, false, false, true]))
     @test isnan(intracluster_correlation(DataFrame(cluster = [1, 1, 2, 2], event = falses(4))))
