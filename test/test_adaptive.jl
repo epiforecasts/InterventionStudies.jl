@@ -5,6 +5,24 @@ using StableRNGs
     @test_throws ArgumentError FixedAllocation(1.0)
     @test_throws ArgumentError AdaptiveTrial(enrolment_rate = 0, enrolment_end = 10)
 
+    @test !(AdaptiveTrial <: AbstractDesign)
+    trial = AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10)
+    @test_throws MethodError AdaptiveTrial(FixedAllocation(), 7, -1.0, 5, 0, 1.0)
+    @test_throws ArgumentError trial_data([(; arm = :control)], trial)
+    @test_throws ArgumentError arm_counts([(; arm = :control)], trial, [1.0])
+    @test_throws ArgumentError InterventionStudies.allocation_unit(trial)
+    @test_throws ArgumentError InterventionStudies.assign(trial, StableRNG(1))
+    @test_throws ArgumentError InterventionStudies.analysis_data([(; arm = :control)], trial)
+    @test_throws ArgumentError InterventionStudies.group_sequential([(; arm = :control)], trial, nothing)
+    @test_throws ArgumentError InterventionStudies.permutation_test(
+        StableRNG(1), [(; arm = :control)], trial, nothing
+    )
+    @test_throws ArgumentError add_design(nothing, trial, nothing)
+    @test_throws MethodError IndividuallyRandomised(0.5, 0.0, Inf, 1.0)
+    @test_throws MethodError RSIHRAllocation((0.1, 0.9))
+    @test_throws ArgumentError RecurrentIllness(-1.0)
+    @test_throws ArgumentError ImmunisingIllness([0.1, NaN])
+
     rng = StableRNG(4)
     better = (cases = (intervention = 5, control = 30), person_time = (intervention = 1000.0, control = 1000.0))
     @test InterventionStudies.allocation_probability(ThompsonAllocation(), rng, better) == 0.9
