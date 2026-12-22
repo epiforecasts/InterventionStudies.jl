@@ -82,23 +82,25 @@ interval in both.
 function estimate_effect end
 
 """
-    estimate_effect(estimator::Union{AttackRateRatio, CumulativeHazardRatio, ScoreAttackRateRatio}, data; level = 0.95)
+    estimate_effect(estimator::AbstractEstimator, data; level = 0.95)
+
+The default method: the effect as one minus the ratio from
+[`log_ratio_se`](@ref), with a Wald interval at `level` on the log scale. The
+interval is `NaN` where the log ratio or its standard error is not finite.
+"""
+function estimate_effect(est::AbstractEstimator, data; level::Real = 0.95)
+    return _effect_interval(log_ratio_se(est, data)..., level)
+end
+
+"""
+    estimate_effect(estimator::ScoreAttackRateRatio, data; level = 0.95)
 
 Estimate efficacy from analysis data with the columns `arm` and `event`, as
 [`trial_data`](@ref) returns, by counting the cases and participants of each
 arm.
 """
-function estimate_effect(
-        est::Union{AttackRateRatio, CumulativeHazardRatio, ScoreAttackRateRatio}, data;
-        level::Real = 0.95
-    )
+function estimate_effect(est::ScoreAttackRateRatio, data; level::Real = 0.95)
     return estimate_effect(est, _data_counts(data); level)
-end
-
-function estimate_effect(
-        est::Union{AttackRateRatio, CumulativeHazardRatio}, c::ArmCounts; level::Real = 0.95
-    )
-    return _effect_interval(log_ratio_se(est, c)..., level)
 end
 
 function estimate_effect(::ScoreAttackRateRatio, c::ArmCounts; level::Real = 0.95)
@@ -197,17 +199,14 @@ function log_ratio_se(::CumulativeHazardRatio, c::ArmCounts)
     return (log_ratio, se)
 end
 
-function _effect_interval(log_ratio, se, level)
+function _effect_interval(log_ratio, se, level, distribution = Normal())
     0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
-    z = quantile(Normal(), (1 + level) / 2)
+    z = quantile(distribution, (1 + level) / 2)
     defined = isfinite(log_ratio) && isfinite(se)
     lower = defined ? 1 - exp(log_ratio + z * se) : NaN
     upper = defined ? 1 - exp(log_ratio - z * se) : NaN
     return (effect = 1 - exp(log_ratio), lower = lower, upper = upper)
 end
-
-estimate_effect(est::IncidenceRateRatio, data; level::Real = 0.95) =
-    _effect_interval(log_ratio_se(est, data)..., level)
 
 function log_ratio_se(est::IncidenceRateRatio, data)
     columns = Tables.columntable(data)

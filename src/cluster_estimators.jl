@@ -20,13 +20,7 @@ function estimate_effect(::ClusterRiskRatio, data; level::Real = 0.95)
     (k_v >= 2 && k_c >= 2) ||
         throw(ArgumentError("each arm needs at least two clusters"))
     log_ratio, se = _cluster_log_ratio_se(intervention, control)
-    t = quantile(TDist(k_v + k_c - 2), (1 + level) / 2)
-    defined = isfinite(log_ratio) && isfinite(se)
-    return (
-        effect = 1 - exp(log_ratio),
-        lower = defined ? 1 - exp(log_ratio + t * se) : NaN,
-        upper = defined ? 1 - exp(log_ratio - t * se) : NaN,
-    )
+    return _effect_interval(log_ratio, se, level, TDist(k_v + k_c - 2))
 end
 
 # The Taylor-series standard error, for pooling with other strata. A stratum
@@ -83,9 +77,6 @@ The trial data need a `cluster` column, as [`trial_data`](@ref) gives for a
 each arm the correlation cannot be estimated, and the interval is `NaN`.
 """
 struct DesignEffectAttackRateRatio <: AbstractEstimator end
-
-estimate_effect(est::DesignEffectAttackRateRatio, data; level::Real = 0.95) =
-    _effect_interval(log_ratio_se(est, data)..., level)
 
 function log_ratio_se(::DesignEffectAttackRateRatio, data)
     columns = Tables.columntable(data)

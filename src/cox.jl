@@ -17,6 +17,14 @@ is at risk at times after `entry` up to its `time`. For a robust standard error
 that allows for correlated outcomes within a cluster, see
 [`cox_score_residuals`](@ref), and for a frailty shared within a cluster,
 [`cox_frailty_loglikelihood`](@ref).
+
+The trial data need the columns `arm`, `time` and `event`, as
+[`trial_data`](@ref) returns them, and any column the estimator names. When the
+intervention arm has no cases, the hazard ratio is zero and the effect 1. When
+the control arm has no cases, the effect is `-Inf`. The interval is `NaN` in
+both, as for [`AttackRateRatio`](@ref). All three are `NaN` when neither arm
+has cases. Cases at times when only one arm is at risk say nothing about the
+hazard ratio and count for neither arm here.
 """
 struct CoxHazardRatio <: AbstractEstimator
     strata::Union{Nothing, Symbol}
@@ -26,23 +34,6 @@ end
 CoxHazardRatio(;
     strata::Union{Nothing, Symbol} = nothing, entry::Union{Nothing, Symbol} = nothing
 ) = CoxHazardRatio(strata, entry)
-
-"""
-    estimate_effect(estimator::CoxHazardRatio, data; level = 0.95)
-
-Estimate efficacy from trial data with the columns `arm`, `time` and `event`,
-as [`trial_data`](@ref) returns them, and any column the estimator names.
-Returns a named tuple `(effect, lower, upper)`. When the intervention arm has no
-cases, the hazard ratio is zero and the effect 1. When the control arm has no
-cases, the effect is `-Inf`. The interval is `NaN` in both, as for
-[`AttackRateRatio`](@ref). All three are `NaN` when neither arm has cases.
-Cases at times when only one arm is at risk say nothing about the hazard ratio
-and count for neither arm here.
-"""
-function estimate_effect(est::CoxHazardRatio, data; level::Real = 0.95)
-    0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
-    return _effect_interval(log_ratio_se(est, data)..., level)
-end
 
 function log_ratio_se(est::CoxHazardRatio, data)
     columns, x, time, event, entry = _cox_columns(data, est.entry)

@@ -70,7 +70,7 @@ The result of a test comes from an `AbstractDiagnosticTest`: `CauseOfIllness`, p
 
 ## Estimators
 
-An estimator is a subtype of `AbstractEstimator` with a method of `estimate_effect(estimator, data; level = 0.95)`. It returns a named tuple `(effect, lower, upper)`: the effect as one minus a ratio, intervention over control, and its interval. With that method it works with `operating_characteristics`, `z_statistic` and `permutation_test`. With a method of `InterventionStudies.log_ratio_se(estimator, data)`, which returns the log of the ratio and its standard error, `InverseVarianceMeta` can also estimate it within strata and pool the estimates.
+An estimator is a subtype of `AbstractEstimator` with a method of `InterventionStudies.log_ratio_se(estimator, data)`, which returns the log of the ratio, intervention over control, and its standard error. That is all it needs: the default `estimate_effect(estimator, data; level = 0.95)` returns the named tuple `(effect, lower, upper)`, the effect as one minus the ratio with a Wald interval on the log scale. With it the estimator works with `operating_characteristics`, `z_statistic`, `permutation_test` and `InverseVarianceMeta`. An estimator whose interval is not of that form defines its own method of `estimate_effect` instead.
 
 ## Stopping rules
 

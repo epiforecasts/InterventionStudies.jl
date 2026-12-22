@@ -241,3 +241,19 @@ end
     @test_throws "\"other\"" cox_loglikelihood(third)
     @test_throws "\"Intervention\"" interval_cox_loglikelihood(interval)
 end
+
+struct FixedLogRatio <: AbstractEstimator
+    log_ratio::Float64
+    se::Float64
+end
+InterventionStudies.log_ratio_se(est::FixedLogRatio, data) = (est.log_ratio, est.se)
+
+@testset "an estimator with only log_ratio_se has a default estimate_effect" begin
+    r = estimate_effect(FixedLogRatio(log(0.4), 0.2), nothing; level = 0.9)
+    z = quantile(Normal(), 0.95)
+    @test r.effect ≈ 0.6
+    @test r.lower ≈ 1 - 0.4 * exp(z * 0.2)
+    @test r.upper ≈ 1 - 0.4 * exp(-z * 0.2)
+    @test isnan(estimate_effect(FixedLogRatio(log(0.4), Inf), nothing).lower)
+    @test_throws ArgumentError estimate_effect(FixedLogRatio(0.0, 1.0), nothing; level = 1)
+end
