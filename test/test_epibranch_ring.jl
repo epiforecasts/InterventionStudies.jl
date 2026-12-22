@@ -37,12 +37,20 @@ using Statistics
         @test enrolled.intervention_time .- enrolled.enrolment_time ≈
             ifelse.(enrolled.arm .== "intervention", 0.0, 21.0)
         data = trial_data(state, design; count_from = 0.0, count_until = 21.0)
-        push!(estimates, estimate_effect(AttackRateRatio(), arm_counts(data; outcome = :event)).effect)
+        push!(estimates, estimate_effect(AttackRateRatio(), arm_counts(data)).effect)
     end
     # Outbreaks that die out with a ring or two have no estimate.
     finite = filter(isfinite, estimates)
     @test length(finite) >= 10
     @test median(finite) ≈ efficacy atol = 0.05
+end
+
+@testset "add_design with rings needs an intervention builder" begin
+    outbreak = ModelSpec(BranchingProcess(Poisson(20.0), Exponential(10.0)))
+    iso = Isolation(; delay = 0.0, duration = Inf)
+    @test_throws ArgumentError add_design(outbreak, RingTrial(), iso)
+    @test_throws ArgumentError add_design(outbreak, RingTrial(), [iso])
+    @test add_design(outbreak, RingTrial(), when -> iso) isa ModelSpec
 end
 
 struct NamedRings <: AbstractDesign

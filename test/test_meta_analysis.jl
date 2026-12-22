@@ -98,3 +98,8 @@ InterventionStudies.estimate_effect(::IntervalOnly, data; level = 0.95) = (effec
     none = counts_data(1, 0, 50, 4, 50)
     @test all(isnan, estimate_effect(InverseVarianceMeta(CumulativeHazardRatio(); strata = :stratum), none))
 end
+
+@testset "score attack rate ratio cannot be pooled" begin
+    data = vcat(counts_data(1, 5, 50, 10, 50), counts_data(2, 4, 50, 9, 50))
+    @test_throws ArgumentError estimate_effect(InverseVarianceMeta(ScoreAttackRateRatio(); strata = :stratum), data)
+end

@@ -17,7 +17,8 @@ abstract type AbstractAllocationRule end
 The probability of allocating the next participants to the intervention arm
 under `rule`, given the `summary` of the trial so far that
 [`AbstractAllocationRule`](@ref) describes. A simulator of an adaptive trial
-calls it at each update of the allocation.
+calls it at each update of the allocation. The value must lie between 0 and 1;
+`simulate_trial` throws an `ArgumentError` for any other value, including `NaN`.
 """
 function allocation_probability end
 
@@ -290,7 +291,7 @@ Returns a named tuple. Its `data` are the trial data on calendar time, one row
 per participant, with the columns `arm`, `entry` (the day from which the
 participant's cases count), `time` (the day of their case or the end of
 their follow-up), `event` and `enrolment`, for `CoxHazardRatio(entry = :entry)` or
-[`arm_counts`](@ref) with `outcome = :event`. Its `allocation` holds the
+[`arm_counts`](@ref). Its `allocation` holds the
 probability of allocation to the intervention arm in force on each day from day
 0, and its `state` the simulation.
 """

@@ -18,14 +18,6 @@ Every [`AbstractOtherIllness`](@ref) defines this method.
 function other_illness_times end
 
 """
-    other_illness_count(illness, rng, person, vaccinated, start, stop) -> Integer
-
-Count the illnesses drawn by [`other_illness_times`](@ref).
-"""
-other_illness_count(illness, rng, person, vaccinated, start, stop) =
-    length(other_illness_times(illness, rng, person, vaccinated, start, stop))
-
-"""
     other_illness_episodes(illness, rng, person, vaccinated, start, stop) -> Vector
 
 Draw the illnesses of one person from the other causes of `illness` as
@@ -684,11 +676,11 @@ function one_test_per_person(
 end
 
 """
-    match_test_negatives(rng, data; stratum, ratio = 1, person = nothing,
+    match_test_negatives(rng, data; strata, ratio = 1, person = nothing,
                          time = nothing, test_positive = :test_positive)
 
 Pair each test-positive row of `data` with up to `ratio` test-negative rows of
-the same value of the column `stratum`, each test-negative used at most once.
+the same value of the column `strata`, each test-negative used at most once.
 Cases and test-negatives are taken in random order. A case without a
 test-negative is dropped, as are unused test-negatives. A case with fewer than
 `ratio` available keeps those it has.
@@ -701,7 +693,7 @@ matched sets, each listing its case first, and can serve as the strata of an
 estimator.
 """
 function match_test_negatives(
-        rng::AbstractRNG, data; stratum::Symbol, ratio::Integer = 1,
+        rng::AbstractRNG, data; strata::Symbol, ratio::Integer = 1,
         person::Union{Nothing, Symbol} = nothing,
         time::Union{Nothing, Symbol} = nothing,
         test_positive::Symbol = :test_positive
@@ -711,18 +703,18 @@ function match_test_negatives(
         throw(ArgumentError("person and time are given together or not at all"))
     columns = Tables.columns(data)
     positive = collect(Bool, Tables.getcolumn(columns, test_positive))
-    strata = Tables.getcolumn(columns, stratum)
+    stratum_of = Tables.getcolumn(columns, strata)
     ids = person === nothing ? nothing : Tables.getcolumn(columns, person)
     times = time === nothing ? nothing : Tables.getcolumn(columns, time)
 
     negatives = Dict{Any, Vector{Int}}()
     for i in findall(.!positive)
-        push!(get!(negatives, strata[i], Int[]), i)
+        push!(get!(negatives, stratum_of[i], Int[]), i)
     end
     rows, sets = Int[], Int[]
     set = 0
     for case in findall(positive)[randperm(rng, count(positive))]
-        pool = get(negatives, strata[case], Int[])
+        pool = get(negatives, stratum_of[case], Int[])
         eligible = findall(pool) do j
             ids === nothing || !isequal(ids[j], ids[case]) || !(times[case] > times[j])
         end

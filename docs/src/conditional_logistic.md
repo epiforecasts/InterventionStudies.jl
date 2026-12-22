@@ -21,7 +21,7 @@ function matched_data(rng; strata = 30)
     table.age = rand(rng, Normal(50, 15), nrow(table))
     tests = test_negative_data(rng, table; other_illness = 0.005, stop = 100.0,
         exclude = :index, columns = (:stratum, :age))
-    return match_test_negatives(rng, tests; stratum = :stratum, ratio = 4)
+    return match_test_negatives(rng, tests; strata = :stratum, ratio = 4)
 end
 
 data = matched_data(StableRNG(1))

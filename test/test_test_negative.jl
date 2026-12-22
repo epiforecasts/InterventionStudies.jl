@@ -39,7 +39,7 @@ InterventionStudies.other_illness_episodes(::EndlessIllness, rng, person, vaccin
     @test_throws ArgumentError ImmunisingIllness([0.1, Inf])
     rng = StableRNG(7)
     illnesses(illness, start, stop) =
-        [InterventionStudies.other_illness_count(illness, rng, nothing, false, start, stop) for _ in 1:100_000]
+        [length(InterventionStudies.other_illness_times(illness, rng, nothing, false, start, stop)) for _ in 1:100_000]
 
     @test mean(illnesses(RecurrentIllness(0.02), 10.0, 60.0)) ≈ 1.0 atol = 0.01
     # The hazard of each day: illness only on days 2 and 4 to 5.
@@ -256,7 +256,7 @@ end
     )
     # Illnesses without duration start at rate 0.05 over 20 days.
     @test mean(
-        InterventionStudies.other_illness_count(EpisodicIllness(0.05, 0.0), rng, nothing, false, 10.0, 30.0)
+        length(InterventionStudies.other_illness_times(EpisodicIllness(0.05, 0.0), rng, nothing, false, 10.0, 30.0))
             for _ in 1:20_000
     ) ≈ 1.0 atol = 0.02
 
@@ -788,7 +788,7 @@ end
         test_positive = [true, true, true, false, false, false, false, false],
         age = ["a", "a", "b", "a", "a", "a", "b", "c"],
     )
-    m = match_test_negatives(rng, data; stratum = :age, ratio = 2)
+    m = match_test_negatives(rng, data; strata = :age, ratio = 2)
     # The case of stratum "b" has one test-negative, the two cases of "a" have three
     # to share, and "c" has no case.
     for g in groupby(m, :matched_set)
@@ -801,16 +801,16 @@ end
 
     # Cases without a test-negative of their stratum are dropped.
     lone = DataFrame(test_positive = [true, false], age = ["a", "b"])
-    @test nrow(match_test_negatives(rng, lone; stratum = :age)) == 0
+    @test nrow(match_test_negatives(rng, lone; strata = :age)) == 0
 
     # Each test-negative is used once.
     many = DataFrame(test_positive = vcat(fill(true, 5), fill(false, 3)), s = 1)
-    m = match_test_negatives(rng, many; stratum = :s)
+    m = match_test_negatives(rng, many; strata = :s)
     @test count(m.test_positive) == 3
     @test count(.!m.test_positive) == 3
 
-    @test_throws ArgumentError match_test_negatives(rng, many; stratum = :s, ratio = 0)
-    @test_throws ArgumentError match_test_negatives(rng, many; stratum = :s, person = :s)
+    @test_throws ArgumentError match_test_negatives(rng, many; strata = :s, ratio = 0)
+    @test_throws ArgumentError match_test_negatives(rng, many; strata = :s, person = :s)
 end
 
 @testset "match_test_negatives never pairs a negative with a later positive of the person" begin
@@ -822,21 +822,21 @@ end
         time = [2.0, 1.0, 3.0], s = 1,
     )
     for _ in 1:20
-        m = match_test_negatives(rng, data; stratum = :s, person = :person, time = :time)
+        m = match_test_negatives(rng, data; strata = :s, person = :person, time = :time)
         @test m.person == [1, 2]
     end
     # An earlier positive test can be paired with a later negative one.
     data.time = [1.0, 2.0, 3.0]
     seen = Set{Int}()
     for _ in 1:50
-        m = match_test_negatives(rng, data; stratum = :s, person = :person, time = :time)
+        m = match_test_negatives(rng, data; strata = :s, person = :person, time = :time)
         push!(seen, m.person[2])
     end
     @test seen == Set([1, 2])
     # With only the person's own earlier negative available, no match remains.
     only = data[1:2, :]
     only.time = [2.0, 1.0]
-    @test nrow(match_test_negatives(rng, only; stratum = :s, person = :person, time = :time)) == 0
+    @test nrow(match_test_negatives(rng, only; strata = :s, person = :person, time = :time)) == 0
 end
 
 @testset "MantelHaenszelOddsRatio against mantelhaen.test" begin

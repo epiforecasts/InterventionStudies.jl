@@ -47,6 +47,26 @@ each look.
 abstract type AbstractScoreBoundary end
 
 """
+    InterventionStudies.score_bounds(boundary::AbstractScoreBoundary, v)
+
+The interval `(lower, upper)` of the score statistic at information `v` inside
+which a test with `boundary` continues. An end of `-Inf` or `Inf` is a side
+without a boundary.
+"""
+function score_bounds end
+
+"""
+    InterventionStudies.conclusion(boundary::AbstractScoreBoundary, z::Real, v::Real)
+
+The conclusion of a test with `boundary` at a look with score statistic `z` and
+information `v`: `:lower` when `z <= lower`, `:upper` when `z >= upper`, with
+`(lower, upper)` from [`score_bounds`](@ref InterventionStudies.score_bounds),
+and otherwise `:continue`. It is `:continue` while `v` is not positive. There
+is a second method for [`AbstractSingleArmRule`](@ref).
+"""
+conclusion(boundary::AbstractScoreBoundary, z::Real, v::Real)
+
+"""
     TriangularTest(intercept, slope)
 
 The triangular test of Whitehead: a sequential test that stops with `:upper`,
@@ -142,15 +162,16 @@ end
 
 """
     stopping_distribution(boundary::AbstractScoreBoundary, information;
-                          effect = 0)
+                          log_odds_ratio = 0)
 
 The probability that a sequential test on the score scale stops at each look
 with each conclusion, for looks at the Fisher information `information`
-(increasing) and a true effect `effect` on the scale of the score. For the
-score of `score_statistics` that is the log odds ratio of a case, control over
-intervention, which is positive when the intervention protects. The score
-statistic is taken as normal with independent increments, of mean
-`effect * v` and variance `v` at information `v`. This holds closely for
+(increasing) and a true effect `log_odds_ratio` on the scale of the score. For
+the score of `score_statistics` that is the log odds ratio of a case, control
+over intervention, which is positive when the intervention protects (an
+efficacy of `e` is `log_odds_ratio = -log(1 - e)` for a rare outcome). The
+score statistic is taken as normal with independent increments, of mean
+`log_odds_ratio * v` and variance `v` at information `v`. This holds closely for
 large samples and effects that are not large.
 
 Returns a `DataFrame` with the columns `look`, `information`, `conclusion`
@@ -165,7 +186,7 @@ of the score statistic at each look (Armitage, McPherson and Rowe).
 """
 function stopping_distribution(
         boundary::AbstractScoreBoundary, information::AbstractVector{<:Real};
-        effect::Real = 0, grid::Integer = 2001
+        log_odds_ratio::Real = 0, grid::Integer = 2001
     )
     v = collect(Float64, information)
     (!isempty(v) && all(>(0), v) && issorted(v) && allunique(v)) ||
@@ -179,7 +200,7 @@ function stopping_distribution(
     nodes, weighted = [0.0], [1.0]
     for look in eachindex(v)
         step = v[look] - (look == 1 ? 0.0 : v[look - 1])
-        increment = Normal(effect * step, sqrt(step))
+        increment = Normal(log_odds_ratio * step, sqrt(step))
         lower, upper = score_bounds(boundary, v[look])
         upper = max(upper, lower)
         at_lower = sum(w * cdf(increment, lower - x) for (x, w) in zip(nodes, weighted))
@@ -188,7 +209,7 @@ function stopping_distribution(
         push!(out, (look, v[look], :upper, at_upper))
         # Beyond ten standard deviations from its mean the score statistic has
         # no mass worth integrating, which keeps the grid finite on an open side.
-        centre, spread = effect * v[look], 10 * sqrt(v[look])
+        centre, spread = log_odds_ratio * v[look], 10 * sqrt(v[look])
         from, to = max(lower, centre - spread), min(upper, centre + spread)
         if from < to
             new_nodes = collect(range(from, to; length = _grid_size(grid, to - from, v, look)))

@@ -18,6 +18,24 @@ at each size.
 abstract type AbstractSingleArmRule end
 
 """
+    InterventionStudies.conclusion(rule::AbstractSingleArmRule, successes::Integer, n::Integer)
+
+The conclusion of a single-arm trial with `rule` after `n` outcomes of which
+`successes` are successes: the `Symbol` the trial stops with, or `:continue`.
+There is a second method for [`AbstractScoreBoundary`](@ref).
+"""
+conclusion(rule::AbstractSingleArmRule, successes::Integer, n::Integer)
+
+"""
+    InterventionStudies.maximum_size(rule::AbstractSingleArmRule)
+
+The number of outcomes after which a trial with `rule` has always stopped. At
+that size [`conclusion`](@ref InterventionStudies.conclusion) never returns
+`:continue`.
+"""
+function maximum_size end
+
+"""
     StoppingLine(intercept, slope; from = 1)
 
 A straight stopping boundary of a single-arm trial: the number of successes

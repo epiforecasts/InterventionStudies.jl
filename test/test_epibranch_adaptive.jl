@@ -4,6 +4,11 @@ using Distributions
 using StableRNGs
 using Statistics
 
+struct BadAllocation <: AbstractAllocationRule
+    value::Float64
+end
+InterventionStudies.allocation_probability(r::BadAllocation, rng, s) = r.value
+
 @testset "adaptive trials under an external hazard" begin
     n = 20_000
     outbreak = ModelSpec(
@@ -71,6 +76,15 @@ using Statistics
     @test false_positives["fixed"][1] < 0.12
     @test false_positives["thompson"][1] > 0.4
     @test false_positives["thompson"][2] < 0.1
+
+    for bad in (NaN, -0.1, 1.1)
+        design = AdaptiveTrial(;
+            rule = BadAllocation(bad), interval = 7, enrolment_rate = 20, enrolment_end = 28
+        )
+        @test_throws ArgumentError simulate_trial(
+            StableRNG(1), external(6000), design, vaccine(0.5); end_of_follow_up = 60
+        )
+    end
 end
 
 # Final size of an SIR epidemic in which a share `immune` cannot be infected:
@@ -193,6 +207,24 @@ end
     @test maximum(length_of_follow_up) <= 30
     @test maximum(length_of_follow_up[.!data.event]) == 30
     @test sum(data.event) < sum(onset.data.event)
+end
+
+@testset "adaptive trials leave out people whose follow-up ends by their entry" begin
+    model = ModelSpec(
+        HouseholdProcess(
+            ones(Int, 2000), Exponential(1.0);
+            introductions = IntroductionHazard(rate = 0.005, until = 200.0)
+        );
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(5.0), terminal = true),
+        ]
+    )
+    design = AdaptiveTrial(; enrolment_rate = 20, enrolment_end = 30, count_from = 10)
+    vaccine(when) = MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6)
+    data = simulate_trial(StableRNG(2), model, design, vaccine; end_of_follow_up = 35).data
+    @test nrow(data) > 0
+    @test all(data.time .> data.entry)
+    @test estimate_effect(CoxHazardRatio(entry = :entry), data).effect isa Real
 end
 
 @testset "adaptive trials need a builder for the intervention" begin

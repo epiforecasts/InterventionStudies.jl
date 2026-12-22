@@ -8,6 +8,10 @@ clusters. With `by` naming a column, such as `:arm`, each group of clusters in
 that column has its own mean risk: the estimate then uses the variation of
 clusters around the mean of their group, adjusting for that covariate as
 Shoukri et al. do.
+
+Throws an `ArgumentError` with fewer than two clusters in a group or when every
+cluster has one person. The estimate is `NaN` when every person or no person
+is a case.
 """
 function intracluster_correlation(data; by::Union{Nothing, Symbol} = nothing)
     columns = Tables.columntable(data)
@@ -25,6 +29,7 @@ function intracluster_correlation(data; by::Union{Nothing, Symbol} = nothing)
     k, total = length(totals), sum(first, values(group_totals))
     df = k - length(group_totals)
     df >= 1 || throw(ArgumentError("at least two clusters are needed in a group"))
+    total > k || throw(ArgumentError("clusters of one person leave the correlation undefined"))
     between = within = squares = 0.0
     for ((g, _), (n, y)) in totals
         n_g, y_g = group_totals[g]
@@ -53,12 +58,23 @@ function cluster_sample_size(
         risk_control::Real, risk_intervention::Real; cluster_size::Real, icc::Real,
         alpha::Real = 0.05, power::Real = 0.8
     )
-    risk_control != risk_intervention ||
-        throw(ArgumentError("the risks must differ"))
+    _check_cluster_inputs(risk_control, risk_intervention, cluster_size, icc, alpha)
+    0 < power < 1 || throw(ArgumentError("power must be between 0 and 1"))
     z = quantile(Normal(), 1 - alpha / 2) + quantile(Normal(), power)
     variance = risk_control * (1 - risk_control) + risk_intervention * (1 - risk_intervention)
     individuals = z^2 * variance / (risk_control - risk_intervention)^2
     return ceil(Int, individuals / cluster_size * (1 + icc * (cluster_size - 1)))
+end
+
+function _check_cluster_inputs(risk_control, risk_intervention, cluster_size, icc, alpha)
+    0 <= risk_control <= 1 && 0 <= risk_intervention <= 1 ||
+        throw(ArgumentError("the risks must be between 0 and 1"))
+    risk_control != risk_intervention ||
+        throw(ArgumentError("the risks must differ"))
+    cluster_size >= 1 || throw(ArgumentError("cluster_size must be at least 1"))
+    0 <= icc <= 1 || throw(ArgumentError("icc must be between 0 and 1"))
+    0 < alpha < 1 || throw(ArgumentError("alpha must be between 0 and 1"))
+    return nothing
 end
 
 """
@@ -79,6 +95,7 @@ function cluster_power(
         risk_control::Real, risk_intervention::Real; clusters::Real, cluster_size::Real,
         icc::Real, alpha::Real = 0.05
     )
+    _check_cluster_inputs(risk_control, risk_intervention, cluster_size, icc, alpha)
     clusters > 0 || throw(ArgumentError("clusters must be positive"))
     variance = risk_control * (1 - risk_control) + risk_intervention * (1 - risk_intervention)
     people = clusters * cluster_size / (1 + icc * (cluster_size - 1))

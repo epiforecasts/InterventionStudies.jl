@@ -1,13 +1,13 @@
 # Fitting a model to a study
 
-[`CoxHazardRatio`](@ref) fits a Cox model with the arm as its only covariate. For anything more, such as a robust standard error, a frailty, a prior or infection times known only to an interval, the package provides the likelihood and this page fits it with Survival.jl, Optim.jl or Turing.jl. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref). [`operating_characteristics`](@ref) can then run it over many simulated trials.
+[`CoxHazardRatio`](@ref) fits a Cox model with the arm as its only covariate. For anything more, such as a robust standard error, a frailty, a prior or infection times known only to an interval, the package provides the likelihood. This page fits it with Survival.jl, Optim.jl or Wren.jl. Each fit is wrapped in a small estimator, a subtype of [`AbstractEstimator`](@ref) with a method of [`estimate_effect`](@ref). [`operating_characteristics`](@ref) can then run it over many simulated trials.
 
 ## A trial at four sites
 
 The trial below enrols 300 people at each of four sites, half of them into each arm. Each site has its own baseline hazard of infection, and the intervention reduces the hazard by 60%.
 
 ```@example fitting
-using InterventionStudies, DataFrames, Distributions, StableRNGs, Statistics
+using InterventionStudies, DataFrames, Distributions, Random, StableRNGs, Statistics
 
 function site_trial(rng; n_sites = 4, n_per_site = 300, efficacy = 0.6, follow_up = 30.0)
     data = DataFrame(site = Int[], arm = String[], time = Float64[], event = Bool[])
@@ -130,32 +130,46 @@ DataFrame(
 
 The robust interval is wider.
 
-## Bayesian inference with Turing.jl
+## Bayesian inference with Wren.jl
 
-The same likelihood enters a [Turing.jl](https://turinglang.org) model through `@addlogprob!`, with a prior on the log hazard ratio. The estimate is the posterior median of the efficacy, with a credible interval from the quantiles of the posterior.
+[Wren.jl](https://github.com/epiforecasts/Wren.jl) reads a likelihood from a method of `logdensityof`, defined here on a small wrapper around the function returned by [`cox_loglikelihood`](@ref). The model puts a prior on the log hazard ratio and adds the likelihood with `@addloglikelihood`. `nuts` samples it and differentiates the likelihood with Enzyme.jl. The estimate is the posterior median of the efficacy, with a credible interval from the quantiles of the posterior.
 
 ```@example fitting
-using Turing
+using Wren: Wren, @wren, @addloglikelihood, @vn, logdensityof, nuts
+using Enzyme
 
-@model function cox_model(loglik, prior)
+struct CoxLikelihood{F}
+    loglik::F
+end
+
+Wren.logdensityof(l::CoxLikelihood, beta) = l.loglik(beta)
+
+@wren function cox_model(likelihood, prior)
     beta ~ prior
-    Turing.@addlogprob! loglik(beta)
+    @addloglikelihood logdensityof(likelihood, beta)
 end
 
 struct BayesianCox{P <: UnivariateDistribution} <: AbstractEstimator
     strata::Symbol
     prior::P
+    rng::AbstractRNG
 end
 
 function InterventionStudies.estimate_effect(est::BayesianCox, data; level = 0.95)
     loglik = cox_loglikelihood(data; strata = est.strata)
-    chain = sample(cox_model(loglik, est.prior), NUTS(), 1000; progress = false)
-    efficacy = 1 .- exp.(vec(chain[:beta]))
+    chain = nuts(est.rng, cox_model(CoxLikelihood(loglik), est.prior), 1000; progress = false)
+    efficacy = 1 .- exp.(vec(chain[@vn(beta)]))
     tail = (1 - level) / 2
     return (effect = median(efficacy), lower = quantile(efficacy, tail), upper = quantile(efficacy, 1 - tail))
 end
 
-estimate_effect(BayesianCox(:site, Normal(0, 1)), data)
+estimate_effect(BayesianCox(:site, Normal(0, 1), StableRNG(4)), data)
+```
+
+The maximum likelihood fit agrees:
+
+```@example fitting
+estimate_effect(MaximumLikelihoodCox(:site), data)
 ```
 
 ## A frailty shared within a cluster
@@ -229,7 +243,7 @@ Both frailties widen the interval compared with the model without one. `cox_frai
 estimators = [
     "Survival.jl, no strata" => SurvivalCox(),
     "Optim.jl, strata" => MaximumLikelihoodCox(:site),
-    "Turing.jl, strata" => BayesianCox(:site, Normal(0, 1)),
+    "Wren.jl, strata" => BayesianCox(:site, Normal(0, 1), StableRNG(4)),
 ]
 results = DataFrame(
     [
@@ -253,35 +267,43 @@ loglik = interval_cox_loglikelihood(serology; strata = :site)
 loglik.n_masses
 ```
 
-In Turing.jl the masses get a prior of their own, here exponential with mean one, which is wide for the cumulative hazard of a ten-day interval.
+In Wren.jl the masses get a prior of their own, here exponential with mean one. That is wide for the cumulative hazard of a ten-day interval.
 
 ```@example fitting
-@model function interval_cox_model(loglik, prior)
+struct IntervalCoxLikelihood{F}
+    loglik::F
+end
+
+Wren.logdensityof(l::IntervalCoxLikelihood, beta, masses) = l.loglik(beta, masses)
+
+@wren function interval_cox_model(likelihood, prior, n_masses)
     beta ~ prior
-    masses ~ filldist(Exponential(1), loglik.n_masses)
-    Turing.@addlogprob! loglik(beta, masses)
+    masses ~ product_distribution(fill(Exponential(1), n_masses))
+    @addloglikelihood logdensityof(likelihood, beta, masses)
 end
 
 struct BayesianIntervalCox{P <: UnivariateDistribution} <: AbstractEstimator
     strata::Symbol
     prior::P
+    rng::AbstractRNG
 end
 
 function InterventionStudies.estimate_effect(est::BayesianIntervalCox, data; level = 0.95)
     loglik = interval_cox_loglikelihood(data; strata = est.strata)
-    chain = sample(interval_cox_model(loglik, est.prior), NUTS(), 1000; progress = false)
-    efficacy = 1 .- exp.(vec(chain[:beta]))
+    model = interval_cox_model(IntervalCoxLikelihood(loglik), est.prior, loglik.n_masses)
+    chain = nuts(est.rng, model, 1000; progress = false)
+    efficacy = 1 .- exp.(vec(chain[@vn(beta)]))
     tail = (1 - level) / 2
     return (effect = median(efficacy), lower = quantile(efficacy, tail), upper = quantile(efficacy, 1 - tail))
 end
 
-estimate_effect(BayesianIntervalCox(:site, Normal(0, 1)), serology)
+estimate_effect(BayesianIntervalCox(:site, Normal(0, 1), StableRNG(5)), serology)
 ```
 
 With the infection times known only to ten days, the estimate and its interval are close to those of the fit with exact times, `BayesianCox` above.
 
 ```@example fitting
-estimate_effect(BayesianCox(:site, Normal(0, 1)), data)
+estimate_effect(BayesianCox(:site, Normal(0, 1), StableRNG(4)), data)
 ```
 
 For a trial with many masses, as when each person has their own test times, [`InterventionStudies.loglikelihood_gradient!`](@ref) gives the gradient far faster than automatic differentiation can.

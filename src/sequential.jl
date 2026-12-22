@@ -120,18 +120,17 @@ end
 function _sequential(boundary, t, grid)
     bounds = zeros(length(t))
     crossed = zeros(length(t))
-    weights = _simpson_weights(grid)
     nodes, density = Float64[], Float64[]
     for k in eachindex(t)
         sd = sqrt(t[k] - (k == 1 ? 0.0 : t[k - 1]))
         crossing = k == 1 ? (c -> 2 * ccdf(Normal(), c / sd)) :
-            _crossing(nodes, weights .* density, sd)
+            _crossing(nodes, _simpson_weights(length(nodes)) .* density, sd)
         c = boundary(k, crossing)
         bounds[k] = c / sqrt(t[k])
         crossed[k] = crossing(c)
-        new_nodes = collect(range(-c, c; length = grid))
+        new_nodes = collect(range(-c, c; length = _grid_size(grid, 2c, t, k)))
         density = k == 1 ? pdf.(Normal(0, sd), new_nodes) :
-            _propagate(nodes, weights .* density, new_nodes, sd)
+            _propagate(nodes, _simpson_weights(length(nodes)) .* density, new_nodes, sd)
         nodes = new_nodes
     end
     return bounds, crossed
