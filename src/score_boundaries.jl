@@ -50,8 +50,8 @@ abstract type AbstractScoreBoundary end
     InterventionStudies.score_bounds(boundary::AbstractScoreBoundary, v)
 
 The interval `(lower, upper)` of the score statistic at information `v` inside
-which a test with `boundary` continues. A new boundary adds a method. An end of
-`-Inf` or `Inf` is a side without a boundary.
+which a test with `boundary` continues. An end of `-Inf` or `Inf` is a side
+without a boundary.
 """
 function score_bounds end
 
