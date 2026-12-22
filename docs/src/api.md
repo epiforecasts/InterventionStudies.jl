@@ -1,6 +1,6 @@
 # API reference
 
-The functions and types are grouped by task. Names the package does not export, such as `InterventionStudies.assign`, are for [extending the package](extending.md) and are called qualified.
+Names the package does not export are for [extending the package](extending.md) and are called qualified.
 
 ## Designs and study data
 

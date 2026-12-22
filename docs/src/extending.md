@@ -52,7 +52,7 @@ The EpiBranch.jl extension supports all three units. Its `intervention` is any E
 
 ## Other components
 
-Each of these is a subtype of the supertype named, with the methods listed. The docstrings of the supertype and of each method give the arguments and the return value, and `test/testutils/` has an example of each.
+Each is a subtype of the supertype named, with the methods listed. `test/testutils/` has an example of each.
 
 | Supertype | Methods to define | Example file |
 |---|---|---|
