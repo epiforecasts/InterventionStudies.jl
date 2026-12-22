@@ -386,6 +386,9 @@ end
 InterventionStudies.tests_positive(test::ImperfectTest, rng, person, cause, time) =
     cause && rand(rng) < test.sensitivity
 
+InterventionStudies.infection_start_column(::ImperfectTest) = nothing
+InterventionStudies.infection_end_column(::ImperfectTest) = nothing
+
 @testset "a test that detects current infection" begin
     rng = StableRNG(13)
     person = (infection_time = 4.0, recovery_time = 10.0)
@@ -523,6 +526,7 @@ function InterventionStudies.illness_tests(r::RecordedTiming, rng, person, illne
     return InterventionStudies.illness_tests(r.timing, rng, person, illnesses, seeks_care, stop)
 end
 
+InterventionStudies.infection_start_column(r::RecordedTiming) = InterventionStudies.infection_start_column(r.timing)
 InterventionStudies.infection_end_column(r::RecordedTiming) = InterventionStudies.infection_end_column(r.timing)
 
 @testset "the testing setting leaves each person's illnesses unchanged" begin
@@ -565,6 +569,7 @@ end
 # illness, and the same timing reading the end of infection from the table.
 struct SecondDay <: AbstractTestTiming end
 struct SecondDayToEnd <: AbstractTestTiming end
+struct NoStart <: AbstractTestTiming end
 
 function second_day_tests(rng, person, illnesses, seeks_care, stop)
     return [(o + 1, c) for (o, r, c) in illnesses if o + 1 < r && o + 1 <= stop && seeks_care(c)]
@@ -572,6 +577,8 @@ end
 
 InterventionStudies.illness_tests(::SecondDay, rng, person, illnesses, seeks_care, stop) =
     second_day_tests(rng, person, illnesses, seeks_care, stop)
+InterventionStudies.infection_start_column(::SecondDay) = nothing
+InterventionStudies.infection_start_column(::SecondDayToEnd) = nothing
 InterventionStudies.illness_tests(::SecondDayToEnd, rng, person, illnesses, seeks_care, stop) =
     second_day_tests(rng, person, illnesses, seeks_care, stop)
 InterventionStudies.infection_end_column(::SecondDayToEnd) = :recovery_time
@@ -611,6 +618,10 @@ InterventionStudies.illness_tests(u::Unforwarded, rng, person, ill, sc, stop) =
     InterventionStudies.illness_tests(u.inner, rng, person, ill, sc, stop)
 InterventionStudies.tests_positive(u::UnforwardedTest, rng, person, cause, time) =
     InterventionStudies.tests_positive(u.inner, rng, person, cause, time)
+for T in (Unforwarded, UnforwardedTest)
+    @eval InterventionStudies.infection_start_column(::$T) = nothing
+    @eval InterventionStudies.infection_end_column(::$T) = nothing
+end
 
 # Illness from other causes written outside the package with no end.
 struct NoEnd <: AbstractOtherIllness end
@@ -627,6 +638,7 @@ function InterventionStudies.tests_positive(::SinceInfection, rng, person, cause
 end
 
 InterventionStudies.infection_start_column(::SinceInfection) = :infection_time
+InterventionStudies.infection_end_column(::SinceInfection) = nothing
 
 @testset "timings and tests written outside the package read the infection" begin
     rng = StableRNG(16)
@@ -643,9 +655,14 @@ InterventionStudies.infection_start_column(::SinceInfection) = :infection_time
     @test_throws r"`recovery_time` as the end of infection.*not finite for 1 person" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDayToEnd()
     )
-    # Without the method, the end of the illness is unknown, and no second
-    # day of illness is known to come before it.
-    @test nrow(test_negative_data(rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDay())) == 0
+    # Without a method for `infection_end_column`, the study stops with an
+    # error that names the type and the method.
+    @test_throws r"SecondDay needs a method of `InterventionStudies.infection_end_column`" test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDay()
+    )
+    @test_throws r"NoStart needs a method of `InterventionStudies.infection_start_column`" test_negative_data(
+        rng, table; stop = 10.0, other_illness = 0.0, testing = NoStart()
+    )
 
     # A timing that wraps DailyTesting tests on the days of the illness it
     # passes on.

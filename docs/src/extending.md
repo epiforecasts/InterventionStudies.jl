@@ -63,9 +63,11 @@ Each is a subtype of the supertype named, with the methods listed. `test/testuti
 | [`AbstractSingleArmRule`](@ref) | `conclusion(rule, successes, n)`, `maximum_size(rule)` | `outside_single_arm_rule.jl` |
 | [`AbstractSpending`](@ref) | `alpha_spent(spending, t, alpha)` | `outside_spending.jl` |
 | [`AbstractOtherIllness`](@ref) | `other_illness_times(illness, rng, person, vaccinated, start, stop)`; for an illness that lasts also `other_illness_episodes` | `outside_illness.jl` |
-| [`AbstractTestTiming`](@ref) | `illness_tests(timing, rng, person, illnesses, seeks_care, stop)`; optionally `infection_start_column`, `infection_end_column` | `outside_timing.jl` |
-| [`AbstractDiagnosticTest`](@ref) | `tests_positive(test, rng, person, cause, time)`; optionally `infection_start_column`, `infection_end_column` | `outside_diagnostic_test.jl` |
+| [`AbstractTestTiming`](@ref) | `illness_tests(timing, rng, person, illnesses, seeks_care, stop)`; `infection_start_column(timing)` and `infection_end_column(timing)`, each returning a column name or `nothing` | `outside_timing.jl` |
+| [`AbstractDiagnosticTest`](@ref) | `tests_positive(test, rng, person, cause, time)`; `infection_start_column(test)` and `infection_end_column(test)`, each returning a column name or `nothing` | `outside_diagnostic_test.jl` |
 | [`AbstractCaseFinding`](@ref) | `find_case(method, rng, onset)`, `scheduled_visits(method)` | `outside_case_finding.jl` |
+
+A timing or diagnostic test without a method for `infection_start_column` or `infection_end_column` raises an `ArgumentError` that names the type and the method. A timing that does not read the start or end of an infection returns `nothing`, as `TestAtOnset` does.
 
 An allocation rule must return a probability between 0 and 1. `simulate_trial` throws an `ArgumentError` for any other value, including `NaN`, so check the value in the tests of a new rule.
 
