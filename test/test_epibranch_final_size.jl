@@ -38,7 +38,7 @@ end
         ratio, hazard = Float64[], Float64[]
         for seed in 1:80
             state = simulate(model; n_initial = 10, rng = StableRNG(seed))
-            c = arm_counts(linelist(state; infected_only = false); exclude = :index)
+            c = arm_counts(linelist(state; infected_only = false); outcome = :infected, exclude = :index)
             c.cases_control / c.n_control < 0.1 && continue
             push!(ratio, estimate_effect(AttackRateRatio(), c).effect)
             push!(hazard, estimate_effect(CumulativeHazardRatio(), c).effect)

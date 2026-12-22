@@ -93,8 +93,8 @@ with
 
 Between `upper` and `middle_upper`, and between `middle_lower` and `lower`,
 the trial continues. A trial that reaches `maximum` outcomes without meeting
-a line stops with `:middle`. This is the form of the phase II design of Cooper
-et al. (2015), related to the double triangular test.
+a line stops with `:middle`. This is the form of the phase II design of
+[Cooper2015](@citet), related to the double triangular test.
 """
 struct ThreeConclusionRule <: AbstractSingleArmRule
     upper::StoppingLine

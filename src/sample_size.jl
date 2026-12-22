@@ -51,7 +51,7 @@ Clusters needed in each arm to detect a difference between the risks of a case
 in the two arms, `risk_control` and `risk_intervention`, with a two-sided test at
 level `alpha`: the sample size for comparing two proportions, divided by the
 cluster size and multiplied by the design effect `1 + icc (cluster_size - 1)`.
-This is the calculation of Hitchings, Grais and Lipsitch (2017) for ring
+This is the calculation of [Hitchings2017](@citet) for ring
 trials. Rounded up to a whole number of clusters.
 """
 function cluster_sample_size(

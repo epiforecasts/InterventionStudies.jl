@@ -83,7 +83,7 @@ estimate_effect(MaximumLikelihoodCox(:site), data)
 
 ## A robust standard error for clusters
 
-When people in the same ring or community have correlated outcomes, the model-based standard error is too small. [`cox_score_residuals`](@ref) gives the score residuals of Lin and Wei summed within each cluster, as a function of the log hazard ratio. Their sandwich variance is the sum of the squared totals divided by the squared observed information.
+When people in the same ring or community have correlated outcomes, the model-based standard error is too small. [`cox_score_residuals`](@ref) gives the score residuals of [LinWei1989](@citet) summed within each cluster, as a function of the log hazard ratio. Their sandwich variance is the sum of the squared totals divided by the squared observed information.
 
 ```@example fitting
 struct RobustCox <: AbstractEstimator
@@ -176,7 +176,7 @@ estimate_effect(MaximumLikelihoodCox(:site), data)
 
 Instead of a robust standard error, a random effect for each cluster, a frailty, can model the correlation: each cluster multiplies the hazard by a frailty drawn from a law with mean one and a variance estimated from the data. [`cox_frailty_loglikelihood`](@ref) gives the log partial likelihood conditional on the log frailties, as a function `ℓ(beta, b)`, with one element of `b` for each cluster. [`log_normal_frailty_logpdf`](@ref) and [`gamma_frailty_logpdf`](@ref) give the log density of the log frailties under each law.
 
-For a given variance, Optim.jl finds the log hazard ratio and the log frailties that maximise the likelihood plus the log density of the frailties. The log likelihood with the frailties integrated out follows from that maximum: for a log-normal frailty it is the Laplace approximation (Ripatti and Palmgren, 2000), as in the R package coxme, and for a gamma frailty it is exact given the Breslow estimate of the baseline hazard (Therneau, Grambsch and Pankratz, 2003), as in `frailty` of the R package survival. A second search over the log variance maximises it. The standard error of the log hazard ratio comes from the information at the maximum for the best variance.
+For a given variance, Optim.jl finds the log hazard ratio and the log frailties that maximise the likelihood plus the log density of the frailties. The log likelihood with the frailties integrated out follows from that maximum: for a log-normal frailty it is the Laplace approximation [Ripatti2000](@cite), as in the R package coxme, and for a gamma frailty it is exact given the Breslow estimate of the baseline hazard [Therneau2003](@cite), as in `frailty` of the R package survival. A second search over the log variance maximises it. The standard error of the log hazard ratio comes from the information at the maximum for the best variance.
 
 ```@example fitting
 using LinearAlgebra: Symmetric, logdet

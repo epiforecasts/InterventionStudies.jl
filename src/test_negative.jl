@@ -75,8 +75,8 @@ _first_illness(hazard, rng) = _time_at(hazard, randexp(rng))
 Illness from other causes that can occur any number of times in the same
 person, at `hazard` per unit time. `hazard` is a constant rate, or the hazard
 of each day from day 0, element `d + 1` for the day from time `d` to `d + 1`,
-with no illness after the last day. Lewnard et al. (2018) assume illness of
-this kind at a constant rate.
+with no illness after the last day. [Lewnard2018](@citet) assume illness
+of this kind at a constant rate.
 """
 struct RecurrentIllness{H} <: AbstractOtherIllness
     hazard::H
@@ -100,9 +100,9 @@ end
 
 Illness from other causes that occurs at most once in each person, at
 `hazard` per unit time from time 0 until the first illness. The person is then
-immune. `hazard` is given as for [`RecurrentIllness`](@ref). Lewnard
-et al. (2018, Web Appendix 1) show that the test-negative estimate is the same
-as under recurrent illness.
+immune. `hazard` is given as for [`RecurrentIllness`](@ref). In their
+Web Appendix 1, [Lewnard2018](@citet) show that the test-negative estimate is
+the same as under recurrent illness.
 """
 struct ImmunisingIllness{H} <: AbstractOtherIllness
     hazard::H
