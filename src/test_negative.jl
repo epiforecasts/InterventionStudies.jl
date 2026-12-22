@@ -18,14 +18,6 @@ Every [`AbstractOtherIllness`](@ref) defines this method.
 function other_illness_times end
 
 """
-    other_illness_count(illness, rng, person, vaccinated, start, stop) -> Integer
-
-Count the illnesses drawn by [`other_illness_times`](@ref).
-"""
-other_illness_count(illness, rng, person, vaccinated, start, stop) =
-    length(other_illness_times(illness, rng, person, vaccinated, start, stop))
-
-"""
     other_illness_episodes(illness, rng, person, vaccinated, start, stop) -> Vector
 
 Draw the illnesses of one person from the other causes of `illness` as

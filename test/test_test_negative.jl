@@ -39,7 +39,7 @@ InterventionStudies.other_illness_episodes(::EndlessIllness, rng, person, vaccin
     @test_throws ArgumentError ImmunisingIllness([0.1, Inf])
     rng = StableRNG(7)
     illnesses(illness, start, stop) =
-        [InterventionStudies.other_illness_count(illness, rng, nothing, false, start, stop) for _ in 1:100_000]
+        [length(InterventionStudies.other_illness_times(illness, rng, nothing, false, start, stop)) for _ in 1:100_000]
 
     @test mean(illnesses(RecurrentIllness(0.02), 10.0, 60.0)) ≈ 1.0 atol = 0.01
     # The hazard of each day: illness only on days 2 and 4 to 5.
@@ -256,7 +256,7 @@ end
     )
     # Illnesses without duration start at rate 0.05 over 20 days.
     @test mean(
-        InterventionStudies.other_illness_count(EpisodicIllness(0.05, 0.0), rng, nothing, false, 10.0, 30.0)
+        length(InterventionStudies.other_illness_times(EpisodicIllness(0.05, 0.0), rng, nothing, false, 10.0, 30.0))
             for _ in 1:20_000
     ) ≈ 1.0 atol = 0.02
 
