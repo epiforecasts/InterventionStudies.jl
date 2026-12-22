@@ -84,9 +84,9 @@ end
 # passes it to its contacts, with the allocations of the rings it belongs to.
 # Tracing at depth two reaches contacts of contacts, so each person keeps the
 # allocations of the rings of their infector and of the infector of their
-# infector. The ring that enrols them is the one of the case whose detection
-# started the walk, `:trace_origin`, which is one of these. Whether they would
-# receive the intervention in each ring is drawn at the same time.
+# infector. They are enrolled in the ring of the case whose detection started
+# the walk, `:trace_origin`, which is one of these. Whether they would receive
+# the intervention in each ring is drawn at the same time.
 struct _RingAllocation{D} <: AbstractIntervention
     design::D
 end
