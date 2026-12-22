@@ -6,9 +6,8 @@ any form Tables.jl reads, with one row per person and the columns listed under
 [`person_table`](@ref), or a simulation from a simulator that defines
 `person_table`. From a simulation the cases that started the outbreak are left
 out, and `event` (default `:infection`) names the event that counts as a case.
-For a table, give the column with the event time by `event_time` instead: `event`
-raises an `ArgumentError`, and so does a table with `true` values in an `index`
-column unless `exclude` is set, for example to `:index`. `columns` names further
+For a table, `event` raises an `ArgumentError`, as does a table with `true`
+values in an `index` column unless `exclude` is set. `columns` names further
 columns to keep, read from the table or, for a simulation, from the table
 `person_table` builds with these columns added. The other keywords and the columns returned are
 those of the [`analysis_data`](@ref) method of the design.
@@ -27,8 +26,6 @@ function trial_data(
     return analysis_data(table, design; keep..., kwargs...)
 end
 
-# A study table has its event in a column, chosen by `event_time`, and its index
-# cases are left out by `exclude`; neither is done for it unless asked.
 function _check_study_table(table, event, exclude)
     event === nothing ||
         throw(ArgumentError("event applies to simulations only; for a table, name the column with the event time by event_time"))
