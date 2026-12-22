@@ -80,3 +80,47 @@ end
     @test allunique(design.units)
     @test all(id -> id in (ind.id for ind in state.individuals), design.units)
 end
+
+@testset "EpiBranch ring trial with tracing to depth two keeps one allocation per ring" begin
+    design = RingTrial(; control_intervention_delay = 21.0)
+    outbreak = ModelSpec(
+        BranchingProcess(Poisson(20.0), Exponential(10.0));
+        attributes = [
+            clinical_presentation(incubation_period = LogNormal(1.0, 0.4));
+            transmission_traits(susceptibility = 0.08)
+        ],
+        interventions = [
+            ContactTracing(;
+                probability = 1.0, delay = Exponential(1.0),
+                eligibility = OnSymptomOnset(), action = FlagOnly(), depth = 2
+            ),
+        ]
+    )
+    model = add_design(outbreak, design, when -> RingVaccination(; leaky_efficacy = 0.7, dose_delay = when))
+    state = simulate(model; max_cases = 400, rng = StableRNG(1))
+    table = person_table(state, design)
+    enrolled = table[.!ismissing.(table.arm), :]
+    @test all(length(unique(g.arm)) == 1 for g in groupby(enrolled, :cluster))
+    deeper = [
+        ind for ind in state.individuals
+            if is_traced(ind) && ind.state[:trace_origin] != ind.state[:traced_by]
+    ]
+    @test !isempty(deeper)
+    @test all(ind -> only(table.cluster[table.id .== ind.id]) == ind.state[:trace_origin], deeper)
+end
+
+@testset "add_design rejects ring trials with tracing deeper than two" begin
+    outbreak = ModelSpec(
+        BranchingProcess(Poisson(5.0), Exponential(10.0));
+        attributes = [clinical_presentation(incubation_period = LogNormal(1.0, 0.4))],
+        interventions = [
+            ContactTracing(;
+                probability = 1.0, delay = Exponential(1.0),
+                eligibility = OnSymptomOnset(), action = FlagOnly(), depth = 3
+            ),
+        ]
+    )
+    @test_throws ArgumentError add_design(
+        outbreak, RingTrial(), when -> RingVaccination(; leaky_efficacy = 0.7, dose_delay = when)
+    )
+end

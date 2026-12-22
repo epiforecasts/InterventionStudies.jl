@@ -1,0 +1,1 @@
+Ring trials with `ContactTracing(depth = 2)` put every member reached in one tracing walk in the ring, arm and `cluster` of the case whose detection started the walk, not in the ring of their infector. `add_design` with a ring design throws an `ArgumentError` when the model has a `ContactTracing` with `depth > 2`.
