@@ -179,10 +179,10 @@ _other_illness(illness::AbstractOtherIllness) = illness
 
 Supertype of the ways in which illness leads to tests in
 [`test_negative_data`](@ref). A new way subtypes it and adds a method of
-[`illness_tests`](@ref). A timing that wraps another one forwards
-[`infection_start_column`](@ref) and [`infection_end_column`](@ref) to it.
-Without them, the illness from the infection under study has no known end,
-and [`DailyTesting`](@ref) stops with an error.
+[`illness_tests`](@ref), [`infection_start_column`](@ref) and
+[`infection_end_column`](@ref), which return `nothing` for a timing that reads
+no such column. [`test_negative_data`](@ref) stops with an `ArgumentError` for
+a timing without them. A timing that wraps another one forwards both to it.
 """
 abstract type AbstractTestTiming end
 
@@ -402,9 +402,9 @@ Whether `test` is positive for one test of the person whose row is `person`,
 of illness from the infection under study if `cause` is `true` and from
 another cause otherwise, at `time`. `rng` is a generator of the person alone,
 for a test whose result is random, such as one that misses some infections.
-Every [`AbstractDiagnosticTest`](@ref) defines this method. A test that reads
-the start or end of infection from `person` also defines
-[`infection_start_column`](@ref) or [`infection_end_column`](@ref).
+Every [`AbstractDiagnosticTest`](@ref) defines this method, and also
+[`infection_start_column`](@ref) and [`infection_end_column`](@ref), which
+return `nothing` for a test that reads no such column.
 """
 function tests_positive end
 
