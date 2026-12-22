@@ -60,9 +60,10 @@ stratified by community.
 `table` is a study table in any form Tables.jl reads (see
 [`person_table`](@ref)). The keyword `arm` names the column with the arm of
 each person, and `event_time` the column with the time of the event that
-counts as a case, `missing` or `NaN` for people without one. Rows in neither
-the `"intervention"` nor the `"control"` arm are left out, and so are rows
-whose `exclude` column is `true`.
+counts as a case, `missing` or `NaN` for people without one. Rows with a `missing` or
+`"not_enrolled"` arm are left out, and so are rows whose `exclude` column is
+`true`. Any other label than `"intervention"` and `"control"` raises an
+`ArgumentError`.
 
 Follow-up starts `count_from` after the intervention arm receives the
 intervention, so that cases occurring before the intervention protects are not
@@ -99,10 +100,8 @@ function _trial_data(
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
-        label = Tables.getcolumn(row, arm)
-        ismissing(label) && continue
-        label = string(label)
-        label in ("intervention", "control") || continue
+        label = _arm_label(row, arm)
+        label === nothing && continue
         t = Tables.getcolumn(row, event_time)
         has_event = !ismissing(t) && !isnan(t)
         has_event && t < start && continue
@@ -179,10 +178,8 @@ function analysis_data(
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
-        label = Tables.getcolumn(row, arm)
-        ismissing(label) && continue
-        label = string(label)
-        label in ("intervention", "control") || continue
+        label = _arm_label(row, arm)
+        label === nothing && continue
         start = Tables.getcolumn(row, enrolment) + count_from
         stop = min(Tables.getcolumn(row, enrolment) + count_until, analysis_time)
         stop > start || continue

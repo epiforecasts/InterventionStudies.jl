@@ -26,7 +26,7 @@ person. `table` is any table that Tables.jl can read, such as a `DataFrame`.
 
 `arm` names the column holding each person's arm, and `outcome` the column
 that is `true` for a case. Arm values are compared as strings, so `:intervention`
-and `"intervention"` are the same arm. Rows in neither arm are left out. `exclude`
+and `"intervention"` are the same arm. Rows with a `missing` or `"not_enrolled"` arm are left out, and any other label raises an `ArgumentError`. `exclude`
 names a column whose `true` rows are left out, such as the index cases that
 started the outbreak; a `missing` value there keeps the row.
 """
@@ -40,9 +40,8 @@ function arm_counts(
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
-        label = Tables.getcolumn(row, arm)
-        ismissing(label) && continue
-        label = string(label)
+        label = _arm_label(row, arm, (intervention_label, control_label))
+        label === nothing && continue
         case = Tables.getcolumn(row, outcome) === true
         if label == intervention_label
             counts[1] += case
@@ -187,11 +186,18 @@ function _data_counts(data)
     return arm_counts(data)
 end
 
-function _arm_label(row, arm)
+function _arm_label(row, arm, expected = ("intervention", "control"))
     label = Tables.getcolumn(row, arm)
     ismissing(label) && return nothing
     label = string(label)
-    return label in ("intervention", "control") ? label : nothing
+    label == "not_enrolled" && return nothing
+    label in expected && return label
+    throw(
+        ArgumentError(
+            "unexpected arm label " * repr(label) * "; expected " *
+                join(repr.(expected), " or ") * ", \"not_enrolled\" or missing"
+        )
+    )
 end
 
 struct _CountKeys
