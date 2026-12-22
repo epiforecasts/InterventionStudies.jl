@@ -655,8 +655,8 @@ InterventionStudies.infection_end_column(::SinceInfection) = nothing
     @test_throws r"`recovery_time` as the end of infection.*not finite for 1 person" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDayToEnd()
     )
-    # Without a method for `infection_end_column`, the study stops with an
-    # error that names the type and the method.
+    # A timing without a method for `infection_end_column` stops the study
+    # with an error naming the type and the method.
     @test_throws r"SecondDay needs a method of `InterventionStudies.infection_end_column`" test_negative_data(
         rng, table; stop = 10.0, other_illness = 0.0, testing = SecondDay()
     )
