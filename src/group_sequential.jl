@@ -67,7 +67,7 @@ negative when the intervention protects. The default is the log ratio over its s
 [`log_ratio_se`](@ref). It is `NaN` when neither arm has cases, and an
 `ArgumentError` when an arm has cases but the statistic is undefined, as for an
 arm without cases under [`AttackRateRatio`](@ref). [`ScoreAttackRateRatio`](@ref)
-uses its score statistic, which is defined when an arm has no cases.
+uses its score statistic, defined even when an arm has no cases.
 [`ClusterRiskRatio`](@ref) converts its t statistic to the z-value with the same
 p-value.
 """
