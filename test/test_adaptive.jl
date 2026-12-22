@@ -115,3 +115,15 @@ using StableRNGs
     @test s.person_time == (intervention = 5.0, control = 4.0)
     @test_throws ArgumentError AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10, count_from = 5, follow_up = 5)
 end
+
+@testset "adaptive_summary counts a case on the day of the update" begin
+    design = AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10)
+    s = adaptive_summary([true, false], [0.0, 0.0], [10.0, 11.0], 10, design)
+    @test s.cases == (intervention = 1, control = 0)
+    @test s.participants == (intervention = 1, control = 1)
+    @test s.person_time == (intervention = 10.0, control = 10.0)
+
+    # A case on the last day of follow-up counts too.
+    limited = AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10, follow_up = 5)
+    @test adaptive_summary([true], [2.0], [7.0], 10, limited).cases == (intervention = 1, control = 0)
+end

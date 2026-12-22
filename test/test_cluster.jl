@@ -433,3 +433,16 @@ end
         @test share ≈ 0.2 atol = 0.005
     end
 end
+
+@testset "AllocatedClusters gives the intervention to a share of each cluster equal to coverage" begin
+    allocation = Dict("a" => (arm = :intervention, intervention_time = 0.0))
+    rng = StableRNG(4)
+    draws(coverage) = mean(
+        InterventionStudies.receives_intervention(
+                AllocatedClusters(; allocation, coverage), allocation["a"], rng
+            ) for _ in 1:20_000
+    )
+    @test draws(0.3) ≈ 0.3 atol = 0.02
+    @test draws(0.8) ≈ 0.8 atol = 0.02
+    @test draws(1.0) == 1.0
+end
