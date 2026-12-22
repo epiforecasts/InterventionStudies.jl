@@ -24,8 +24,8 @@ InterventionStudies.scheduled_visits(::Serology) = 1
         # The infections are not under the name `arm_counts` reads by default.
         missed = find_cases(StableRNG(1), data, SymptomReports(sensitivity = 0, specificity = 1))
         @test_throws Exception arm_counts(missed)
-        @test arm_counts(missed; outcome = :event).cases_intervention == 0
-        @test arm_counts(missed; outcome = :event).cases_control == 0
+        @test arm_counts(missed).cases_intervention == 0
+        @test arm_counts(missed).cases_control == 0
         @test perfect.visits == zeros(Int, 4)
         @test perfect.arm == data.arm
         @test perfect.cluster == data.cluster

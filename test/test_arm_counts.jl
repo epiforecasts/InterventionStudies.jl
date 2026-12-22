@@ -42,7 +42,7 @@ end
     table.event_time[4:5] .= 10.0
     table.excluded[4:5] .= false
     reference(design; kwargs...) = [
-        arm_counts(trial_data(table, design; analysis_time = t, kwargs...); outcome = :event)
+        arm_counts(trial_data(table, design; analysis_time = t, kwargs...))
             for t in times
     ]
     for (design, kwargs) in (
@@ -102,7 +102,7 @@ end
             (SteppedWedge(steps = 2, step_length = 5.0), (; end_of_follow_up = 20.0, columns = (:label,))),
         )
         reference = [
-            arm_counts(trial_data(table, design; analysis_time = t, kwargs...); outcome = :event)
+            arm_counts(trial_data(table, design; analysis_time = t, kwargs...))
                 for t in times
         ]
         @test arm_counts(table, design, times; kwargs...) == reference

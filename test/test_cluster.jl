@@ -54,7 +54,7 @@ end
         )
         r = estimate_effect(ClusterRiskRatio(), data)
         covered += r.lower <= efficacy <= r.upper
-        c = arm_counts(data; outcome = :event)
+        c = arm_counts(data)
         a = estimate_effect(AttackRateRatio(), c)
         naive += a.lower <= efficacy <= a.upper
     end

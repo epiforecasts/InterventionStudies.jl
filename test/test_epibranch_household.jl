@@ -29,7 +29,7 @@ using Statistics
     risk(arm) = mean(data.event[data.arm .== arm])
     p = beta / (beta + gamma)
     @test risk("control") ≈ p atol = 4 * sqrt(p * (1 - p) / (households / 2))
-    estimate = estimate_effect(AttackRateRatio(), arm_counts(data; outcome = :event))
+    estimate = estimate_effect(AttackRateRatio(), arm_counts(data))
     @test estimate.lower < efficacy < estimate.upper
 end
 
