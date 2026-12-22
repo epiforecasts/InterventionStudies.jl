@@ -26,9 +26,10 @@ person. `table` is any table that Tables.jl can read, such as a `DataFrame`.
 
 `arm` names the column holding each person's arm, and `outcome` the column
 that is `true` for a case. Arm values are compared as strings, so `:intervention`
-and `"intervention"` are the same arm. Rows with a `missing` or `"not_enrolled"` arm are left out, and any other label raises an `ArgumentError`. `exclude`
-names a column whose `true` rows are left out, such as the index cases that
-started the outbreak; a `missing` value there keeps the row.
+and `"intervention"` are the same arm. Rows with a `missing` or `"not_enrolled"`
+arm are left out, and any other label raises an `ArgumentError`. `exclude` names
+a column whose `true` rows are left out, such as the index cases that started the
+outbreak; a `missing` value there keeps the row.
 """
 function arm_counts(
         table; arm::Symbol = :arm, outcome::Symbol = :event,
