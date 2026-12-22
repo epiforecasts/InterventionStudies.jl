@@ -540,7 +540,7 @@ _columns(names...) = unique!(Symbol[name for name in names if name !== nothing])
 
 _people(n) = n == 1 ? "1 person" : "$n people"
 
-_care_seeking(p::Real, _) =(0 <= p <= 1) ? ((_, _, _) -> p) :
+_care_seeking(p::Real, _) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
 function _care_seeking(f, row)
     hasmethod(f, Tuple{Bool, Bool, row}) && return f
