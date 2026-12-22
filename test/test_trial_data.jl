@@ -120,3 +120,31 @@ end
         @test b.arm === :not_enrolled || b == a
     end
 end
+
+@testset "trial_data on a table checks event and index" begin
+    people = DataFrame(
+        arm = ["intervention", "intervention", "control", "control"],
+        index = [true, false, true, false],
+        event_time = [0.0, NaN, 0.0, 2.0], onset_time = [1.0, NaN, 1.0, NaN]
+    )
+    design = IndividuallyRandomised()
+    @test_throws ArgumentError trial_data(people, design; event = :onset, end_of_follow_up = 10.0, exclude = :index)
+    err = try
+        trial_data(people, design; end_of_follow_up = 10.0)
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("exclude = :index", err.msg)
+    @test_throws ArgumentError arm_counts(people, design, [5.0]; end_of_follow_up = 10.0)
+    @test_throws ArgumentError arm_counts(people, design, [5.0]; event = :onset, end_of_follow_up = 10.0, exclude = :index)
+    data = trial_data(people, design; end_of_follow_up = 10.0, exclude = :index)
+    @test nrow(data) == 2
+    @test count(data.event) == 1
+    @test arm_counts(people, design, [5.0]; end_of_follow_up = 10.0, exclude = :index) ==
+        [ArmCounts(0, 1, 1, 1)]
+    noindex = select(people, Not(:index))
+    @test nrow(trial_data(noindex, design; end_of_follow_up = 10.0)) == 4
+    allfalse = transform(people, :index => (x -> falses(length(x))) => :index)
+    @test nrow(trial_data(allfalse, design; end_of_follow_up = 10.0)) == 4
+end
