@@ -325,12 +325,9 @@ struct CauseOfIllness <: AbstractDiagnosticTest end
 The column of the table that the timing or diagnostic test `x` reads as the
 start of infection, or `nothing` if it reads none. Every timing and
 diagnostic test defines it; without a method, [`test_negative_data`](@ref)
-raises an `ArgumentError`.
-[`test_negative_data`](@ref) stops with an error when the column is absent,
-or when it is `missing` or `NaN` for any person with an `event_time`. A
-timing or test written outside the package that reads the start of
-infection defines this method, so that a person without one stops the study
-with an error. [`InfectionAtTest`](@ref) defines it.
+raises an `ArgumentError`. [`test_negative_data`](@ref) stops with an error
+when the column is absent, or when it is `missing` or `NaN` for any person
+with an `event_time`.
 """
 function infection_start_column(x::Union{AbstractTestTiming, AbstractDiagnosticTest})
     throw(
@@ -350,15 +347,12 @@ infection_start_column(::CauseOfIllness) = nothing
 The column of the table that the timing or diagnostic test `x` reads as the
 end of infection, or `nothing` if it reads none. Every timing and
 diagnostic test defines it; without a method, [`test_negative_data`](@ref)
-raises an `ArgumentError`.
-[`test_negative_data`](@ref) stops with an error when the column is absent,
-or when it is not finite for any person with an `event_time` or a finite
-start of infection. For a timing, the illness from the infection under study
-that [`illness_tests`](@ref) receives ends at the time in this column, or at
-its onset if that time is earlier; without the column, its end is `NaN`.
-A timing or test written outside the package that reads the end of
-infection defines this method. [`DailyTesting`](@ref) and
-[`InfectionAtTest`](@ref) define it.
+raises an `ArgumentError`. [`test_negative_data`](@ref) stops with an error
+when the column is absent, or when it is not finite for any person with an
+`event_time` or a finite start of infection. For a timing, the illness from
+the infection under study that [`illness_tests`](@ref) receives ends at the
+time in this column, or at its onset if that time is earlier; without the
+column, its end is `NaN`.
 """
 function infection_end_column(x::Union{AbstractTestTiming, AbstractDiagnosticTest})
     throw(
