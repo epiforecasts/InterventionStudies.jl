@@ -50,7 +50,7 @@ function _record!(ind, design, allocation, rng)
 end
 
 function _allocation(unit::AbstractUnit, design)
-    throw(ArgumentError("the EpiBranch extension does not support the allocation unit $(typeof(unit)); it supports Individuals, Clusters and Rings"))
+    throw(ArgumentError("unsupported allocation unit $(typeof(unit)); supported: Individuals, Clusters, Rings"))
 end
 
 # Each person draws their own allocation as they are created. Under
