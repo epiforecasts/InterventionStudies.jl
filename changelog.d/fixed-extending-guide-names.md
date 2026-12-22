@@ -1,1 +1,1 @@
-The extending guide no longer names `simulate_site_trial` or a hazard-taking `simulate_trial` method, neither of which exists. The front page and README no longer list trials across several sites as a design, and describe `site_hazards` under planning instead.
+The extending guide no longer names `simulate_site_trial` or a hazard-taking `simulate_trial` method, but neither exists. The front page and README no longer list trials across several sites as a design. They describe `site_hazards` under planning instead.
