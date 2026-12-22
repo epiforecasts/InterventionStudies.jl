@@ -43,7 +43,7 @@ The table has the columns
 
 - `id`: the person;
 - `index`: `true` for the cases that started the outbreak and for arrivals from
-  `IntroducedCases`, which analyses leave out;
+  `IntroducedCases`, both of which analyses exclude;
 - `event_time`: the time of the event that counts as a case (infection by
   default, or the event named by `event`), `NaN` for people without one,
   including people whose infection was stopped before the event;
