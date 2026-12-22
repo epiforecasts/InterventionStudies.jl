@@ -1,1 +1,1 @@
-The extending guide no longer names `simulate_site_trial` and a hazard-taking `simulate_trial` method, which do not exist. The front page and README list the ranking of sites by forecast risk instead of trials across several sites.
+The extending guide no longer names `simulate_site_trial` or a hazard-taking `simulate_trial` method, neither of which exists. The front page and README now list the ranking of sites by forecast risk instead of trials across several sites.
