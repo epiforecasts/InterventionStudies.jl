@@ -39,7 +39,7 @@ end
     enrolled = .!table.index
     @test isequal(kept.symptomatic, table.symptomatic[enrolled])
     @test any(!ismissing, kept.symptomatic) && any(ismissing, kept.symptomatic)
-    # A name no one has is an error, not a column of missing values.
+    # A name that no one in the simulation has raises an error.
     @test_throws ArgumentError person_table(s, design; columns = (:sympomatic,))
     @test_throws ArgumentError trial_data(s, design; end_of_follow_up = 100.0, columns = (:sympomatic,))
     # A column person_table builds is kept as built, as from the table.
