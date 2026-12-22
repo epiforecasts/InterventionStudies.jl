@@ -1,0 +1,1 @@
+Added the page "Planning and analysing a study", with runnable examples of power by simulation with `operating_characteristics`, test-negative data with `test_negative_data`, and sample sizes with `cluster_sample_size` and `cases_needed`. The home page links to it, and the conditional logistic page builds its data with `test_negative_data` and `match_test_negatives`.

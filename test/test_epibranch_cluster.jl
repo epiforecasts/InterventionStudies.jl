@@ -112,6 +112,11 @@ end
     model = add_design(outbreak, design, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.5))
     state = simulate(model; initial_cases = [1, 21, 41, 61], rng = StableRNG(1))
     table = person_table(state, design)
+    again = AllocatedClusters(; cluster = :community, allocation = copy(allocation))
+    @test again !== design
+    @test hash(again) == hash(design)
+    @test again != AllocatedClusters(; cluster = :community, allocation = allocation, coverage = 0.5)
+    @test nrow(person_table(state, again)) == nrow(person_table(state, design))
     @test all(table.arm[table.cluster .<= 2] .== "intervention")
     @test all(table.arm[table.cluster .> 2] .== "control")
 end

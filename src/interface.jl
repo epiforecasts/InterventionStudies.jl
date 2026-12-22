@@ -70,7 +70,8 @@ function assign end
 
 Draw the allocation of the named `unit` of `design`: the value of the cluster
 attribute for [`Clusters`](@ref), the id of the person for
-[`Individuals`](@ref). The default calls `assign(design, rng)`.
+[`Individuals`](@ref), the id of the case a ring forms around for
+[`Rings`](@ref). The default calls `assign(design, rng)`.
 """
 assign(design, rng, unit) = assign(design, rng)
 

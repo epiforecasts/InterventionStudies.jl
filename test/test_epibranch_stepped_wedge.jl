@@ -74,3 +74,25 @@ end
     @test r0.z == 0
     @test r0.p_value == 1
 end
+
+@testset "person_table checks the design against the simulation" begin
+    outbreak = ModelSpec(
+        HomogeneousProcess(; transmission_rate = 2.0, population_size = 2000);
+        progression = [
+            Transition(:recovered; from = :infection, delay = Exponential(2.0), terminal = true),
+        ],
+        attributes = groups(20; key = :community)
+    )
+    wedge = SteppedWedge(steps = 4, first_step = 3.0, step_length = 3.0)
+    vaccinate(when) = MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6)
+    state = simulate(add_design(outbreak, wedge, vaccinate); n_initial = 20, rng = StableRNG(1))
+    @test_throws ArgumentError person_table(state, ClusterRandomised())
+    @test_throws ArgumentError trial_data(state, IndividuallyRandomised(); end_of_follow_up = 100.0)
+    @test_throws ArgumentError person_table(state, SteppedWedge(steps = 3, first_step = 3.0, step_length = 3.0))
+    @test nrow(person_table(state, SteppedWedge(steps = 4, first_step = 3.0, step_length = 3.0))) > 0
+    plain = simulate(outbreak; n_initial = 20, rng = StableRNG(1))
+    @test_throws ArgumentError person_table(plain, wedge)
+    @test_throws ArgumentError person_table(plain, RingTrial())
+    ringed = simulate(add_design(outbreak, IndividuallyRandomised(), vaccinate); n_initial = 20, rng = StableRNG(1))
+    @test_throws ArgumentError person_table(ringed, RingTrial())
+end

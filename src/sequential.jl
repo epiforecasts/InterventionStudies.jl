@@ -27,6 +27,13 @@ looks.
 """
 struct PocockSpending <: AbstractSpending end
 
+"""
+    InterventionStudies.alpha_spent(spending, t, alpha)
+
+The one-sided type I error that `spending`, an [`AbstractSpending`](@ref), has spent by information fraction `t` in `[0, 1]`, for a total one-sided type I error `alpha`. It rises from 0 at `t = 0` to `alpha` at `t = 1`.
+"""
+function alpha_spent end
+
 function alpha_spent(::OBrienFlemingSpending, t, alpha)
     return 2 - 2 * cdf(Normal(), quantile(Normal(), 1 - alpha / 2) / sqrt(t))
 end

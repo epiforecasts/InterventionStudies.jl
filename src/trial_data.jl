@@ -144,7 +144,7 @@ end
 """
     analysis_data(table, design::RingTrial; arm = :arm, event_time = :event_time,
                ring = :cluster, enrolment = :enrolment_time,
-               count_from = 10.0, count_until = Inf, analysis_time = Inf,
+               count_from = 10.0, count_until, analysis_time = Inf,
                exclude = nothing, columns = ())
 
 The analysis data of a ring trial, with one row per ring member and the
@@ -165,7 +165,7 @@ Ebola ça Suffit counted cases from day 10 after randomisation in both arms.
 function analysis_data(
         table, design::RingTrial; arm::Symbol = :arm, event_time::Symbol = :event_time,
         ring::Symbol = :cluster, enrolment::Symbol = :enrolment_time,
-        count_from::Real = 10.0, count_until::Real = Inf, analysis_time::Real = Inf,
+        count_from::Real = 10.0, count_until::Real, analysis_time::Real = Inf,
         exclude::Union{Nothing, Symbol} = nothing, columns = ()
     )
     count_from >= 0 || throw(ArgumentError("count_from must not be negative"))
