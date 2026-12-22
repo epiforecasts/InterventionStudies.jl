@@ -29,9 +29,9 @@ conclusion(rule::AbstractSingleArmRule, successes::Integer, n::Integer)
 """
     InterventionStudies.maximum_size(rule::AbstractSingleArmRule)
 
-The number of outcomes by which a trial with `rule` has always stopped. At that
-size [`conclusion`](@ref InterventionStudies.conclusion)
-does not return `:continue`.
+The number of outcomes after which a trial with `rule` has always stopped. At
+that size [`conclusion`](@ref InterventionStudies.conclusion) never returns
+`:continue`.
 """
 function maximum_size end
 
