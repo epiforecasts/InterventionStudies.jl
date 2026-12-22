@@ -101,7 +101,6 @@ end
     table = person_table(state, design)
     enrolled = table[.!ismissing.(table.arm), :]
     @test all(length(unique(g.arm)) == 1 for g in groupby(enrolled, :cluster))
-    # Contacts of contacts sit in the ring of the case that started the walk.
     deeper = [
         ind for ind in state.individuals
             if is_traced(ind) && ind.state[:trace_origin] != ind.state[:traced_by]

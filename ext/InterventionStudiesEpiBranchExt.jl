@@ -15,7 +15,13 @@ function InterventionStudies.add_design(model::ModelSpec, design::AbstractDesign
     if unit isa Rings && (intervention isa AbstractIntervention || intervention isa AbstractVector)
         throw(ArgumentError("a ring design needs an intervention built from the intervention time, `when -> ...`"))
     end
-    unit isa Rings && _check_ring_depth(model)
+    if unit isa Rings
+        for iv in EpiBranch.interventions(model)
+            iv isa EpiBranch.ContactTracing && iv.depth > _RING_DEPTH && throw(
+                ArgumentError("ring trials support tracing to depth $_RING_DEPTH at most, got depth $(iv.depth)")
+            )
+        end
+    end
     attributes, allocation = _allocation(unit, design)
     return ModelSpec(
         model;
@@ -86,17 +92,6 @@ struct _RingAllocation{D} <: AbstractIntervention
 end
 
 const _RING_DEPTH = 2
-
-function _check_ring_depth(model)
-    for iv in EpiBranch.interventions(model)
-        iv isa EpiBranch.ContactTracing && iv.depth > _RING_DEPTH && throw(
-            ArgumentError(
-                "ring trials support tracing to depth $_RING_DEPTH at most, got depth $(iv.depth)"
-            )
-        )
-    end
-    return nothing
-end
 
 function EpiBranch.trace_contacts!(r::_RingAllocation, state, infector, contacts)
     # The rings the infector passes on: its own first, then those it belongs to.
