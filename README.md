@@ -2,7 +2,7 @@
 
 InterventionStudies.jl analyses trials and observational studies of interventions against infectious diseases, and measures the bias, interval coverage and power of an analysis over many outbreaks simulated with the study in place.
 
-- The designs are individually and cluster-randomised trials, ring, stepped-wedge and adaptive trials, trials across several sites, test-negative studies, cohort studies of tested cases and case-ascertained household studies.
+- The designs are individually and cluster-randomised trials, ring, stepped-wedge and adaptive trials, the ranking of sites by forecast risk, test-negative studies, cohort studies of tested cases and case-ascertained household studies.
 - The analyses include ratios of attack rates and of cumulative hazards, Cox models with strata, cluster-level and test-negative estimators, and permutation tests.
 - For planning a study there are group-sequential stopping boundaries, sequential tests on the score scale, stopping rules for single-arm trials and cluster sample sizes.
 - [EpiBranch.jl](https://github.com/epiforecasts/EpiBranch.jl) builds a design into its model directly. Any other model can supply a table with one row per person. New simulators, designs and estimators can be written outside the package, as [the extending guide](docs/src/extending.md) describes.
