@@ -70,4 +70,3 @@ function tests_positive(test::InfectionAtTest, rng::AbstractRNG, person, cause::
     )
     return _ill_at((from, until, nothing), time)
 end
-

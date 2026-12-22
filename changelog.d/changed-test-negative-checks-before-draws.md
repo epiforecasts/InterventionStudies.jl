@@ -1,0 +1,1 @@
+`test_negative_data` checks the table, `columns`, `id`, the infection columns and an infinite `stop` before its first random draw, so a study it refuses no longer advances `rng`. The illnesses given to `illness_tests` are named tuples `(onset, recovery, cause)` that still destructure by position.
