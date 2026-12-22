@@ -977,8 +977,6 @@ end
     table = DataFrame(vaccinated = [true, false, true])
     tests = DataFrame(person = [1, 2, 3], time = [2.0, prevfloat(2.0), 10.0], test_positive = true)
     data = cohort_data(table, tests; start = 2.0, stop = 10.0)
-    # A positive test at `start` is a case at time 0, one just before is not in the cohort,
-    # and one at `stop` counts.
     @test data.event == [true, true]
     @test data.time == [0.0, 8.0]
     @test data.arm == ["intervention", "intervention"]
@@ -990,8 +988,6 @@ end
     tests(event_time) = test_negative_data(
         StableRNG(11), table(event_time); stop = 30.0, other_illness = 0.1, care_seeking = 0.5
     )
-    # Whether illness from another cause leads to a test does not depend on
-    # whether the person also has the infection under study.
     infected, uninfected = tests(10.0), tests(NaN)
     negatives = infected[.!infected.test_positive, [:person, :time]]
     @test negatives == uninfected[:, [:person, :time]]

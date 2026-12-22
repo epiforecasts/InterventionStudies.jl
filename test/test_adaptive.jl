@@ -123,7 +123,6 @@ end
     @test s.participants == (intervention = 1, control = 1)
     @test s.person_time == (intervention = 10.0, control = 10.0)
 
-    # A case on the last day of follow-up counts too.
     limited = AdaptiveTrial(enrolment_rate = 1, enrolment_end = 10, follow_up = 5)
     @test adaptive_summary([true], [2.0], [7.0], 10, limited).cases == (intervention = 1, control = 0)
 end

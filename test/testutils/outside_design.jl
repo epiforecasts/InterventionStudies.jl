@@ -23,10 +23,7 @@ InterventionStudies.analysis_data(table, d::CoverageTrial; kwargs...) =
     table, ClusterRandomised(; cluster = d.cluster, intervention_time = d.time); kwargs...
 )
 
-# A cluster-randomised design with an analysis of its own, which reads the
-# keywords the package passes: `columns`, `analysis_time` and `cluster`. The
-# intervention arm receives the intervention at the start, the control arm
-# never does.
+# A cluster-randomised design with an `analysis_data` of its own.
 struct ClusterVersusNone <: AbstractDesign end
 
 InterventionStudies.allocation_unit(::ClusterVersusNone) = Clusters(:cluster)
@@ -53,7 +50,6 @@ function InterventionStudies.analysis_data(
     )
 end
 
-# A unit of allocation that no simulator here knows.
 struct Couples <: AbstractUnit end
 struct CouplesTrial <: AbstractDesign end
 InterventionStudies.allocation_unit(::CouplesTrial) = Couples()

@@ -260,7 +260,6 @@ end
         @test result.looks.events == reference.looks.events
         @test result.looks.z ≈ reference.looks.z
         @test result.rejected == reference.rejected
-        # The events at each look are those seen by its analysis time.
         @test result.looks.events == [count(table.event_time .<= t) for t in result.looks.time]
         @test result.rejected
         @test result.estimate.effect ≈ 0.6 atol = 0.15
@@ -274,7 +273,6 @@ end
         result = test(design, 1)
         @test result == test(built_in, 1)
         @test result.p_value <= 0.05
-        # With no effect the allocation says nothing about the cases.
         null = OutsideScope.simulate_study(StableRNG(5), add_design(model, design, 0.0))
         null_table = person_table(null, design; columns = (:age_group,))
         @test permutation_test(
@@ -295,7 +293,6 @@ end
         @test :age_group ∉ propertynames(person_table(run, design))
         data = trial_data(run, design; end_of_follow_up = 60.0, columns = (:age_group,))
         @test data.age_group == mod.(1:(100 * 30), 3)
-        # A column the table has is kept as built.
         @test person_table(run, design; columns = (:cluster,)).cluster == run.columns.cluster
         @test_throws ArgumentError person_table(run, design; columns = (:ward,))
         @test_throws ArgumentError trial_data(run, design; end_of_follow_up = 60.0, columns = (:ward,))
@@ -310,7 +307,6 @@ end
             @test count(table.index) == model.clusters
             @test all(table.index[1:model.cluster_size:end])
             data = trial_data(run, design; count_until = 20.0, columns = (:age_group,))
-            # The case each ring forms around is not a participant.
             @test nrow(data) <= model.clusters * (model.cluster_size - 1)
             @test all(length(unique(g.arm)) == 1 for g in groupby(data, :cluster))
             @test length(unique(data.cluster)) == model.clusters
@@ -318,7 +314,6 @@ end
         end
         @test median(estimates) ≈ efficacy atol = 0.05
         run = OutsideScope.simulate_study(StableRNG(1), add_design(model, design, efficacy))
-        # Rings are enrolled at their own times, each counted from enrolment.
         table = person_table(run, design)
         @test all(0 <= t <= model.end_time / 3 for t in table.enrolment_time)
         @test length(unique(table.enrolment_time)) == model.clusters
@@ -338,7 +333,6 @@ end
         end
         @test median(estimates) ≈ efficacy atol = 0.1
         run = simulate_trial(StableRNG(2), model, design, 0.9; end_of_follow_up = 90)
-        # Allocation moves towards the arm with fewer cases.
         @test last(run.allocation) > 0.5
         counts = arm_counts(run.data)
         @test counts.cases_intervention / counts.n_intervention < counts.cases_control / counts.n_control

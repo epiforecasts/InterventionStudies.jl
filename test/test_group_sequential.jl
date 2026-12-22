@@ -100,9 +100,7 @@ end
         grid = 201, level
     )
     wide, narrow = monitor(0.99), monitor(0.5)
-    # The z-statistic is that of the estimate, whatever the level of its interval.
     @test wide.looks.z ≈ narrow.looks.z
-    # The estimate has the interval of the level asked for.
     for (result, level) in ((wide, 0.99), (narrow, 0.5))
         last_look = result.looks[end, :]
         reference = estimate_effect(

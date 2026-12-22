@@ -20,8 +20,8 @@ end
 InterventionStudies.add_design(model::ConstantHazard, design::AbstractDesign, efficacy::Real) =
     ConstantHazardStudy(model, design, Float64(efficacy))
 
-# One simulated study: a named tuple of columns, which Tables.jl reads as a
-# table, and further attributes of the people that `columns` can ask for.
+# One simulated study: a named tuple of columns, which Tables.jl reads as a table,
+# and the attributes of people that `columns` can ask for.
 struct ConstantHazardRun
     columns::NamedTuple
     attributes::NamedTuple
@@ -58,7 +58,6 @@ function _allocate(rng, ::Clusters, design, cluster)
     by_cluster = Dict(c => InterventionStudies.assign(design, rng, c) for c in unique(cluster))
     return [by_cluster[c] for c in cluster]
 end
-# A ring is named by the id of the case it forms around.
 function _allocate(rng, ::Rings, design, cluster)
     by_ring = Dict(
         c => InterventionStudies.assign(design, rng, findfirst(==(c), cluster)) for c in unique(cluster)
@@ -68,7 +67,6 @@ end
 _allocate(rng, unit::AbstractUnit, design, cluster) =
     throw(ArgumentError("ConstantHazard does not support $(typeof(unit))"))
 
-# Rings are enrolled at times of their own, when the contacts are traced.
 function _enrolment(rng, ::Rings, cluster, end_time)
     by_ring = Dict(c => end_time / 3 * rand(rng) for c in unique(cluster))
     return [by_ring[c] for c in cluster]
@@ -104,10 +102,7 @@ function InterventionStudies.person_table(
     return merge(run.columns, run.attributes[extra])
 end
 
-# An adaptive trial in a population with a constant hazard from outside: each
-# participant is infected at the hazard of their arm from enrolment, whatever
-# the others do, so their case time is drawn when they enrol. `efficacy` is
-# the leaky efficacy of the intervention, given on the day of enrolment.
+# Each participant's case time is drawn at enrolment, at the hazard of their arm.
 function InterventionStudies.simulate_trial(
         rng, model::ConstantHazard, design::AdaptiveTrial, efficacy::Real;
         end_of_follow_up::Real, event::Symbol = :infection
@@ -140,10 +135,7 @@ function InterventionStudies.simulate_trial(
         push!(seen, case_time[i] <= stop)
         push!(enrolled, enrolment[i])
     end
-    return (
-        data = (; arm, entry, time, event = seen, enrolment = enrolled), allocation,
-        state = (; treated, enrolment, case_time),
-    )
+    return (data = (; arm, entry, time, event = seen, enrolment = enrolled), allocation)
 end
 
 function _poisson(rng, mean)
