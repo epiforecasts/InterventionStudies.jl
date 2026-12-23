@@ -364,6 +364,8 @@ end
     end
     @test err isa ArgumentError
     @test occursin(":onset", err.msg) && occursin(":recovered", err.msg)
+    @test !occursin(":intervention,", err.msg) && !occursin(":intervention\n", err.msg) && !endswith(err.msg, ":intervention")
+    @test_throws ArgumentError person_table(sim, design; event = :intervention)
     @test_throws ArgumentError person_table(sim, design; event = :symptom_onset)
     @test count(trial_data(sim, design; event = :onset, end_of_follow_up = 50.0).event) > 0
     @test length(person_table(sim, design; event = :infection).id) > 0
