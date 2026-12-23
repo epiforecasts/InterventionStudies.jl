@@ -180,9 +180,9 @@ attribute to a named tuple `(arm, intervention_time)`, such as
 `Dict("a" => (arm = :intervention, intervention_time = 0.0), "b" => (arm = :control, intervention_time = Inf))`.
 Every cluster of the population needs an entry. Each person is eligible with
 probability `coverage`. The analysis data are those of
-[`ClusterRandomised`](@ref) with the `intervention_time` of the intervention
-and control clusters, so those must be the same within each arm; otherwise
-`analysis_data` raises an `ArgumentError`.
+[`ClusterRandomised`](@ref), using the `intervention_time` of the allocation.
+The times must be equal within each arm, otherwise `analysis_data` raises an
+`ArgumentError`.
 """
 struct AllocatedClusters{A <: AbstractDict} <: AbstractDesign
     cluster::Symbol
