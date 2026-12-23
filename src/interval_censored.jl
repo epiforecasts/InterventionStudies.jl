@@ -132,6 +132,7 @@ function interval_cox_loglikelihood(
         crossover::Union{Nothing, Symbol} = nothing, strata::Union{Nothing, Symbol} = nothing
     )
     columns = Tables.columntable(data)
+    _check_entry_named(columns, entry)
     n = length(Tables.getcolumn(columns, lower))
     cross = crossover === nothing ?
         [i ? -Inf : Inf for i in _intervention_rows(columns.arm)] :
