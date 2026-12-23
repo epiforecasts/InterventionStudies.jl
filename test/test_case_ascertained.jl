@@ -110,3 +110,21 @@ end
     @test err isa ArgumentError
     @test occursin("`vaccinated`", err.msg)
 end
+
+@testset "case-ascertained data leave out contacts with a missing arm" begin
+    table = DataFrame(
+        household = [1, 1, 1, 1],
+        vaccinated = [false, false, missing, true],
+        event_time = [2.0, NaN, NaN, NaN],
+    )
+    data = case_ascertained_data(
+        StableRNG(1), table; arm = :vaccinated, follow_up = 10.0, stop = 20.0
+    )
+    @test data.arm == ["control", "intervention"]
+    # A missing value in the exclude column keeps the row.
+    kept = case_ascertained_data(
+        StableRNG(1), transform(table, :household => (h -> [0, missing, 0, 1]) => :gone);
+        arm = :vaccinated, follow_up = 10.0, stop = 20.0, exclude = :gone
+    )
+    @test kept.arm == ["control"]
+end
