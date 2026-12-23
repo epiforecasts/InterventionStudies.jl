@@ -17,6 +17,9 @@ Unlike a model-based test, it keeps its type I error when risk changes over
 time differently in different clusters, as [Bellan2015](@citet) found
 for stepped-wedge trials.
 
+Throws an `ArgumentError` if shuffling `allocation` cannot change the analysis
+data, as when the analysis reads the arm from another column.
+
 Returns a named tuple `(p_value, z)` with the observed z-statistic.
 """
 function permutation_test(
@@ -42,6 +45,16 @@ function permutation_test(
     end
     observed = statistic(table)
     permuted = DataFrame(table)
+    differing = findfirst(c -> !isequal(by_cluster[c], by_cluster[keys_[1]]), keys_)
+    if differing !== nothing
+        swapped = Dict(by_cluster)
+        swapped[keys_[1]], swapped[keys_[differing]] = by_cluster[keys_[differing]], by_cluster[keys_[1]]
+        permuted[!, allocation] = [swapped[c] for c in clusters]
+        isequal(
+            Tables.columntable(analysis_data(permuted, design; cluster, trial_kwargs...)),
+            Tables.columntable(analysis_data(table, design; cluster, trial_kwargs...)),
+        ) && throw(ArgumentError("shuffling $allocation does not change the analysis data, which does not read it"))
+    end
     at_least = 1
     for _ in 1:n_permutations
         shuffled = Dict(zip(keys_, shuffle(rng, [by_cluster[c] for c in keys_])))

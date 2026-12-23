@@ -1,0 +1,1 @@
+`permutation_test` now throws an `ArgumentError` naming the `allocation` column when shuffling it cannot change the analysis data, as when the analysis reads the arm from another column. It used to return a p-value of 1.

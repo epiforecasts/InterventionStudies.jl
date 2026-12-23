@@ -120,3 +120,32 @@ end
         @test b.arm === :not_enrolled || b == a
     end
 end
+
+@testset "permutation_test names an allocation column the analysis does not read" begin
+    cluster = repeat(1:8; inner = 25)
+    parallel = DataFrame(;
+        cluster, eligible = true,
+        arm = [c <= 4 ? "intervention" : "control" for c in cluster],
+        intervention_time = [c <= 4 ? 0.0 : Inf for c in cluster],
+        event_time = [i % 25 < (cluster[i] <= 4 ? 3 : 12) ? 5.0 : NaN for i in 1:200],
+    )
+    @test_throws r"shuffling intervention_time" permutation_test(
+        StableRNG(1), parallel, ClusterRandomised(), AttackRateRatio();
+        allocation = :intervention_time, end_of_follow_up = 10.0, n_permutations = 19
+    )
+    @test permutation_test(
+        StableRNG(1), parallel, ClusterRandomised(), AttackRateRatio();
+        allocation = :arm, end_of_follow_up = 10.0, n_permutations = 19
+    ).p_value < 0.5
+
+    wedge = DataFrame(;
+        cluster, eligible = true,
+        arm = [c <= 4 ? "intervention" : "control" for c in cluster],
+        intervention_time = [10.0 * (1 + (c - 1) % 4) for c in cluster],
+        event_time = [i % 25 < 5 ? 15.0 : NaN for i in 1:200],
+    )
+    @test_throws r"shuffling arm" permutation_test(
+        StableRNG(1), wedge, SteppedWedge(steps = 4, first_step = 10.0, step_length = 10.0), AttackRateRatio();
+        allocation = :arm, end_of_follow_up = 30.0, n_permutations = 19
+    )
+end
