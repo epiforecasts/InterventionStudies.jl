@@ -1,5 +1,6 @@
 using DataFrames
 using Random
+using StableRNGs
 
 @testset "arm_counts" begin
     df = DataFrame(
@@ -115,4 +116,64 @@ end
     @test_throws ArgumentError arm_counts(table, RingTrial(), times; count_until = 5.0, count_from = 6.0)
     @test_throws UndefKeywordError arm_counts(table, RingTrial(), times)
     @test_throws ArgumentError arm_counts(table, RingTrial(), times; count_until = Inf)
+end
+
+@testset "yes/no columns of 0 and 1" begin
+    as_int(x) = Int.(x)
+    data = DataFrame(
+        arm = repeat(["intervention", "control"]; inner = 50), time = repeat(1.0:50.0, 2),
+        event = [i <= 50 ? i <= 5 : i <= 70 for i in 1:100]
+    )
+    coded = transform(data, :event => as_int => :event)
+    @test arm_counts(coded) == arm_counts(data) == ArmCounts(5, 50, 20, 50)
+    for est in (AttackRateRatio(), IncidenceRateRatio(), CoxHazardRatio())
+        @test estimate_effect(est, coded) == estimate_effect(est, data)
+    end
+
+    people = DataFrame(vaccinated = [true, false, true, false], event_time = [1.0, 2.0, 3.0, NaN])
+    coded_people = DataFrame(vaccinated = [1, 0, 1, 0], event_time = people.event_time)
+    tests = test_negative_data(StableRNG(1), people; stop = 10.0, other_illness = 1.0)
+    @test test_negative_data(StableRNG(1), coded_people; stop = 10.0, other_illness = 1.0) == tests
+    @test any(tests.vaccinated)
+    cohort = cohort_data(people, tests; stop = 10.0)
+    coded_tests = transform(tests, :test_positive => as_int => :test_positive)
+    @test cohort_data(coded_people, coded_tests; stop = 10.0) == cohort
+
+    cases = DataFrame(
+        arm = ["intervention", "control", "control"], time = [3.0, 3.0, 7.0],
+        event = [true, true, true], symptomatic = [true, false, true]
+    )
+    @test serology_data(
+        transform(cases, :symptomatic => as_int => :symptomatic), [10.0, 5.0]
+    ) == serology_data(cases, [10.0, 5.0])
+
+    households = DataFrame(
+        household = [1, 1, 1, 1], event_time = [1.0, NaN, 2.0, NaN],
+        arm = [true, true, false, false]
+    )
+    followed = case_ascertained_data(StableRNG(1), households; follow_up = 10.0)
+    @test nrow(followed) == 3
+    @test case_ascertained_data(
+        StableRNG(1), transform(households, :arm => as_int => :arm); follow_up = 10.0
+    ) == followed
+
+    for bad in (missing, 2, "yes")
+        @test_throws "event" arm_counts(DataFrame(arm = ["control"], event = [bad]))
+    end
+    @test_throws "vaccinated" test_negative_data(
+        StableRNG(1), DataFrame(vaccinated = [missing, 1], event_time = [1.0, 2.0]);
+        stop = 10.0, other_illness = 1.0
+    )
+    @test_throws "test_positive" cohort_data(
+        people, DataFrame(person = [1], time = [1.0], test_positive = [missing]); stop = 10.0
+    )
+    @test_throws "symptomatic" serology_data(
+        DataFrame(arm = ["control"], time = [3.0], event = [true], symptomatic = [missing]), [10.0]
+    )
+    @test_throws "event" estimate_effect(
+        CoxHazardRatio(), DataFrame(arm = ["control", "intervention"], time = [1.0, 2.0], event = [missing, 1])
+    )
+    @test_throws "event" estimate_effect(
+        IncidenceRateRatio(), DataFrame(arm = ["control", "intervention"], time = [1.0, 2.0], event = [missing, 1])
+    )
 end

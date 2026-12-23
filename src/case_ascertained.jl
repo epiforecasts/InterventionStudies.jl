@@ -104,6 +104,7 @@ function case_ascertained_data(
 end
 
 _group_label(group::Bool) = group ? "intervention" : "control"
+_group_label(group::Real) = _group_label(_yes_no(group, :arm))
 _group_label(::Missing) = nothing
 function _group_label(group)
     label = string(group)

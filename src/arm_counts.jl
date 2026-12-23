@@ -1,3 +1,10 @@
+_yes_no(x::Bool, ::Symbol) = x
+_yes_no(x::Real, name::Symbol) = x == 0 ? false : x == 1 ? true : _yes_no_error(x, name)
+_yes_no(x, name::Symbol) = _yes_no_error(x, name)
+_yes_no_error(x, name) = throw(
+    ArgumentError("the column `$name` must hold true, false, 0 or 1, not $(repr(x))")
+)
+
 """
     ArmCounts(cases_intervention, n_intervention, cases_control, n_control)
 
@@ -43,7 +50,7 @@ function arm_counts(
         label = Tables.getcolumn(row, arm)
         ismissing(label) && continue
         label = string(label)
-        case = Tables.getcolumn(row, outcome) === true
+        case = _yes_no(Tables.getcolumn(row, outcome), outcome)
         if label == intervention_label
             counts[1] += case
             counts[2] += 1

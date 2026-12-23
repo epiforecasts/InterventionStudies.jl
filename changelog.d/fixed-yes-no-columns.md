@@ -1,0 +1,1 @@
+Yes/no columns can hold 0 and 1 as well as `true` and `false`, in `arm_counts` and the estimators from counts, `test_negative_data`, `cohort_data`, `serology_data`, `case_ascertained_data` and the Cox and incidence rate estimators. A missing value or any other value raises an `ArgumentError` naming the column, where 0 and 1 were read as all false and a missing value as false.

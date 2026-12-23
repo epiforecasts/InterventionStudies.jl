@@ -467,7 +467,7 @@ function test_negative_data(
         key in seen &&
             throw(ArgumentError("the column named by `id` (`$id`) has duplicate values"))
         push!(seen, key)
-        v = Tables.getcolumn(row, vaccinated) === true
+        v = _yes_no(Tables.getcolumn(row, vaccinated), vaccinated)
         t = Tables.getcolumn(row, event_time)
         empty!(illnesses)
         ill = !ismissing(t) && isfinite(t)
