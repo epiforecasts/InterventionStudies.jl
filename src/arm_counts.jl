@@ -188,7 +188,10 @@ function _data_counts(data)
 end
 
 function _arm_label(row, arm, expected = ("intervention", "control"))
-    label = Tables.getcolumn(row, arm)
+    return _checked_label(Tables.getcolumn(row, arm), expected)
+end
+
+function _checked_label(label, expected = ("intervention", "control"))
     ismissing(label) && return nothing
     label = string(label)
     label == "not_enrolled" && return nothing

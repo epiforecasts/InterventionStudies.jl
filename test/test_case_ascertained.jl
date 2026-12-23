@@ -54,8 +54,10 @@ using StableRNGs
     @test_throws ArgumentError case_ascertained_data(
         StableRNG(1), table; arm = :vaccinated, follow_up = 10.0, columns = (:time,)
     )
-    labelled = DataFrame(household = [1, 1, 1], group = ["control", "other", "intervention"], event_time = [1.0, 2.0, NaN])
+    labelled = DataFrame(household = [1, 1, 1], group = ["control", "not_enrolled", "intervention"], event_time = [1.0, 2.0, NaN])
     @test nrow(case_ascertained_data(StableRNG(1), labelled; arm = :group, follow_up = 10.0)) == 1
+    typo = DataFrame(household = [1, 1, 1], group = ["control", "Intervention", missing], event_time = [1.0, 2.0, NaN])
+    @test_throws "unexpected arm label \"Intervention\"" case_ascertained_data(StableRNG(1), typo; arm = :group, follow_up = 10.0)
     @test nrow(case_ascertained_data(StableRNG(1), labelled; arm = nothing, follow_up = 10.0)) == 2
 end
 
