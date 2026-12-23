@@ -17,7 +17,8 @@ reads. `household` names the column with the household of each person,
 `event_time` the time of illness (`missing` or `NaN` for none) and `arm` the
 group each person is compared in: a `Bool`, such as whether they are
 vaccinated (`true` for `"intervention"`), or a label `"intervention"` or
-`"control"`. Contacts in neither group, or with a missing `arm`, are left out. A number other than 0 and 1 raises an `ArgumentError`. With `arm = nothing` the
+`"control"`. Contacts in neither group, or with a missing `arm`, are left out.
+A number other than 0 and 1 raises an `ArgumentError`. With `arm = nothing` the
 study compares no groups, as when it estimates the secondary attack
 proportion: every contact is kept and the result has no `arm` column.
 
