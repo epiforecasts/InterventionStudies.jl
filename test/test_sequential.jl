@@ -40,6 +40,13 @@ using StableRNGs
     end
 end
 
+@testset "grid must be odd" begin
+    t = [0.5, 1.0]
+    @test_throws ArgumentError sequential_boundaries(t; grid = 200)
+    @test_throws ArgumentError crossing_probability([2.5, 2.0], t; grid = 200)
+    @test sequential_boundaries(t; grid = 201) ≈ sequential_boundaries(t; grid = 2001) atol = 1.0e-3
+end
+
 @testset "z_statistic" begin
     z, se = -2.5, 0.3
     estimate = (
