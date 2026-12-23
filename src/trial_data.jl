@@ -128,6 +128,15 @@ function _follow_up(design, count_from, end_of_follow_up)
     return start, stop
 end
 
+# A missing or NaN time cannot place a person in the follow-up, so it is an
+# error rather than a reason to drop them silently.
+function _known_time(row, column)
+    t = Tables.getcolumn(row, column)
+    (ismissing(t) || isnan(t)) &&
+        throw(ArgumentError("column $column has a missing or NaN time"))
+    return t
+end
+
 _narrow(v) = isempty(v) ? v : collect(mapreduce(typeof, promote_type, v), v)
 
 # Further columns are added to the analysis data by name, so one that names a
@@ -152,7 +161,7 @@ from its own enrolment. A case counts if its event falls between `count_from`
 and `count_until` after enrolment, and `time` is measured from `count_from`
 after enrolment. Members with an event before then are left out. The keywords
 `cluster` and `enrolment` name the columns with the ring of each member and its
-enrolment time. An interim analysis at `analysis_time` sees only the events up
+enrolment time, which must be known for members with an arm. An interim analysis at `analysis_time` sees only the events up
 to then: rings are followed until then at most, and rings whose follow-up has
 not started by then are left out. `columns` names further columns of `table`
 to keep.
@@ -183,8 +192,9 @@ function analysis_data(
         ismissing(label) && continue
         label = string(label)
         label in ("intervention", "control") || continue
-        start = Tables.getcolumn(row, enrolment) + count_from
-        stop = min(Tables.getcolumn(row, enrolment) + count_until, analysis_time)
+        enrolled = _known_time(row, enrolment)
+        start = enrolled + count_from
+        stop = min(enrolled + count_until, analysis_time)
         stop > start || continue
         t = Tables.getcolumn(row, event_time)
         has_event = !ismissing(t) && !isnan(t)
@@ -216,8 +226,8 @@ of the person), `entry` (when the row enters the risk set), `time` (when it
 leaves) and `event`. A case between
 crossover and `count_from` after it, while the intervention takes effect,
 counts in neither arm, and the person is not followed further. The keywords
-`crossover` and `cluster` name the columns with the crossover time and the
-cluster of each person. Follow-up runs from `start` to `end_of_follow_up`, or
+`crossover` and `cluster` name the columns with the crossover time, which must
+be known for everyone, and the cluster of each person. Follow-up runs from `start` to `end_of_follow_up`, or
 to `analysis_time` for an interim analysis. `columns` names further columns of
 `table` to keep, repeated on both rows of a person.
 Analyse the data with `CoxHazardRatio(entry = :entry)`, which compares
@@ -254,11 +264,11 @@ function analysis_data(
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
+        switch = _known_time(row, crossover)
         t = Tables.getcolumn(row, event_time)
         t = ismissing(t) || isnan(t) ? Inf : t
         t <= start && continue
         c = Tables.getcolumn(row, cluster)
-        switch = Tables.getcolumn(row, crossover)
         protected = switch + count_from
         add!("control", c, start, min(switch, end_of_follow_up), t, row, person, switch)
         t > protected &&

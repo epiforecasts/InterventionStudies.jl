@@ -128,7 +128,7 @@ function _arm_counts(
         _excluded(row, exclude) && continue
         label = _arm_label(row, arm)
         label === nothing && continue
-        enrolled = Tables.getcolumn(row, enrolment)
+        enrolled = _known_time(row, enrolment)
         start, stop = enrolled + count_from, enrolled + count_until
         stop > start || continue
         t = Tables.getcolumn(row, event_time)
@@ -152,10 +152,10 @@ function _arm_counts(
     keys = _CountKeys()
     for row in Tables.rows(table)
         _excluded(row, exclude) && continue
+        switch = _known_time(row, crossover)
         t = Tables.getcolumn(row, event_time)
         t = ismissing(t) || isnan(t) ? Inf : t
         t <= start && continue
-        switch = Tables.getcolumn(row, crossover)
         protected = switch + count_from
         control_end = min(switch, end_of_follow_up)
         control_end > start &&

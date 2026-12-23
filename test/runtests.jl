@@ -4,6 +4,7 @@ using Test
 @testset "InterventionStudies" begin
     include("test_trial_data.jl")
     include("test_arm_counts.jl")
+    include("test_invalid_inputs.jl")
     include("test_estimators.jl")
     include("test_conditional_logistic.jl")
     include("test_cox.jl")
