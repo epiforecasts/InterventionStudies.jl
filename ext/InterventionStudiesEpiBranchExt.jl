@@ -132,7 +132,12 @@ function _ring_allocation(ind)
     for (id, membership) in get(ind.state, :ring_allocations, ())
         id == ring && return membership
     end
-    return nothing
+    throw(
+        ArgumentError(
+            "person $(ind.id) was traced without belonging to the ring that traced them; " *
+                "ring trials support tracing to depth $_RING_DEPTH at most"
+        )
+    )
 end
 
 function InterventionStudies.person_table(
