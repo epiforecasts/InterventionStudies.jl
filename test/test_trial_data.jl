@@ -129,16 +129,10 @@ end
         intervention_time = [c <= 4 ? 0.0 : Inf for c in cluster],
         event_time = [i % 25 < (cluster[i] <= 4 ? 3 : 12) ? 5.0 : NaN for i in 1:200],
     )
-    err = try
-        permutation_test(
-            StableRNG(1), parallel, ClusterRandomised(), AttackRateRatio();
-            allocation = :intervention_time, end_of_follow_up = 10.0, n_permutations = 19
-        )
-    catch e
-        e
-    end
-    @test err isa ArgumentError
-    @test occursin("intervention_time", sprint(showerror, err))
+    @test_throws r"shuffling intervention_time" permutation_test(
+        StableRNG(1), parallel, ClusterRandomised(), AttackRateRatio();
+        allocation = :intervention_time, end_of_follow_up = 10.0, n_permutations = 19
+    )
     @test permutation_test(
         StableRNG(1), parallel, ClusterRandomised(), AttackRateRatio();
         allocation = :arm, end_of_follow_up = 10.0, n_permutations = 19
