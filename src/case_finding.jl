@@ -31,7 +31,6 @@ _probability_at(p::Real) = (0 <= p <= 1) ? (t -> t >= 0 ? Float64(p) : 0.0) :
     throw(ArgumentError("a probability must be between 0 and 1"))
 _probability_at(f) = t -> _checked_probability(f(t), "detection")
 
-# The value a user function returned, if it is a probability.
 function _checked_probability(p, name)
     p isa Real && 0 <= p <= 1 && return p
     throw(ArgumentError("$name returned $p, which is not a probability between 0 and 1"))
