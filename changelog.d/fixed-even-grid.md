@@ -1,0 +1,1 @@
+`sequential_boundaries`, `crossing_probability` and `group_sequential` throw an `ArgumentError` for an even `grid`, as `stopping_distribution` does. The docstrings now state that `grid` is the number of nodes and must be odd.

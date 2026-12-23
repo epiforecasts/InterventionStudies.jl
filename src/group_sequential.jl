@@ -17,7 +17,7 @@ adds no cases is skipped. The boundaries come from `spending` as in
 [`sequential_boundaries`](@ref), computed from the information fractions
 observed. The overall type I error then stays at `alpha` whatever the number
 of cases at each analysis (Lan and DeMets). `grid` is the number of
-points in the numerical integration of the boundaries. `source`, `design` and the
+nodes in the numerical integration of the boundaries and must be odd. `source`, `design` and the
 other keywords are as for [`trial_data`](@ref).
 
 Returns a named tuple with `rejected` (whether a boundary was crossed),
@@ -32,6 +32,7 @@ function group_sequential(
         level::Real = 0.95, grid::Integer = 2001, kwargs...
     )
     planned_events > 0 || throw(ArgumentError("planned_events must be positive"))
+    isodd(grid) || throw(ArgumentError("grid must be odd"))
     (!isempty(analysis_times) && issorted(analysis_times) && allunique(analysis_times)) ||
         throw(ArgumentError("analysis_times must increase strictly"))
     looks = DataFrame(
