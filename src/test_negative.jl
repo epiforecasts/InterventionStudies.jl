@@ -439,7 +439,7 @@ function test_negative_data(
         name in (:person, :time, :vaccinated, :test_positive) && throw(
             ArgumentError("columns cannot keep `$name`: it is a column of the result")
         )
-        name in Tables.columnnames(table) ||
+        name in Tables.columnnames(Tables.columns(table)) ||
             throw(ArgumentError("columns names `$name`, which is not a column of table"))
     end
     starts = _columns(infection_start_column(testing), infection_start_column(test))
