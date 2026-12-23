@@ -128,8 +128,6 @@ function _follow_up(design, count_from, end_of_follow_up)
     return start, stop
 end
 
-# A missing or NaN time cannot place a person in the follow-up, so it is an
-# error rather than a reason to drop them silently.
 function _known_time(row, column)
     t = Tables.getcolumn(row, column)
     (ismissing(t) || isnan(t)) &&
