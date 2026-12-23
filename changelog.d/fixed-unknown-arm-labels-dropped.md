@@ -1,0 +1,1 @@
+`trial_data`, `analysis_data`, `case_ascertained_data` and `arm_counts` on a table now throw an `ArgumentError` that names any arm label other than `"intervention"` and `"control"` (for `arm_counts` on a table, the labels given as `intervention` and `control`). They used to drop those rows. A `missing` label or `"not_enrolled"` still marks a person as outside the study.

@@ -17,7 +17,7 @@ reads. `household` names the column with the household of each person,
 `event_time` the time of illness (`missing` or `NaN` for none) and `arm` the
 group each person is compared in: a `Bool`, such as whether they are
 vaccinated (`true` for `"intervention"`), or a label `"intervention"` or
-`"control"`. Contacts in neither group are left out. With `arm = nothing` the
+`"control"`. Contacts with a `missing` or `"not_enrolled"` group are left out. Any other label raises an `ArgumentError`. With `arm = nothing` the
 study compares no groups, as when it estimates the secondary attack
 proportion: every contact is kept and the result has no `arm` column.
 
@@ -58,10 +58,14 @@ function case_ascertained_data(
         end
         t = Tables.getcolumn(row, event_time)
         t = ismissing(t) ? NaN : Float64(t)
+        group = arm === nothing ? "control" : Tables.getcolumn(row, arm)
+        # Check every row here: a bad label is an error even if its household
+        # is skipped later.
+        _group_label(group)
         push!(
             get!(() -> Tuple{Float64, Any, Any, Any}[], members, h),
             (
-                t, arm === nothing ? "control" : Tables.getcolumn(row, arm),
+                t, group,
                 has_id ? Tables.getcolumn(row, id) : (h, position),
                 map(name -> Tables.getcolumn(row, name), Tuple(columns)),
             )
@@ -104,8 +108,4 @@ function case_ascertained_data(
 end
 
 _group_label(group::Bool) = group ? "intervention" : "control"
-_group_label(::Missing) = nothing
-function _group_label(group)
-    label = string(group)
-    return label in ("intervention", "control") ? label : nothing
-end
+_group_label(group) = _checked_label(group)

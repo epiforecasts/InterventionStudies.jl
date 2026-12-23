@@ -10,13 +10,13 @@ end
 
 @testset "trial_data by hand" begin
     table = DataFrame(
-        arm = ["intervention", "control", "control", "intervention", "other", missing, "control"],
+        arm = ["intervention", "control", "control", "intervention", "not_enrolled", missing, "control"],
         event_time = [3.0, 12.0, NaN, 0.5, 2.0, 2.0, missing],
         index = [false, false, false, false, false, false, true],
     )
     design = IndividuallyRandomised()
     data = trial_data(table, design; count_from = 1.0, end_of_follow_up = 10.0, exclude = :index)
-    # The vaccine case at 0.5 is before follow-up starts, the "other" and
+    # The vaccine case at 0.5 is before follow-up starts, the "not_enrolled" and
     # missing arms and the index case are left out.
     @test data.arm == ["intervention", "control", "control"]
     @test data.time == [2.0, 9.0, 9.0]
@@ -119,4 +119,25 @@ end
         b = InterventionStudies.assign(partial, StableRNG(seed))
         @test b.arm === :not_enrolled || b == a
     end
+end
+
+@testset "unknown arm labels raise an error" begin
+    people = DataFrame(arm = ["vaccine", "vaccine", "control", "control"], event_time = [NaN, 3.0, 2.0, 4.0])
+    for design in (IndividuallyRandomised(), ClusterRandomised())
+        err = try
+            trial_data(people, design; end_of_follow_up = 10.0)
+        catch e
+            e
+        end
+        @test err isa ArgumentError
+        @test occursin("vaccine", err.msg)
+    end
+    ring = DataFrame(
+        arm = ["vaccine", "control"], event_time = [NaN, 3.0], cluster = [1, 2], enrolment_time = [0.0, 0.0]
+    )
+    @test_throws ArgumentError trial_data(ring, RingTrial(); count_until = 10.0)
+    @test_throws ArgumentError arm_counts(people)
+    @test_throws ArgumentError arm_counts(people, IndividuallyRandomised(), [5.0]; end_of_follow_up = 10.0)
+    people.event = [false, true, true, true]
+    @test arm_counts(people; intervention = "vaccine") == ArmCounts(1, 2, 2, 2)
 end

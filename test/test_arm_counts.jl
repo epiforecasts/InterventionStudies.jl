@@ -3,7 +3,7 @@ using Random
 
 @testset "arm_counts" begin
     df = DataFrame(
-        arm = ["intervention", "intervention", "control", "control", "control", missing, "other"],
+        arm = ["intervention", "intervention", "control", "control", "control", missing, "not_enrolled"],
         event = [true, false, true, true, false, true, true],
         index = [missing, false, true, false, missing, false, false]
     )
@@ -31,7 +31,7 @@ end
     event_time = [rand(rng) < 0.4 ? round(60 * rand(rng); digits = 1) : NaN for _ in 1:n]
     event_time[1:3] .= [10.0, 0.0, 25.0]
     table = DataFrame(
-        arm = rand(rng, ["intervention", "control", "other"], n),
+        arm = rand(rng, ["intervention", "control", "not_enrolled"], n),
         event_time = event_time, cluster = rand(rng, 1:12, n), eligible = true,
         enrolment_time = round.(20 .* rand(rng, n); digits = 1),
         intervention_time = rand(rng, [5.0, 10.0, 20.0], n),
