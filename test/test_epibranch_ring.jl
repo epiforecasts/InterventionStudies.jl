@@ -124,3 +124,22 @@ end
         outbreak, RingTrial(), when -> RingVaccination(; leaky_efficacy = 0.7, dose_delay = when)
     )
 end
+
+@testset "a ring trial raises an error for tracing deeper than two that add_design cannot see" begin
+    tracing = ContactTracing(;
+        probability = 1.0, delay = Exponential(1.0),
+        eligibility = OnSymptomOnset(), action = FlagOnly(), depth = 3
+    )
+    attributes = [clinical_presentation(incubation_period = LogNormal(1.0, 0.4))]
+    process = BranchingProcess(Poisson(5.0), Exponential(10.0))
+    vaccination = when -> RingVaccination(; leaky_efficacy = 0.7, dose_delay = when)
+    design = RingTrial()
+    wrapped = ModelSpec(process; attributes, interventions = [Scheduled(tracing; start_time = 0.0)])
+    built = ModelSpec(process; attributes)
+    for model in (
+            add_design(wrapped, design, vaccination),
+            add_design(built, design, when -> [tracing, vaccination(when)]),
+        )
+        @test_throws ArgumentError person_table(simulate(model; max_cases = 300, rng = StableRNG(1)), design)
+    end
+end
