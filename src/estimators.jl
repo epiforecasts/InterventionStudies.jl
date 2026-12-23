@@ -41,7 +41,8 @@ The data have the columns `arm`, `time` and `event`, as [`trial_data`](@ref)
 returns them, and each row is at risk from the start of follow-up to its
 `time`. `entry` names a column of the time each row enters the risk set, for
 data in which follow-up starts at different times; a row is then at risk from
-`entry` to `time`. When the intervention arm has no cases the effect is 1,
+`entry` to `time`. Data with a column called `entry` raise an `ArgumentError`
+unless `entry = :entry` is set. When the intervention arm has no cases the effect is 1,
 and when the control arm has none it is `-Inf`. The interval is `NaN` in both,
 as for [`AttackRateRatio`](@ref). All three are `NaN` when neither arm has
 cases.
@@ -211,6 +212,7 @@ estimate_effect(est::IncidenceRateRatio, data; level::Real = 0.95) =
 
 function log_ratio_se(est::IncidenceRateRatio, data)
     columns = Tables.columntable(data)
+    _check_entry_named(columns, est.entry)
     x = _intervention_rows(columns.arm)
     time = Float64.(columns.time)
     event = collect(Bool, columns.event)

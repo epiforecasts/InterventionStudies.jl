@@ -1,0 +1,1 @@
+`CoxHazardRatio`, `IncidenceRateRatio` and the likelihood and score functions that take `entry` raise an `ArgumentError` when the data have a column called `entry` and `entry` is not set, instead of treating every row as at risk from the start.

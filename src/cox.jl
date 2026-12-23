@@ -13,7 +13,8 @@ the baseline hazard may differ: each stratum has its own baseline hazard,
 while the hazard ratio is shared. `entry` names a column of the
 time each row enters the risk set, for data in which a person contributes
 several rows, such as a stepped-wedge trial in which their arm changes; a row
-is at risk at times after `entry` up to its `time`. For a robust standard error
+is at risk at times after `entry` up to its `time`. Data with a column called
+`entry` raise an `ArgumentError` unless `entry = :entry` is set. For a robust standard error
 that allows for correlated outcomes within a cluster, see
 [`cox_score_residuals`](@ref), and for a frailty shared within a cluster,
 [`cox_frailty_loglikelihood`](@ref).
@@ -89,8 +90,15 @@ function cox_loglikelihood(
     )
 end
 
+function _check_entry_named(columns, entry_name)
+    (entry_name === nothing && haskey(columns, :entry)) &&
+        throw(ArgumentError("the data have a column `entry` but `entry` is not set: pass `entry = :entry`, or drop the column if the rows are at risk from the start"))
+    return nothing
+end
+
 function _cox_columns(data, entry_name)
     columns = Tables.columntable(data)
+    _check_entry_named(columns, entry_name)
     x = _intervention_rows(columns.arm)
     time = Float64.(columns.time)
     event = collect(Bool, columns.event)
