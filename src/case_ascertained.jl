@@ -13,8 +13,8 @@ the ratio of secondary attack rates) or
 `cox_score_residuals(data; cluster = :cluster)`. `columns` keeps further columns of `table`.
 
 `table` has one row per person in the population, in any form Tables.jl
-reads. `household` names the column with the household of each person,
-`event_time` the time of illness (`missing` or `NaN` for none) and `arm` the
+reads. `household` names the column with the household of each person, which must not be `missing`,
+`event_time` the time of illness (`missing`, `NaN` or `Inf` for none) and `arm` the
 group each person is compared in: a `Bool`, such as whether they are
 vaccinated (`true` for `"intervention"`), or a label `"intervention"` or
 `"control"`. Contacts in neither group are left out. With `arm = nothing` the
@@ -52,12 +52,13 @@ function case_ascertained_data(
     positions = Dict{Any, Int}()
     for row in Tables.rows(table)
         h = Tables.getcolumn(row, household)
+        ismissing(h) && throw(ArgumentError("column $household has a missing household"))
         position = positions[h] = get(positions, h, 0) + 1
         if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
             continue
         end
         t = Tables.getcolumn(row, event_time)
-        t = ismissing(t) ? NaN : Float64(t)
+        t = ismissing(t) || isinf(t) ? NaN : Float64(t)
         push!(
             get!(() -> Tuple{Float64, Any, Any, Any}[], members, h),
             (

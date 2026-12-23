@@ -13,7 +13,7 @@ risk at the start of follow-up and are left out.
 `table` has one row per person in the population, in any form Tables.jl
 reads, and `vaccinated` names the column that is `true` for vaccinated
 people. `tests` holds the tests of the study, with the columns `person` (the
-row of the person in `table`), `time` and `test_positive`, as
+row of the person in `table`, an error if it is not a row number), `time` and `test_positive`, as
 [`test_negative_data`](@ref) returns them from the same table. Rows of
 `table` whose `exclude` column is `true` are left out. `columns` names further
 columns of `table` to keep.
@@ -32,7 +32,11 @@ function cohort_data(
     _check_columns(kept, (:arm, :time, :event))
     test_columns = Tables.columntable(tests)
     first_positive = Dict{Int, Float64}()
+    n_people = count(_ -> true, Tables.rows(table))
     for (person, t, positive) in zip(test_columns.person, test_columns.time, test_columns.test_positive)
+        (person isa Integer && 1 <= person <= n_people) || throw(
+            ArgumentError("column person must be a row number of table, not $(repr(person))")
+        )
         positive === true && t <= stop || continue
         first_positive[person] = min(get(first_positive, person, Inf), Float64(t))
     end
