@@ -41,8 +41,6 @@ function permutation_test(
             throw(ArgumentError("$allocation must be the same for everyone in a cluster"))
         by_cluster[c] = v
     end
-    # Clusters outside the study keep their value, so that every permuted trial
-    # analyses the clusters of the observed one.
     filter!(p -> !ismissing(p.second) && string(p.second) != "not_enrolled", by_cluster)
     keys_ = collect(keys(by_cluster))
     function statistic(vs)
