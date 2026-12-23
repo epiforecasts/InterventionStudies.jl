@@ -58,10 +58,14 @@ function case_ascertained_data(
         end
         t = Tables.getcolumn(row, event_time)
         t = ismissing(t) ? NaN : Float64(t)
+        group = arm === nothing ? "control" : Tables.getcolumn(row, arm)
+        # Checked here so that a bad label is reported whether or not its
+        # household is later skipped.
+        _group_label(group)
         push!(
             get!(() -> Tuple{Float64, Any, Any, Any}[], members, h),
             (
-                t, arm === nothing ? "control" : Tables.getcolumn(row, arm),
+                t, group,
                 has_id ? Tables.getcolumn(row, id) : (h, position),
                 map(name -> Tables.getcolumn(row, name), Tuple(columns)),
             )
