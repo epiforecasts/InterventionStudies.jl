@@ -177,3 +177,23 @@ end
         IncidenceRateRatio(), DataFrame(arm = ["control", "intervention"], time = [1.0, 2.0], event = [missing, 1])
     )
 end
+
+@testset "_yes_no" begin
+    yes_no = InterventionStudies._yes_no
+    @test yes_no(true, :x) === true
+    @test yes_no(false, :x) === false
+    @test [yes_no(v, :x) for v in (0, 1, 0.0, 1.0, 0x01)] == [false, true, false, true, true]
+    for bad in (missing, 2, 0.5, -1, "1", nothing)
+        err = try
+            yes_no(bad, :flag)
+        catch e
+            e
+        end
+        @test err isa ArgumentError
+        @test occursin("`flag`", err.msg)
+        @test occursin(repr(bad), err.msg)
+    end
+    @test_throws "event" serology_data(
+        DataFrame(arm = ["control"], time = [3.0], event = [missing], symptomatic = [false]), [10.0]
+    )
+end
