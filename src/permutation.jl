@@ -11,8 +11,8 @@ with [`trial_data`](@ref), with `trial_kwargs`, and analysed with
 `estimator`. The p-value is the share of permutations, counting the observed
 allocation, whose absolute [`z_statistic`](@ref) is at least the observed one,
 up to a relative tolerance for rounding. Only clusters with an allocation in the
-study after `exclude` is applied are shuffled; clusters outside it, such as
-`"not_enrolled"` ones, keep theirs.
+study (after applying `exclude`) are shuffled. The others, such as
+`"not_enrolled"` clusters, keep theirs.
 An allocation with every case in one arm has an infinite statistic. One where
 the estimator gives no effect, as when neither arm has a case, has a statistic
 of zero.
