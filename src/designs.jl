@@ -216,10 +216,10 @@ function assign(d::AllocatedClusters, rng::AbstractRNG, unit)
 end
 receives_intervention(d::AllocatedClusters, allocation, rng::AbstractRNG) = rand(rng) < d.coverage
 function analysis_data(table, d::AllocatedClusters; kwargs...)
-    times = (_arm_time(d, :intervention), _arm_time(d, :control))
     design = ClusterRandomised(;
         cluster = d.cluster, coverage = d.coverage,
-        intervention_time = times[1], control_intervention_time = times[2]
+        intervention_time = _arm_time(d, :intervention),
+        control_intervention_time = _arm_time(d, :control)
     )
     return analysis_data(table, design; kwargs...)
 end
