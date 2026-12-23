@@ -326,7 +326,7 @@ function _check_event(state, people, event::Symbol)
     end
     for ind in people, key in keys(ind.state)
         name = String(key)
-        # The package sets :intervention_time for everyone; it is not an event.
+        # The package sets :intervention_time for every individual, so it is excluded from the events.
         name == "intervention_time" && continue
         endswith(name, "_time") && push!(available, Symbol(name[1:(end - 5)]))
     end
