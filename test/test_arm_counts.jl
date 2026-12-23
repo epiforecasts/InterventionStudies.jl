@@ -11,6 +11,20 @@ using StableRNGs
     @test arm_counts(df) == ArmCounts(1, 2, 2, 3)
     @test arm_counts(df; exclude = :index) == ArmCounts(1, 2, 1, 2)
 
+    flagged = DataFrame(
+        arm = ["intervention", "intervention", "control", "control"],
+        event = [true, false, true, true], flag = [0, 1, 0, missing]
+    )
+    @test arm_counts(flagged; exclude = :flag) == ArmCounts(1, 1, 2, 2)
+    flagged.flag = [0, 2, 0, 0]
+    err = try
+        arm_counts(flagged; exclude = :flag)
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("flag", err.msg)
+
     symbols = DataFrame(group = [:a, :b, :b], case = [true, true, false])
     @test arm_counts(symbols; arm = :group, outcome = :case, intervention = :a, control = "b") ==
         ArmCounts(1, 1, 1, 2)

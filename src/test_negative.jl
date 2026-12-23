@@ -458,7 +458,7 @@ function test_negative_data(
     has_id = id in Tables.columnnames(Tables.columns(table))
     seen = Set{Any}()
     for (i, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         key = has_id ? Tables.getcolumn(row, id) : i

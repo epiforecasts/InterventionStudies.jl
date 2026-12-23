@@ -44,7 +44,7 @@ function arm_counts(
     intervention_label, control_label = string(intervention), string(control)
     counts = zeros(Int, 4)
     for row in Tables.rows(table)
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         label = Tables.getcolumn(row, arm)
@@ -174,8 +174,12 @@ function _arm_counts(
     return _counts_at(keys, analysis_times)
 end
 
-_excluded(row, exclude) =
-    exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+# A missing value in the exclude column means the row is kept.
+function _excluded(row, exclude)
+    exclude === nothing && return false
+    value = Tables.getcolumn(row, exclude)
+    return !ismissing(value) && _yes_no(value, exclude)
+end
 
 function _intervention_rows(arms)
     labels = string.(arms)

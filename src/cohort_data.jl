@@ -39,7 +39,7 @@ function cohort_data(
     arms, times, events = String[], Float64[], Bool[]
     extra = [Any[] for _ in kept]
     for (i, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         t = get(first_positive, i, Inf)
