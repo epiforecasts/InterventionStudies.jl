@@ -367,6 +367,9 @@ end
     @test_throws ArgumentError person_table(sim, design; event = :symptom_onset)
     @test count(trial_data(sim, design; event = :onset, end_of_follow_up = 50.0).event) > 0
     @test length(person_table(sim, design; event = :infection).id) > 0
+    # An event of an intervention is accepted before anyone has it.
+    early = simulate(model; n_initial = 10, max_time = 0.0, rng = StableRNG(2))
+    @test length(person_table(early, design; event = :vaccination).id) > 0
 
     adaptive = AdaptiveTrial(; enrolment_rate = 20, enrolment_end = 20)
     vaccine(when) = MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6)
