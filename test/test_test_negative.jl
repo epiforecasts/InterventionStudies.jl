@@ -961,3 +961,15 @@ end
     @test estimate_effect(AttackRateRatio(), cohort) == estimate_effect(AttackRateRatio(), by_hand)
     @test estimate_effect(AttackRateRatio(), cohort).effect ≈ 0.5 atol = 0.1
 end
+
+@testset "care_seeking functions must return probabilities" begin
+    people = DataFrame(vaccinated = [true, false], event_time = [1.0, 2.0])
+    for p in (1.5, -0.1, NaN)
+        @test_throws ArgumentError test_negative_data(
+            StableRNG(1), people; stop = 10.0, other_illness = 0.0, care_seeking = v -> p
+        )
+        @test_throws ArgumentError test_negative_data(
+            StableRNG(1), people; stop = 10.0, other_illness = 0.0, care_seeking = (v, positive) -> p
+        )
+    end
+end
