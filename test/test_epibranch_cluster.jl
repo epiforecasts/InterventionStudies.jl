@@ -116,6 +116,11 @@ end
     @test again !== design
     @test hash(again) == hash(design)
     @test again != AllocatedClusters(; cluster = :community, allocation = allocation, coverage = 0.5)
+    @test all(table.eligible)
+    partial = AllocatedClusters(; cluster = :community, allocation, coverage = 0.5)
+    partial_model = add_design(outbreak, partial, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.5))
+    half = person_table(simulate(partial_model; initial_cases = [1, 21, 41, 61], rng = StableRNG(1)), partial)
+    @test 0.3 < sum(half.eligible) / nrow(half) < 0.7
     @test nrow(person_table(state, again)) == nrow(person_table(state, design))
     @test all(table.arm[table.cluster .<= 2] .== "intervention")
     @test all(table.arm[table.cluster .> 2] .== "control")
