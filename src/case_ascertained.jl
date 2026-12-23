@@ -82,7 +82,7 @@ function case_ascertained_data(
         until = from + follow_up
         for (i, (t, group, key, kept)) in enumerate(people)
             i == index && continue
-            label = _group_label(group)
+            label = _group_label(group, arm)
             label === nothing && continue
             !isnan(t) && t <= from && continue
             event = !isnan(t) && t <= until
@@ -103,10 +103,10 @@ function case_ascertained_data(
     return arm === nothing ? data[:, names(data)[2:end]] : data
 end
 
-_group_label(group::Bool) = group ? "intervention" : "control"
-_group_label(group::Real) = _group_label(_yes_no(group, :arm))
-_group_label(::Missing) = nothing
-function _group_label(group)
+_group_label(group::Bool, _) = group ? "intervention" : "control"
+_group_label(group::Real, name) = _group_label(_yes_no(group, name), name)
+_group_label(::Missing, _) = nothing
+function _group_label(group, _)
     label = string(group)
     return label in ("intervention", "control") ? label : nothing
 end

@@ -97,3 +97,16 @@ end
         ).cluster
     ) == [1, 2]
 end
+
+@testset "case-ascertained arm error names the column" begin
+    table = DataFrame(
+        household = [1, 1, 1], vaccinated = [0, 2, 1], event_time = [2.0, NaN, NaN],
+    )
+    err = try
+        case_ascertained_data(StableRNG(1), table; arm = :vaccinated, follow_up = 10.0)
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("`vaccinated`", err.msg)
+end
