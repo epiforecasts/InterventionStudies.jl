@@ -93,7 +93,7 @@ function _cox_columns(data, entry_name)
     columns = Tables.columntable(data)
     x = _intervention_rows(columns.arm)
     time = Float64.(columns.time)
-    event = collect(Bool, columns.event)
+    event = _yes_no.(columns.event, :event)
     entry = entry_name === nothing ? fill(-Inf, length(x)) :
         Float64.(Tables.getcolumn(columns, entry_name))
     all(entry .< time) ||

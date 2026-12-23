@@ -1,3 +1,10 @@
+_yes_no(x::Bool, ::Symbol) = x
+_yes_no(x::Real, name::Symbol) = x == 0 ? false : x == 1 ? true : _yes_no_error(x, name)
+_yes_no(x, name::Symbol) = _yes_no_error(x, name)
+_yes_no_error(x, name) = throw(
+    ArgumentError("the column `$name` must hold true, false, 0 or 1, not $(repr(x))")
+)
+
 """
     ArmCounts(cases_intervention, n_intervention, cases_control, n_control)
 
@@ -37,13 +44,13 @@ function arm_counts(
     intervention_label, control_label = string(intervention), string(control)
     counts = zeros(Int, 4)
     for row in Tables.rows(table)
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         label = Tables.getcolumn(row, arm)
         ismissing(label) && continue
         label = string(label)
-        case = Tables.getcolumn(row, outcome) === true
+        case = _yes_no(Tables.getcolumn(row, outcome), outcome)
         if label == intervention_label
             counts[1] += case
             counts[2] += 1
@@ -167,8 +174,12 @@ function _arm_counts(
     return _counts_at(keys, analysis_times)
 end
 
-_excluded(row, exclude) =
-    exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+# A missing value in the exclude column means the row is kept.
+function _excluded(row, exclude)
+    exclude === nothing && return false
+    value = Tables.getcolumn(row, exclude)
+    return !ismissing(value) && _yes_no(value, exclude)
+end
 
 function _intervention_rows(arms)
     labels = string.(arms)

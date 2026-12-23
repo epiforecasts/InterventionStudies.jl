@@ -351,7 +351,7 @@ function infection_hazard(table; event_time::Symbol = :event_time, exclude::Unio
     times = Float64[]
     never = 0
     for row in Tables.rows(table)
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         t = Tables.getcolumn(row, event_time)

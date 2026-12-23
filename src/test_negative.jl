@@ -458,7 +458,7 @@ function test_negative_data(
     has_id = id in Tables.columnnames(Tables.columns(table))
     seen = Set{Any}()
     for (i, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         key = has_id ? Tables.getcolumn(row, id) : i
@@ -467,7 +467,7 @@ function test_negative_data(
         key in seen &&
             throw(ArgumentError("the column named by `id` (`$id`) has duplicate values"))
         push!(seen, key)
-        v = Tables.getcolumn(row, vaccinated) === true
+        v = _yes_no(Tables.getcolumn(row, vaccinated), vaccinated)
         t = Tables.getcolumn(row, event_time)
         empty!(illnesses)
         ill = !ismissing(t) && isfinite(t)

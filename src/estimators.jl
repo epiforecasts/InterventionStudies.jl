@@ -213,7 +213,7 @@ function log_ratio_se(est::IncidenceRateRatio, data)
     columns = Tables.columntable(data)
     x = _intervention_rows(columns.arm)
     time = Float64.(columns.time)
-    event = collect(Bool, columns.event)
+    event = _yes_no.(columns.event, :event)
     entry = est.entry === nothing ? zeros(length(x)) :
         Float64.(Tables.getcolumn(columns, est.entry))
     all(entry .<= time) ||
