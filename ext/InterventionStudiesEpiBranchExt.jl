@@ -313,9 +313,9 @@ function _adaptive_data(state, participants, design, event, end_of_follow_up)
     return DataFrame(; arm, entry, time, event = event_seen, enrolment)
 end
 
-# EpiBranch gives no list of the events its interventions record, and a person
-# has one only once the intervention has acted on them. The events its line
-# list knows are accepted whether or not anyone has them yet.
+# EpiBranch has no list of the events that interventions record, and a person
+# has such an event only after the intervention has acted on them. These
+# events are accepted even when nobody has them yet.
 const _INTERVENTION_EVENTS = (:vaccination, :immunity, :trace)
 
 function _check_event(state, people, event::Symbol)
