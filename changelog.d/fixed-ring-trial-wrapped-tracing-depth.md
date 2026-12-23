@@ -1,0 +1,1 @@
+A ring trial raises an `ArgumentError` when it meets a person traced outside any ring, as happens with contact tracing deeper than depth 2 inside `Scheduled` or returned by the intervention builder. Before, these people left the trial without an error.
