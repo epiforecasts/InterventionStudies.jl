@@ -313,8 +313,6 @@ function _adaptive_data(state, participants, design, event, end_of_follow_up)
     return DataFrame(; arm, entry, time, event = event_seen, enrolment)
 end
 
-# The events of a run: infection, the named steps of the model and any step or
-# intervention that has recorded a time for someone.
 function _check_event(state, people, event::Symbol)
     event === :infection && return nothing
     available = Set{Symbol}()
