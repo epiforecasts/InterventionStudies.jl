@@ -1,0 +1,1 @@
+`care_seeking` in `test_negative_data` and `detection` of `HomeVisits` and `TriggeredVisits` now throw an `ArgumentError` when a function returns a value outside 0 to 1, or `NaN`. They used to use the value unchecked.

@@ -213,3 +213,10 @@ end
     # Without the column, each contact is keyed by row.
     @test nrow(find_cases(StableRNG(1), select(data, Not(:id)), method)) == 2
 end
+
+@testset "detection functions must return probabilities" begin
+    data = DataFrame(time = [1.0, 1.0], event = [true, true])
+    for p in (1.5, -0.1, NaN)
+        @test_throws ArgumentError find_cases(StableRNG(1), data, HomeVisits([5.0]; detection = t -> p))
+    end
+end
