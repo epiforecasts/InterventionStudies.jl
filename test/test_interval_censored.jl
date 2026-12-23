@@ -168,7 +168,6 @@ end
     fit = InterventionStudies.log_ratio_se(FittedIntervalCox(entry = :entry), data)
     @test fit[1] ≈ coef atol = 1.0e-6
     @test fit[2] ≈ se rtol = 0.01
-    # Ignoring the entries would charge the late entrants for the first interval.
     @test_throws "pass `entry = :entry`" InterventionStudies.log_ratio_se(FittedIntervalCox(), data)
 
     @test_throws ArgumentError estimate_effect(
