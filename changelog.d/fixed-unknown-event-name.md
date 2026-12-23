@@ -1,0 +1,1 @@
+With an EpiBranch.jl simulation, `person_table`, `trial_data` and `simulate_trial` now raise an `ArgumentError` listing the available events when `event` is neither a step of the model nor recorded by an intervention. Previously they returned a study without events.

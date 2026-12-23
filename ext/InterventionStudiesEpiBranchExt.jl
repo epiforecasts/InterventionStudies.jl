@@ -144,6 +144,7 @@ function InterventionStudies.person_table(
     # created in `state` itself, where a copy would give them allocations that
     # the run, once continued, draws differently.
     people = individuals(realise!(state))
+    _check_event(state, people, event)
     table = DataFrame(
         id = [ind.id for ind in people],
         index = [_is_index(ind) for ind in people],
@@ -249,6 +250,7 @@ function InterventionStudies.simulate_trial(
         simulate(current, state; max_time = float(next))
     end
     simulate(current, state; max_time = float(end_of_follow_up))
+    _check_event(state, individuals(state), event)
     append!(allocation, fill(p, floor(Int, end_of_follow_up) + 1 - length(allocation)))
     return (
         data = _adaptive_data(state, participants, design, event, end_of_follow_up),
@@ -309,6 +311,32 @@ function _adaptive_data(state, participants, design, event, end_of_follow_up)
         push!(enrolment, enrolled)
     end
     return DataFrame(; arm, entry, time, event = event_seen, enrolment)
+end
+
+# EpiBranch has no list of the events that interventions record, and a person
+# has such an event only after the intervention has acted on them. These
+# events are accepted even when nobody has them yet.
+const _INTERVENTION_EVENTS = (:vaccination, :immunity, :trace)
+
+function _check_event(state, people, event::Symbol)
+    event === :infection && return nothing
+    available = Set{Symbol}(_INTERVENTION_EVENTS)
+    for t in state.transitions
+        hasproperty(t, :state) && push!(available, t.state)
+    end
+    for ind in people, key in keys(ind.state)
+        name = String(key)
+        # The package sets :intervention_time for every individual, so it is excluded from the events.
+        name == "intervention_time" && continue
+        endswith(name, "_time") && push!(available, Symbol(name[1:(end - 5)]))
+    end
+    event in available && return nothing
+    throw(
+        ArgumentError(
+            "event :$event is not a step of the model; available events are " *
+                join((":" * String(e) for e in sort!(collect(push!(available, :infection)))), ", ")
+        )
+    )
 end
 
 # A step the person never reaches, such as one an aborted infection undoes,
