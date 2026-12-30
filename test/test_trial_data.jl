@@ -120,3 +120,34 @@ end
         @test b.arm === :not_enrolled || b == a
     end
 end
+
+@testset "permutation_test counts every allocation as extreme as the observed one" begin
+    function cases_table(cases, arm_of)
+        return DataFrame(;
+            cluster = repeat(eachindex(cases); inner = 25),
+            arm = repeat(arm_of; inner = 25),
+            eligible = true,
+            event_time = reduce(vcat, [[i <= k ? 5.0 : NaN for i in 1:25] for k in cases]),
+        )
+    end
+    run_test(table; kwargs...) = permutation_test(
+        StableRNG(1), table, ClusterRandomised(), AttackRateRatio();
+        allocation = :arm, end_of_follow_up = 10.0, n_permutations = 999, kwargs...
+    )
+    two_two = ["intervention", "intervention", "control", "control"]
+    # Two clusters per arm: every allocation has an exact p of at least 1/3, and
+    # swapping the arms gives the observed statistic up to rounding.
+    for cases in ([2, 6, 19, 22], [2, 5, 16, 19], [2, 5, 16, 17], [2, 7, 17, 19])
+        @test 0.28 < run_test(cases_table(cases, two_two)).p_value < 0.39
+    end
+    # Clusters outside the study are not shuffled with enrolled ones.
+    table = cases_table([2, 6, 19, 22, 0, 0, 0], [two_two; fill("not_enrolled", 3)])
+    @test 0.28 < run_test(table).p_value < 0.39
+    table = cases_table([2, 6, 19, 22, 3, 24, 9], [two_two; fill("control", 3)])
+    table.out = table.cluster .> 4
+    @test 0.28 < run_test(table; exclude = :out).p_value < 0.39
+    # One intervention cluster of five: the exact two-sided p is 2/5 and a
+    # one-sided test gives 1/5.
+    table = cases_table([1, 12, 13, 12, 25], ["intervention"; fill("control", 4)])
+    @test 0.35 < run_test(table).p_value < 0.5
+end
