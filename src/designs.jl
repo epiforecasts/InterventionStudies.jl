@@ -180,7 +180,9 @@ attribute to a named tuple `(arm, intervention_time)`, such as
 `Dict("a" => (arm = :intervention, intervention_time = 0.0), "b" => (arm = :control, intervention_time = Inf))`.
 Every cluster of the population needs an entry. Each person is eligible with
 probability `coverage`. The analysis data are those of
-[`ClusterRandomised`](@ref).
+[`ClusterRandomised`](@ref), using the `intervention_time` of the allocation.
+The times must be equal within each arm, otherwise `analysis_data` raises an
+`ArgumentError`.
 """
 struct AllocatedClusters{A <: AbstractDict} <: AbstractDesign
     cluster::Symbol
@@ -213,5 +215,19 @@ function assign(d::AllocatedClusters, rng::AbstractRNG, unit)
     return d.allocation[unit]
 end
 receives_intervention(d::AllocatedClusters, allocation, rng::AbstractRNG) = rand(rng) < d.coverage
-analysis_data(table, d::AllocatedClusters; kwargs...) =
-    analysis_data(table, ClusterRandomised(; cluster = d.cluster); kwargs...)
+function analysis_data(table, d::AllocatedClusters; kwargs...)
+    design = ClusterRandomised(;
+        cluster = d.cluster, coverage = d.coverage,
+        intervention_time = _arm_time(d, :intervention),
+        control_intervention_time = _arm_time(d, :control)
+    )
+    return analysis_data(table, design; kwargs...)
+end
+
+function _arm_time(d::AllocatedClusters, arm::Symbol)
+    times = unique(a.intervention_time for a in values(d.allocation) if a.arm === arm)
+    length(times) <= 1 || throw(
+        ArgumentError("the $arm clusters have different intervention times $(sort(times)), which the analysis data cannot represent")
+    )
+    return isempty(times) ? (arm === :control ? Inf : 0.0) : Float64(only(times))
+end

@@ -345,3 +345,35 @@ InterventionStudies.allocation_unit(::UnsupportedDesign) = UnsupportedUnit()
     @test err isa ArgumentError
     @test occursin("UnsupportedUnit", err.msg)
 end
+
+@testset "An unknown event name raises an error listing the events" begin
+    model = ModelSpec(
+        HomogeneousProcess(; transmission_rate = 2.0, population_size = 1000);
+        progression = [
+            Transition(:onset; from = :infection, delay = 1.0),
+            Transition(:recovered; from = :infection, delay = Exponential(1.0), terminal = true),
+        ]
+    )
+    design = IndividuallyRandomised()
+    model = add_design(model, design, when -> MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6))
+    sim = simulate(model; n_initial = 10, rng = StableRNG(2))
+    err = try
+        trial_data(sim, design; event = :symptom_onset, end_of_follow_up = 50.0)
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin(":onset", err.msg) && occursin(":recovered", err.msg)
+    @test !occursin(":intervention,", err.msg) && !occursin(":intervention\n", err.msg) && !endswith(err.msg, ":intervention")
+    @test_throws ArgumentError person_table(sim, design; event = :intervention)
+    @test_throws ArgumentError person_table(sim, design; event = :symptom_onset)
+    @test count(trial_data(sim, design; event = :onset, end_of_follow_up = 50.0).event) > 0
+    @test length(person_table(sim, design; event = :infection).id) > 0
+    # An event of an intervention is accepted before anyone has it.
+    early = simulate(model; n_initial = 10, max_time = 0.0, rng = StableRNG(2))
+    @test length(person_table(early, design; event = :vaccination).id) > 0
+
+    adaptive = AdaptiveTrial(; enrolment_rate = 20, enrolment_end = 20)
+    vaccine(when) = MassVaccination(; eligibility_time = when, leaky_efficacy = 0.6)
+    @test_throws ArgumentError simulate_trial(StableRNG(1), model, adaptive, vaccine; end_of_follow_up = 40, event = :symptom_onset)
+end

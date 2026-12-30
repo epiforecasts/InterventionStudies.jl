@@ -96,7 +96,7 @@ function _trial_data(
     arms, times, events = String[], Float64[], Bool[]
     extra = map(_ -> Any[], extra_columns)
     for row in (stop > start ? Tables.rows(table) : ())
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         label = Tables.getcolumn(row, arm)
@@ -176,7 +176,7 @@ function analysis_data(
     arms, clusters, times, events = String[], Any[], Float64[], Bool[]
     extra = map(_ -> Any[], NamedTuple{Tuple(columns)}(Tuple(columns)))
     for row in Tables.rows(table)
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         label = Tables.getcolumn(row, arm)
@@ -251,7 +251,7 @@ function analysis_data(
         return push!(events, t <= to)
     end
     for (person, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         t = Tables.getcolumn(row, event_time)
