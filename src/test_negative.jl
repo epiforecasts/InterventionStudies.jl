@@ -179,10 +179,10 @@ _other_illness(illness::AbstractOtherIllness) = illness
 
 Supertype of the ways in which illness leads to tests in
 [`test_negative_data`](@ref). A new way subtypes it and adds a method of
-[`illness_tests`](@ref). A timing that wraps another one forwards
-[`infection_start_column`](@ref) and [`infection_end_column`](@ref) to it.
-Without them, the illness from the infection under study has no known end,
-and [`DailyTesting`](@ref) stops with an error.
+[`illness_tests`](@ref), [`infection_start_column`](@ref) and
+[`infection_end_column`](@ref), which return `nothing` for a timing that reads
+no such column. [`test_negative_data`](@ref) stops with an `ArgumentError` for
+a timing without them. A timing that wraps another one forwards both to it.
 """
 abstract type AbstractTestTiming end
 
@@ -204,36 +204,6 @@ struct DailyTesting <: AbstractTestTiming
 end
 
 DailyTesting(; until::Symbol = :recovery_time) = DailyTesting(until)
-
-"""
-    infection_start_column(x) -> Union{Symbol, Nothing}
-
-The column of the table that the timing or diagnostic test `x` reads as the
-start of infection, or `nothing` if it reads none, which is the default.
-[`test_negative_data`](@ref) stops with an error when the column is absent,
-or when it is `missing` or `NaN` for any person with an `event_time`. A
-timing or test written outside the package that reads the start of
-infection defines this method, so that a person without one stops the study
-with an error. [`InfectionAtTest`](@ref) defines it.
-"""
-infection_start_column(::Any) = nothing
-
-"""
-    infection_end_column(x) -> Union{Symbol, Nothing}
-
-The column of the table that the timing or diagnostic test `x` reads as the
-end of infection, or `nothing` if it reads none, which is the default.
-[`test_negative_data`](@ref) stops with an error when the column is absent,
-or when it is not finite for any person with an `event_time` or a finite
-start of infection. For a timing, the illness from the infection under study
-that [`illness_tests`](@ref) receives ends at the time in this column, or at
-its onset if that time is earlier; without the column, its end is `NaN`.
-A timing or test written outside the package that reads the end of
-infection defines this method. [`DailyTesting`](@ref) and
-[`InfectionAtTest`](@ref) define it.
-"""
-infection_end_column(::Any) = nothing
-infection_end_column(timing::DailyTesting) = timing.until
 
 """
     illness_tests(timing, rng, person, illnesses, seeks_care, stop) -> Vector
@@ -350,6 +320,53 @@ study, and negative when it has another cause.
 struct CauseOfIllness <: AbstractDiagnosticTest end
 
 """
+    infection_start_column(x) -> Union{Symbol, Nothing}
+
+The column of the table that the timing or diagnostic test `x` reads as the
+start of infection, or `nothing` if it reads none. Every timing and
+diagnostic test defines it; without a method, [`test_negative_data`](@ref)
+raises an `ArgumentError`. [`test_negative_data`](@ref) stops with an error
+when the column is absent, or when it is `missing` or `NaN` for any person
+with an `event_time`.
+"""
+function infection_start_column(x::Union{AbstractTestTiming, AbstractDiagnosticTest})
+    throw(
+        ArgumentError(
+            "$(typeof(x)) needs a method of `InterventionStudies.infection_start_column`; " *
+                "define it to return `nothing` if it reads no start of infection"
+        )
+    )
+end
+infection_start_column(::TestAtOnset) = nothing
+infection_start_column(::DailyTesting) = nothing
+infection_start_column(::CauseOfIllness) = nothing
+
+"""
+    infection_end_column(x) -> Union{Symbol, Nothing}
+
+The column of the table that the timing or diagnostic test `x` reads as the
+end of infection, or `nothing` if it reads none. Every timing and
+diagnostic test defines it; without a method, [`test_negative_data`](@ref)
+raises an `ArgumentError`. [`test_negative_data`](@ref) stops with an error
+when the column is absent, or when it is not finite for any person with an
+`event_time` or a finite start of infection. For a timing, the illness from
+the infection under study that [`illness_tests`](@ref) receives ends at the
+time in this column, or at its onset if that time is earlier; without the
+column, its end is `NaN`.
+"""
+function infection_end_column(x::Union{AbstractTestTiming, AbstractDiagnosticTest})
+    throw(
+        ArgumentError(
+            "$(typeof(x)) needs a method of `InterventionStudies.infection_end_column`; " *
+                "define it to return `nothing` if it reads no end of infection"
+        )
+    )
+end
+infection_end_column(::TestAtOnset) = nothing
+infection_end_column(::CauseOfIllness) = nothing
+infection_end_column(timing::DailyTesting) = timing.until
+
+"""
     InfectionAtTest(; from = :infection_time, until = :recovery_time)
 
 A test is positive when the person is infected at the time of the test, from
@@ -385,9 +402,9 @@ Whether `test` is positive for one test of the person whose row is `person`,
 of illness from the infection under study if `cause` is `true` and from
 another cause otherwise, at `time`. `rng` is a generator of the person alone,
 for a test whose result is random, such as one that misses some infections.
-Every [`AbstractDiagnosticTest`](@ref) defines this method. A test that reads
-the start or end of infection from `person` also defines
-[`infection_start_column`](@ref) or [`infection_end_column`](@ref).
+Every [`AbstractDiagnosticTest`](@ref) defines this method, and also
+[`infection_start_column`](@ref) and [`infection_end_column`](@ref), which
+return `nothing` for a test that reads no such column.
 """
 function tests_positive end
 
