@@ -433,7 +433,7 @@ function test_negative_data(
     )
     stop > start || throw(ArgumentError("stop must be after start"))
     illness = _other_illness(other_illness)
-    seeks_care = _care_seeking(care_seeking)
+    seeks_care = _care_seeking(care_seeking, eltype(Tables.rows(table)))
     kept = Symbol.(collect(columns))
     for name in kept
         name in (:person, :time, :vaccinated, :test_positive) && throw(
@@ -540,14 +540,15 @@ _columns(names...) = unique!(Symbol[name for name in names if name !== nothing])
 
 _people(n) = n == 1 ? "1 person" : "$n people"
 
-_care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _, _) -> p) :
+_care_seeking(p::Real, _) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
-function _care_seeking(f)
-    hasmethod(f, Tuple{Bool, Bool, Any}) &&
-        return (args...) -> _checked_probability(f(args...), "care_seeking")
-    hasmethod(f, Tuple{Bool, Bool}) &&
-        return (v, positive, _) -> _checked_probability(f(v, positive), "care_seeking")
-    return (v, _, _) -> _checked_probability(f(v), "care_seeking")
+function _care_seeking(f, row)
+    ok = hasmethod(f, Tuple{Bool, Bool, row}) ||
+        # A typed method cannot be checked against a non-concrete row type, so any
+        # method with three arguments is accepted.
+        (!isconcretetype(row) && any(m -> m.nargs == 4 || m.isva, methods(f)))
+    ok || throw(ArgumentError("care_seeking must be a number or a function of (vaccinated, cause, person)"))
+    return (args...) -> _checked_probability(f(args...), "care_seeking")
 end
 
 """

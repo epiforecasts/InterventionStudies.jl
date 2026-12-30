@@ -57,7 +57,7 @@ InterventionStudies.other_illness_episodes(::EndlessIllness, rng, person, vaccin
     table = DataFrame(vaccinated = rand(rng, 100_000) .< 0.5, event_time = fill(NaN, 100_000))
     data = test_negative_data(
         rng, table; stop = 50.0, other_illness = RecurrentIllness(0.02),
-        care_seeking = v -> v ? 0.8 : 0.4
+        care_seeking = (v, _, _) -> v ? 0.8 : 0.4
     )
     @test !any(data.test_positive)
     @test count(data.vaccinated) / count(table.vaccinated) ≈ 0.8 atol = 0.02
@@ -88,6 +88,18 @@ end
         care_seeking = (v, positive, row) -> row.contact ? 0.9 : 0.1
     )
     @test names(data) == ["person", "time", "vaccinated", "test_positive", "cluster"]
+    typed(v, positive, person::DataFrameRow) = 1.0
+    @test test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = typed) isa DataFrame
+    rows = NamedTuple.(eachrow(table))
+    named(v, positive, person::NamedTuple) = 1.0
+    @test test_negative_data(rng, rows; stop = 10.0, other_illness = 0.01, care_seeking = named) isa DataFrame
+    @test_throws ArgumentError test_negative_data(rng, rows; stop = 10.0, other_illness = 0.01, care_seeking = typed)
+    @test test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = (v, rest...) -> 1.0) isa DataFrame
+    columns_table = (vaccinated = table.vaccinated, event_time = table.event_time)
+    abstract_row(v, positive, person::Tables.AbstractRow) = 1.0
+    @test test_negative_data(rng, columns_table; stop = 10.0, other_illness = 0.01, care_seeking = abstract_row) isa DataFrame
+    @test_throws ArgumentError test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = v -> 1.0)
+    @test_throws ArgumentError test_negative_data(rng, table; stop = 10.0, other_illness = 0.01, care_seeking = (v, c) -> 1.0)
     @test all(10.0 .<= data.time .<= 50.0)
     @test all(==(25.0), data.time[data.test_positive])
     @test data.cluster == table.cluster[data.person]
@@ -185,7 +197,7 @@ end
     # illness cancels in the odds ratio.
     table = lewnard_table(rng, n, 0.005, 1.0, 0.5)
     data = test_negative_data(
-        rng, table; stop = t, other_illness = 0.005, care_seeking = v -> v ? 0.8 : 0.4
+        rng, table; stop = t, other_illness = 0.005, care_seeking = (v, _, _) -> v ? 0.8 : 0.4
     )
     @test estimate_effect(TestNegativeOddsRatio(), data).effect ≈ lewnard_cumulative(1, 0.5, 0.45) atol = 0.03
 
@@ -217,7 +229,7 @@ end
     vaccinated = rand(rng, n) .< 0.5
     infection = rand.(rng, Exponential.(1 ./ (lambda .* ifelse.(vaccinated, theta, 1.0))))
     table = DataFrame(vaccinated = vaccinated, event_time = ifelse.(infection .<= t, infection, NaN))
-    seeks(v, positive) = positive ? (v ? 0.9 : 0.45) : 0.3
+    seeks(v, positive, _) = positive ? (v ? 0.9 : 0.45) : 0.3
     data = test_negative_data(
         rng, table; stop = t, other_illness = 0.005, care_seeking = seeks
     )
@@ -543,7 +555,7 @@ InterventionStudies.infection_end_column(r::RecordedTiming) = InterventionStudie
     end
     at_onset, onset_data = setting(table, TestAtOnset())
     daily, daily_data = setting(table, DailyTesting(); care_seeking = 0.3, test = InfectionAtTest())
-    imperfect, _ = setting(table, DailyTesting(); care_seeking = (v, cause) -> cause ? 0.9 : 0.2, test = ImperfectTest(0.5))
+    imperfect, _ = setting(table, DailyTesting(); care_seeking = (v, cause, _) -> cause ? 0.9 : 0.2, test = ImperfectTest(0.5))
     @test sum(e -> count(!last, e), values(at_onset)) > n
     @test nrow(daily_data) != nrow(onset_data)
     # Daily testing reads the end of infection, which ends the illness from
