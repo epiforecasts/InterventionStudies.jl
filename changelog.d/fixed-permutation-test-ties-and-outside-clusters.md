@@ -1,0 +1,1 @@
+`permutation_test` no longer returns p-values that are too small. It now counts allocations tied with the observed one, up to rounding, and shuffles only the clusters that have an allocation in the study.

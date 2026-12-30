@@ -458,7 +458,7 @@ function test_negative_data(
     has_id = id in Tables.columnnames(Tables.columns(table))
     seen = Set{Any}()
     for (i, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         key = has_id ? Tables.getcolumn(row, id) : i
@@ -467,7 +467,7 @@ function test_negative_data(
         key in seen &&
             throw(ArgumentError("the column named by `id` (`$id`) has duplicate values"))
         push!(seen, key)
-        v = Tables.getcolumn(row, vaccinated) === true
+        v = _yes_no(Tables.getcolumn(row, vaccinated), vaccinated)
         t = Tables.getcolumn(row, event_time)
         empty!(illnesses)
         ill = !ismissing(t) && isfinite(t)
@@ -543,9 +543,11 @@ _people(n) = n == 1 ? "1 person" : "$n people"
 _care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
 function _care_seeking(f)
-    hasmethod(f, Tuple{Bool, Bool, Any}) && return f
-    hasmethod(f, Tuple{Bool, Bool}) && return (v, positive, _) -> f(v, positive)
-    return (v, _, _) -> f(v)
+    hasmethod(f, Tuple{Bool, Bool, Any}) &&
+        return (args...) -> _checked_probability(f(args...), "care_seeking")
+    hasmethod(f, Tuple{Bool, Bool}) &&
+        return (v, positive, _) -> _checked_probability(f(v, positive), "care_seeking")
+    return (v, _, _) -> _checked_probability(f(v), "care_seeking")
 end
 
 """
