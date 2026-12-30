@@ -47,6 +47,8 @@ end
     data = trial_data(table, IndividuallyRandomised(); end_of_follow_up = 10.0, columns = (:community, :symptomatic))
     @test data.community == [1, 2, 2, 1]
     @test isequal(data.symptomatic, [true, missing, false, true])
+    @test eltype(data.symptomatic) == eltype(table.symptomatic)
+    @test eltype(data.community) == Int
     @test estimate_effect(CoxHazardRatio(strata = :community), data).effect isa Float64
     table.cluster = table.community
     table.eligible = fill(true, 4)

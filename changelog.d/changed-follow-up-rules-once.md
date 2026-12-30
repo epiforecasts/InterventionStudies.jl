@@ -1,0 +1,1 @@
+`analysis_data` and `arm_counts` read the follow-up of each design from one method, so the two cannot disagree. Further columns kept by `analysis_data` have the element type of the column in the table, including `Missing` where the column allows it.
