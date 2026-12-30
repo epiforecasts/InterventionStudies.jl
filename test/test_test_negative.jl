@@ -962,6 +962,17 @@ end
     @test estimate_effect(AttackRateRatio(), cohort).effect ≈ 0.5 atol = 0.1
 end
 
+@testset "test_negative_data keeps columns of a row table" begin
+    people = [
+        (vaccinated = true, event_time = 1.0, community = 1),
+        (vaccinated = false, event_time = 2.0, community = 2),
+    ]
+    tested = test_negative_data(
+        StableRNG(1), people; stop = 10.0, other_illness = 0.0, columns = (:community,)
+    )
+    @test sort(tested.community) == [1, 2]
+end
+
 @testset "care_seeking functions must return probabilities" begin
     people = DataFrame(vaccinated = [true, false], event_time = [1.0, 2.0])
     for p in (1.5, -0.1, NaN)
