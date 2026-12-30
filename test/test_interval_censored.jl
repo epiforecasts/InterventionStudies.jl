@@ -76,7 +76,7 @@ end
         arm = ["intervention", "control", "control", "intervention", "control", "control", "intervention", "control", "control"],
         time = [3.0, 3.0, 7.0, 12.0, 12.0, 4.0, 11.0, 8.0, 10.0],
         event = [true, true, true, true, false, true, true, false, true],
-        symptomatic = [true, false, false, false, false, missing, true, false, true],
+        symptomatic = [true, false, false, false, false, false, true, false, true],
     )
     s = serology_data(data, [10.0, 5.0])
     # A symptomatic case is seen when it happens and the others are found at

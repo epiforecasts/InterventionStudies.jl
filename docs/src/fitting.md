@@ -270,11 +270,11 @@ loglik.n_masses
 In Wren.jl the masses get a prior of their own, here exponential with mean one. That is wide for the cumulative hazard of a ten-day interval.
 
 ```@example fitting
-struct IntervalCoxLikelihood{F}
+struct WrenIntervalCox{F}
     loglik::F
 end
 
-Wren.logdensityof(l::IntervalCoxLikelihood, beta, masses) = l.loglik(beta, masses)
+Wren.logdensityof(l::WrenIntervalCox, beta, masses) = l.loglik(beta, masses)
 
 @wren function interval_cox_model(likelihood, prior, n_masses)
     beta ~ prior
@@ -290,7 +290,7 @@ end
 
 function InterventionStudies.estimate_effect(est::BayesianIntervalCox, data; level = 0.95)
     loglik = interval_cox_loglikelihood(data; strata = est.strata)
-    model = interval_cox_model(IntervalCoxLikelihood(loglik), est.prior, loglik.n_masses)
+    model = interval_cox_model(WrenIntervalCox(loglik), est.prior, loglik.n_masses)
     chain = nuts(est.rng, model, 1000; progress = false)
     efficacy = 1 .- exp.(vec(chain[@vn(beta)]))
     tail = (1 - level) / 2

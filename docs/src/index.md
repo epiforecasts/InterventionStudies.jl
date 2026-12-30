@@ -20,7 +20,7 @@ Pkg.add(url = "https://github.com/epiforecasts/InterventionStudies.jl")
 
 A trial in a closed population of 3000, randomised 1:1, with a leaky vaccine of efficacy 0.6 given to the intervention arm at the start, simulated with EpiBranch.jl and analysed with a Cox model over 100 days of follow-up. The result is the estimated efficacy with its 95% interval.
 
-```julia
+```@example
 using EpiBranch, InterventionStudies, Distributions, StableRNGs
 
 outbreak = ModelSpec(HomogeneousProcess(; transmission_rate = 2.0, population_size = 3000);
@@ -34,7 +34,5 @@ state = simulate(model; n_initial = 10, rng = StableRNG(2))
 data = trial_data(state, design; end_of_follow_up = 100.0)
 estimate_effect(CoxHazardRatio(), data)
 ```
-
-This gives an efficacy of 0.63 (95% interval 0.58 to 0.67).
 
 [Planning and analysing a study](planning.md) shows the power of this trial by simulation, test-negative data and sample sizes.
