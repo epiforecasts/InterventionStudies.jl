@@ -118,7 +118,7 @@ end
     end
     function robust_fit(d; kwargs...)
         loglik = cox_loglikelihood(d; kwargs...)
-        residuals = cox_score_residuals(d; cluster = :cluster, kwargs...)
+        residuals = cox_cluster_scores(d; cluster = :cluster, kwargs...)
         fit = optimize(b -> -loglik(only(b)), [0.0], Newton(); autodiff = AutoForwardDiff())
         beta = only(Optim.minimizer(fit))
         information = -ForwardDiff.derivative(b -> ForwardDiff.derivative(loglik, b), beta)
@@ -135,7 +135,7 @@ end
         @test fit.se ≈ ref.se rtol = 1.0e-6
         @test abs(sum(fit.residuals(fit.beta))) < 1.0e-6
     end
-    @test length(cox_score_residuals(data; cluster = :cluster)(0.1)) == length(unique(data.cluster))
+    @test length(cox_cluster_scores(data; cluster = :cluster)(0.1)) == length(unique(data.cluster))
 end
 
 @testset "Cox log partial likelihood against R's survival package" begin

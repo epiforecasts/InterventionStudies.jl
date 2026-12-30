@@ -50,8 +50,7 @@ end
 The log partial likelihood that [`cox_frailty_loglikelihood`](@ref) returns.
 Call it as `ℓ(beta, b)`. `ℓ.n_clusters` is the number of clusters, `ℓ.clusters`
 their labels in order of first appearance and `ℓ.events` the number of events
-in each. `ℓ.events_x` is the number of events among the intervention arm, and
-`ℓ.sets` holds the risk sets of each stratum.
+in each.
 """
 struct CoxFrailtyLikelihood{S, C}
     sets::S

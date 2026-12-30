@@ -15,7 +15,7 @@ time each row enters the risk set, for data in which a person contributes
 several rows, such as a stepped-wedge trial in which their arm changes; a row
 is at risk at times after `entry` up to its `time`. For a robust standard error
 that allows for correlated outcomes within a cluster, see
-[`cox_score_residuals`](@ref), and for a frailty shared within a cluster,
+[`cox_cluster_scores`](@ref), and for a frailty shared within a cluster,
 [`cox_frailty_loglikelihood`](@ref).
 """
 struct CoxHazardRatio <: AbstractEstimator
@@ -160,7 +160,7 @@ function _cox_fit(sets)
 end
 
 """
-    cox_score_residuals(data; cluster, strata = nothing, entry = nothing)
+    cox_cluster_scores(data; cluster, strata = nothing, entry = nothing)
 
 The score residuals of [LinWei1989](@citet) for the Cox model of
 [`cox_loglikelihood`](@ref), summed within each cluster, as a function of the
@@ -171,7 +171,7 @@ returns one total per cluster, in order of first appearance. The totals sum to
 the score. The robust variance of the log hazard ratio is the sum of their
 squares divided by the squared observed information.
 """
-function cox_score_residuals(
+function cox_cluster_scores(
         data; cluster::Symbol, strata::Union{Nothing, Symbol} = nothing,
         entry::Union{Nothing, Symbol} = nothing
     )
@@ -182,7 +182,7 @@ function cox_score_residuals(
     labels = unique(clusters)
     index = Dict(c => k for (k, c) in enumerate(labels))
     return function (beta::Real)
-        residuals = _cox_score_residuals(beta, rows, sets, x, entry_time, time, event)
+        residuals = _cox_cluster_scores(beta, rows, sets, x, entry_time, time, event)
         totals = zeros(length(labels))
         for (c, r) in zip(clusters, residuals)
             totals[index[c]] += r
@@ -194,7 +194,7 @@ end
 # Score residuals of Lin and Wei (1989), with Breslow's handling of ties, as R's
 # survival package computes them for its robust variance. A row is at risk at
 # the event times after its entry up to its own time.
-function _cox_score_residuals(beta, strata, sets, x, entry, time, event)
+function _cox_cluster_scores(beta, strata, sets, x, entry, time, event)
     residuals = zeros(length(x))
     risk = exp(beta)
     for (rows, stratum_sets) in zip(strata, sets)

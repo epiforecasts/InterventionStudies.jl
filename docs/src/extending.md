@@ -62,8 +62,8 @@ Each is a subtype of the supertype named, with the methods listed. `test/testuti
 | [`AbstractScoreBoundary`](@ref) | `score_bounds(boundary, v)` | `outside_score_boundary.jl` |
 | [`AbstractSingleArmRule`](@ref) | `conclusion(rule, successes, n)`, `maximum_size(rule)` | `outside_single_arm_rule.jl` |
 | [`AbstractSpending`](@ref) | `alpha_spent(spending, t, alpha)` | `outside_spending.jl` |
-| [`AbstractOtherIllness`](@ref) | `other_illness_times(illness, rng, person, vaccinated, start, stop)`; for an illness that lasts also `other_illness_episodes` | `outside_illness.jl` |
-| [`AbstractTestTiming`](@ref) | `illness_tests(timing, rng, person, illnesses, seeks_care, stop)`; optionally `infection_start_column`, `infection_end_column` | `outside_timing.jl` |
+| [`AbstractOtherIllness`](@ref) | `other_illness_times(illness, rng, person, vaccinated, start, end_of_follow_up)`; a lasting illness also needs `other_illness_episodes` | `outside_illness.jl` |
+| [`AbstractTestTiming`](@ref) | `illness_tests(timing, rng, person, illnesses, seeks_care, end_of_follow_up)`; optionally `infection_start_column`, `infection_end_column` | `outside_timing.jl` |
 | [`AbstractDiagnosticTest`](@ref) | `tests_positive(test, rng, person, cause, time)`; optionally `infection_start_column`, `infection_end_column` | `outside_diagnostic_test.jl` |
 | [`AbstractCaseFinding`](@ref) | `find_case(method, rng, onset)`, `scheduled_visits(method)` | `outside_case_finding.jl` |
 

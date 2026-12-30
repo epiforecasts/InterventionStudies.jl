@@ -1,5 +1,5 @@
 """
-    conditional_loglikelihood(data; strata, covariates = Symbol[]) -> Function
+    conditional_logistic_loglikelihood(data; strata, covariates = Symbol[]) -> Function
 
 The exact conditional log-likelihood of stratified test-negative data, as a
 function of the coefficient vector. It is the likelihood that
@@ -21,7 +21,7 @@ scaled to keep strata with hundreds of cases within floating-point range.
 The caller does the fitting: the documentation shows a maximum likelihood fit
 with Optim.jl and a Bayesian fit with Wren.jl.
 """
-function conditional_loglikelihood(data; strata::Symbol, covariates = Symbol[])
+function conditional_logistic_loglikelihood(data; strata::Symbol, covariates = Symbol[])
     groups = _clogit_strata(data, strata, collect(Symbol, covariates))
     return beta -> sum(s -> _stratum_loglikelihood(s, beta), groups; init = zero(eltype(beta)))
 end

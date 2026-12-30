@@ -9,7 +9,7 @@ using Random: randexp
 using StableRNGs
 using Statistics
 
-# A maximum likelihood fit of `interval_cox_loglikelihood`, written outside the
+# A maximum likelihood fit of `cox_interval_loglikelihood`, written outside the
 # package as a user would write it. LBFGS keeps the masses non-negative, so
 # masses can end at zero. The standard error is from the observed information
 # of the log hazard ratio and the positive masses. Masses that are covered by
@@ -64,7 +64,7 @@ struct FittedIntervalCox{K} <: AbstractEstimator
 end
 FittedIntervalCox(; keywords...) = FittedIntervalCox(NamedTuple(keywords))
 InterventionStudies.log_ratio_se(est::FittedIntervalCox, data) =
-    fit_interval_cox(interval_cox_loglikelihood(data; est.keywords...))
+    fit_interval_cox(cox_interval_loglikelihood(data; est.keywords...))
 function InterventionStudies.estimate_effect(est::FittedIntervalCox, data; level = 0.95)
     beta, se = InterventionStudies.log_ratio_se(est, data)
     z = quantile(Normal(), (1 + level) / 2)
@@ -192,7 +192,7 @@ end
 
     # The likelihood at its maximum is the one icenReg reports, which stops a
     # little short of it.
-    ℓ = interval_cox_loglikelihood(data; entry = :entry)
+    ℓ = cox_interval_loglikelihood(data; entry = :entry)
     n = ℓ.n_masses
     fit = optimize(
         x -> -ℓ(x[1], view(x, 2:(n + 1))),
@@ -247,11 +247,11 @@ end
         arm = ["control", "intervention", "control", "intervention", "control", "control"],
         lower = [2.0, 0.0, 0.0, 1.0, 4.0, 5.0], upper = [Inf, 3.0, 2.0, 3.0, 6.0, 5.0],
     )
-    ℓ = interval_cox_loglikelihood(data; strata = :site)
+    ℓ = cox_interval_loglikelihood(data; strata = :site)
     @test ℓ.stratum == ["a", "b", "b"]
     @test ℓ.lower == [2.0, 1.0, 5.0]
     @test ℓ.upper == [3.0, 2.0, 5.0]
-    pooled = interval_cox_loglikelihood(data)
+    pooled = cox_interval_loglikelihood(data)
     @test pooled.stratum == [1, 1, 1]
     @test pooled.lower == [1.0, 2.0, 5.0]
     @test pooled.upper == [2.0, 3.0, 5.0]
@@ -267,7 +267,7 @@ end
         lower = [12.9, 13.2, 1.4, 18.8, 9.0, 21.6, 2.8, 11.7, 18.7, 10.8, 18.8, 10.1, 4.1, 1.6],
         upper = [17.1, 23.2, 7.7, 27.3, 12.8, 29.6, 9.9, 19.7, 28.6, 14.8, 22.4, Inf, 7.0, Inf],
     )
-    ℓ = interval_cox_loglikelihood(two_maxima; entry = :entry)
+    ℓ = cox_interval_loglikelihood(two_maxima; entry = :entry)
     @test fit_interval_cox(ℓ; starts = (-2.0, 0.0, 2.0))[1] ≈ 0.864 atol = 2.0e-3
 end
 

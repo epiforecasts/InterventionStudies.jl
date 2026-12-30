@@ -146,12 +146,12 @@ end
 
     people = DataFrame(vaccinated = [true, false, true, false], event_time = [1.0, 2.0, 3.0, NaN])
     coded_people = DataFrame(vaccinated = [1, 0, 1, 0], event_time = people.event_time)
-    tests = test_negative_data(StableRNG(1), people; stop = 10.0, other_illness = 1.0)
-    @test test_negative_data(StableRNG(1), coded_people; stop = 10.0, other_illness = 1.0) == tests
+    tests = test_negative_data(StableRNG(1), people; end_of_follow_up = 10.0, other_illness = 1.0)
+    @test test_negative_data(StableRNG(1), coded_people; end_of_follow_up = 10.0, other_illness = 1.0) == tests
     @test any(tests.vaccinated)
-    cohort = cohort_data(people, tests; stop = 10.0)
+    cohort = cohort_data(people, tests; end_of_follow_up = 10.0)
     coded_tests = transform(tests, :test_positive => as_int => :test_positive)
-    @test cohort_data(coded_people, coded_tests; stop = 10.0) == cohort
+    @test cohort_data(coded_people, coded_tests; end_of_follow_up = 10.0) == cohort
 
     cases = DataFrame(
         arm = ["intervention", "control", "control"], time = [3.0, 3.0, 7.0],
@@ -176,10 +176,10 @@ end
     end
     @test_throws "vaccinated" test_negative_data(
         StableRNG(1), DataFrame(vaccinated = [missing, 1], event_time = [1.0, 2.0]);
-        stop = 10.0, other_illness = 1.0
+        end_of_follow_up = 10.0, other_illness = 1.0
     )
     @test_throws "test_positive" cohort_data(
-        people, DataFrame(person = [1], time = [1.0], test_positive = [missing]); stop = 10.0
+        people, DataFrame(person = [1], time = [1.0], test_positive = [missing]); end_of_follow_up = 10.0
     )
     @test_throws "symptomatic" serology_data(
         DataFrame(arm = ["control"], time = [3.0], event = [true], symptomatic = [missing]), [10.0]

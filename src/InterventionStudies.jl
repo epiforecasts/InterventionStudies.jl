@@ -19,16 +19,16 @@ export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, Ste
 export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
 export ArmCounts, arm_counts
-export AbstractEstimator, AttackRateRatio, ScoreAttackRateRatio, CumulativeHazardRatio, IncidenceRateRatio, CoxHazardRatio, cox_loglikelihood, cox_score_residuals
-export interval_cox_loglikelihood, IntervalCoxLikelihood, serology_data
+export AbstractEstimator, AttackRateRatio, ScoreAttackRateRatio, CumulativeHazardRatio, IncidenceRateRatio, CoxHazardRatio, cox_loglikelihood, cox_cluster_scores
+export cox_interval_loglikelihood, serology_data
 export InverseVarianceMeta
-export cox_frailty_loglikelihood, CoxFrailtyLikelihood, log_normal_frailty_logpdf, gamma_frailty_logpdf
+export cox_frailty_loglikelihood, log_normal_frailty_logpdf, gamma_frailty_logpdf
 export ClusterRiskRatio, DesignEffectAttackRateRatio, TestNegativeOddsRatio, MantelHaenszelOddsRatio, test_negative_data, cohort_data, sample_participants, match_test_negatives, one_test_per_person, case_ascertained_data
 export AbstractCaseFinding, SymptomReports, HomeVisits, TriggeredVisits, find_cases
 export affordable_households, study_cost
 export AbstractOtherIllness, RecurrentIllness, ImmunisingIllness, EpisodicIllness
 export AbstractTestTiming, TestAtOnset, DailyTesting, AbstractDiagnosticTest, CauseOfIllness, InfectionAtTest
-export conditional_loglikelihood
+export conditional_logistic_loglikelihood
 export estimate_effect, operating_characteristics
 export AbstractAllocationRule, FixedAllocation, RSIHRAllocation, NeymanAllocation,
     ThompsonAllocation, AbstractOutcomeModel, RateOutcome, BinaryOutcome,

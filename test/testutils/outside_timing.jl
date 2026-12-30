@@ -3,9 +3,9 @@ struct FirstTestOnly{T <: AbstractTestTiming} <: AbstractTestTiming
 end
 
 function InterventionStudies.illness_tests(
-        t::FirstTestOnly, rng, person, illnesses, seeks_care, stop
+        t::FirstTestOnly, rng, person, illnesses, seeks_care, end_of_follow_up
     )
-    tests = InterventionStudies.illness_tests(t.timing, rng, person, illnesses, seeks_care, stop)
+    tests = InterventionStudies.illness_tests(t.timing, rng, person, illnesses, seeks_care, end_of_follow_up)
     return isempty(tests) ? tests : [first(sort(tests; by = first))]
 end
 

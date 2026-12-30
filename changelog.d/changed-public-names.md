@@ -1,0 +1,1 @@
+Public names are settled before the first release: `cox_cluster_scores`, `cox_interval_loglikelihood` and `conditional_logistic_loglikelihood` name the functions, `permutation_test` takes `allocation_column`, and `test_negative_data` and `cohort_data` take `end_of_follow_up`. `IntervalCoxLikelihood` and `CoxFrailtyLikelihood` are public but no longer exported.

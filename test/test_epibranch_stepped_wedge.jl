@@ -43,21 +43,21 @@ end
             event_time = ifelse.(rand(rng, 200) .< 0.3, 1.0, NaN),
         )
         r = permutation_test(
-            rng, table, design, ClusterRiskRatio(); allocation = :arm,
+            rng, table, design, ClusterRiskRatio(); allocation_column = :arm,
             n_permutations = 99, end_of_follow_up = 2.0
         )
         small += r.p_value <= 0.1
     end
     @test 0.03 <= small / 100 <= 0.2
     bad = DataFrame(arm = ["intervention", "control"], cluster = [1, 1], eligible = [true, true], event_time = [1.0, NaN])
-    @test_throws ArgumentError permutation_test(rng, bad, design, ClusterRiskRatio(); allocation = :arm, end_of_follow_up = 2.0)
+    @test_throws ArgumentError permutation_test(rng, bad, design, ClusterRiskRatio(); allocation_column = :arm, end_of_follow_up = 2.0)
     valid = DataFrame(
         arm = repeat(["intervention", "control"]; inner = 20), cluster = repeat(1:2; inner = 20),
         eligible = trues(40), event_time = fill(NaN, 40),
     )
     @test_throws ArgumentError permutation_test(
         rng, valid, ClusterRandomised(), ClusterRiskRatio();
-        allocation = :arm, n_permutations = 0, end_of_follow_up = 2.0
+        allocation_column = :arm, n_permutations = 0, end_of_follow_up = 2.0
     )
 end
 
@@ -69,7 +69,7 @@ end
     design = ClusterRandomised(; cluster = :cluster)
     r = permutation_test(
         StableRNG(1), table, design, AttackRateRatio();
-        allocation = :arm, end_of_follow_up = 30.0, n_permutations = 999
+        allocation_column = :arm, end_of_follow_up = 30.0, n_permutations = 999
     )
     @test r.z == Inf
     @test 0.05 < r.p_value < 0.15
@@ -77,7 +77,7 @@ end
     none.event_time .= NaN
     r0 = permutation_test(
         StableRNG(1), none, design, AttackRateRatio();
-        allocation = :arm, end_of_follow_up = 30.0, n_permutations = 99
+        allocation_column = :arm, end_of_follow_up = 30.0, n_permutations = 99
     )
     @test r0.z == 0
     @test r0.p_value == 1
