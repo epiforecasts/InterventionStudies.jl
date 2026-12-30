@@ -81,7 +81,7 @@ function _participants(table, vaccinated, event_time, exclude, id, starts, ends)
     has_id = id in Tables.columnnames(Tables.columns(table))
     seen = Set{Any}()
     for (i, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         key = has_id ? Tables.getcolumn(row, id) : i
@@ -106,7 +106,7 @@ function _participants(table, vaccinated, event_time, exclude, id, starts, ends)
         push!(
             people, (
                 index = i, row = row, key = key,
-                vaccinated = Tables.getcolumn(row, vaccinated) === true,
+                vaccinated = _yes_no(Tables.getcolumn(row, vaccinated), vaccinated),
                 event_time = ill ? Float64(t) : nothing,
             )
         )
@@ -157,7 +157,9 @@ _people(n) = n == 1 ? "1 person" : "$n people"
 _care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
 function _care_seeking(f)
-    hasmethod(f, Tuple{Bool, Bool, Any}) && return f
-    hasmethod(f, Tuple{Bool, Bool}) && return (v, positive, _) -> f(v, positive)
-    return (v, _, _) -> f(v)
+    hasmethod(f, Tuple{Bool, Bool, Any}) &&
+        return (args...) -> _checked_probability(f(args...), "care_seeking")
+    hasmethod(f, Tuple{Bool, Bool}) &&
+        return (v, positive, _) -> _checked_probability(f(v, positive), "care_seeking")
+    return (v, _, _) -> _checked_probability(f(v), "care_seeking")
 end
