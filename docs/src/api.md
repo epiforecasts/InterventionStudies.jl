@@ -20,7 +20,7 @@ Pages = ["src/estimators.jl", "src/cox.jl", "src/frailty.jl", "src/interval_cens
 
 ```@autodocs
 Modules = [InterventionStudies]
-Pages = ["src/test_negative.jl", "src/cohort_data.jl", "src/case_ascertained.jl", "src/case_finding.jl"]
+Pages = ["src/other_illness.jl", "src/test_timing.jl", "src/diagnostic_tests.jl", "src/test_negative_data.jl", "src/test_negative_matching.jl", "src/test_negative_estimators.jl", "src/cohort_data.jl", "src/case_ascertained.jl", "src/case_finding.jl"]
 ```
 
 ## Planning a study
