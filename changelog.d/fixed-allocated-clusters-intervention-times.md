@@ -1,0 +1,1 @@
+The analysis data of `AllocatedClusters` use the `intervention_time` of each cluster in the allocation instead of the fixed times 0 and `Inf`. They drop events before the intervention started and censor the control arm when it receives the intervention. `coverage` is passed on. An allocation with different times within an arm raises an `ArgumentError`.

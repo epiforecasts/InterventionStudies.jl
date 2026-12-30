@@ -374,6 +374,45 @@ end
     @test trial_data(table, d; end_of_follow_up = 10.0) ==
         trial_data(table, ClusterRandomised(; cluster = :village); end_of_follow_up = 10.0)
 
+    shifted = Dict(
+        "a" => (arm = :intervention, intervention_time = 30.0),
+        "b" => (arm = :control, intervention_time = 60.0),
+    )
+    table = DataFrame(
+        arm = ["intervention", "intervention", "control", "control"], cluster = ["a", "a", "b", "b"],
+        eligible = true, event_time = [10.0, 40.0, 10.0, 80.0],
+    )
+    data = trial_data(table, AllocatedClusters(; cluster = :village, allocation = shifted); end_of_follow_up = 100.0)
+    @test data.arm == ["intervention", "control"]
+    @test data.time == [10.0, 30.0]
+    @test data.event == [true, false]
+    @test data.cluster == ["a", "b"]
+
+    same = Dict(
+        "a" => (arm = :intervention, intervention_time = 30.0),
+        "b" => (arm = :intervention, intervention_time = 30.0),
+        "c" => (arm = :control, intervention_time = 60.0),
+    )
+    @test trial_data(
+        table, AllocatedClusters(; allocation = same); end_of_follow_up = 100.0
+    ).time == [10.0, 30.0]
+    differing = Dict(
+        "a" => (arm = :intervention, intervention_time = 30.0),
+        "b" => (arm = :intervention, intervention_time = 40.0),
+        "c" => (arm = :control, intervention_time = 60.0),
+    )
+    @test_throws ArgumentError trial_data(
+        table, AllocatedClusters(; allocation = differing); end_of_follow_up = 100.0
+    )
+    differing_control = Dict(
+        "a" => (arm = :intervention, intervention_time = 30.0),
+        "b" => (arm = :control, intervention_time = 60.0),
+        "c" => (arm = :control, intervention_time = Inf),
+    )
+    @test_throws ArgumentError trial_data(
+        table, AllocatedClusters(; allocation = differing_control); end_of_follow_up = 100.0
+    )
+
     r = ClusterRandomised()
     @test InterventionStudies.assign(r, StableRNG(2), "x") == InterventionStudies.assign(r, StableRNG(2))
 end
