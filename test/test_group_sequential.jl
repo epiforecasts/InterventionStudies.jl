@@ -91,3 +91,69 @@ end
     # Interim information just below one is not capped.
     @test monitor(planned_events = 4.04).looks.information == [3 / 4.04, 4 / 4.04, 1.0]
 end
+
+@testset "test statistic of each estimator" begin
+    statistic = InterventionStudies.test_statistic
+    arm = repeat(["intervention", "control"]; inner = 200)
+    people = DataFrame(; arm, event_time = [fill(NaN, 200); fill(1.0, 40); fill(NaN, 160)])
+    run(estimator; kwargs...) = group_sequential(
+        people, IndividuallyRandomised(), estimator; analysis_times = [5.0],
+        planned_events = 40, end_of_follow_up = 5.0, kwargs...
+    )
+
+    # No cases in one arm: the score statistic is finite and the trial stops.
+    result = run(ScoreAttackRateRatio())
+    @test result.rejected
+    @test isfinite(only(result.looks.z)) && only(result.looks.z) < -5
+    @test_throws ArgumentError run(AttackRateRatio())
+    err = try
+        run(AttackRateRatio())
+    catch e
+        e
+    end
+    @test occursin("ScoreAttackRateRatio", err.msg)
+
+    # The default is the log ratio over its standard error.
+    table = DataFrame(
+        arm = repeat(["intervention", "control"]; inner = 100),
+        event = [fill(true, 10); fill(false, 90); fill(true, 25); fill(false, 75)]
+    )
+    log_ratio, se = InterventionStudies.log_ratio_se(AttackRateRatio(), table)
+    @test statistic(AttackRateRatio(), table) ≈ log_ratio / se
+    # No cases at all gives NaN, not an error.
+    @test isnan(statistic(AttackRateRatio(), DataFrame(arm = table.arm, event = falses(200))))
+
+    # The score statistic is the signed square root of the Pearson statistic.
+    @test statistic(ScoreAttackRateRatio(), table) ≈ -sqrt(
+        200 * (10 * 75 - 90 * 25)^2 / (35 * 165 * 100 * 100)
+    )
+    @test statistic(ScoreAttackRateRatio(), DataFrame(arm = table.arm, event = reverse(table.event))) > 0
+
+    # ClusterRiskRatio: the normal quantile with the p-value of the t statistic.
+    clusters = DataFrame(
+        arm = repeat(["intervention", "control"]; inner = 30), cluster = repeat(1:6; inner = 10),
+        event = [i <= n for n in (1, 2, 3, 5, 6, 7) for i in 1:10]
+    )
+    lr, s = InterventionStudies.log_ratio_se(ClusterRiskRatio(), clusters)
+    p = 2 * ccdf(TDist(4), abs(lr / s))
+    @test statistic(ClusterRiskRatio(), clusters) ≈ -quantile(Normal(), 1 - p / 2)
+    @test abs(statistic(ClusterRiskRatio(), clusters)) < abs(lr / s)
+end
+
+@testset "type I error of ClusterRiskRatio with few clusters" begin
+    rng = StableRNG(5)
+    reps = 4000
+    rejected = 0
+    for _ in 1:reps
+        # Three clusters per arm, risks varying between clusters, no effect.
+        risks = rand(rng, Beta(4, 8), 6)
+        data = DataFrame(
+            arm = repeat(["intervention", "control"]; inner = 150),
+            cluster = repeat(1:6; inner = 50),
+            event = [rand(rng) < risks[c] for c in 1:6 for _ in 1:50]
+        )
+        z = InterventionStudies.test_statistic(ClusterRiskRatio(), data)
+        rejected += abs(z) >= 1.959963984540054
+    end
+    @test rejected / reps ≈ 0.05 atol = 0.012
+end

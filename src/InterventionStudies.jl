@@ -10,7 +10,7 @@ module InterventionStudies
 using DataFrames: DataFrame, nrow
 using LinearAlgebra: dot
 using SpecialFunctions: logbeta, loggamma
-using Distributions: Beta, Binomial, Gamma, Normal, Poisson, TDist, UnivariateDistribution, cdf, ccdf, pdf, quantile
+using Distributions: Beta, Binomial, Gamma, Normal, Poisson, TDist, UnivariateDistribution, cdf, ccdf, invlogccdf, logccdf, pdf, quantile
 using Random: Random, AbstractRNG, Xoshiro, randexp, randperm, shuffle
 using Statistics: mean, var
 using Tables: Tables
