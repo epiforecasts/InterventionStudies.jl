@@ -17,10 +17,11 @@ reads. `household` names the column with the household of each person,
 `event_time` the time of illness (`missing` or `NaN` for none) and `arm` the
 group each person is compared in: a `Bool`, such as whether they are
 vaccinated (`true` for `"intervention"`), or a label `"intervention"` or
-`"control"`. Contacts in neither group, or with a missing `arm`, are left out.
-A number other than 0 and 1 raises an `ArgumentError`. With `arm = nothing` the
-study compares no groups, as when it estimates the secondary attack
-proportion: every contact is kept and the result has no `arm` column.
+`"control"`. Contacts with a `missing` or `"not_enrolled"` group are left out.
+Any other label raises an `ArgumentError`, as does a number other than 0 or 1.
+With `arm = nothing` the study compares no groups, as when it estimates the
+secondary attack proportion: every contact is kept and the result has no `arm`
+column.
 
 The first case in a household is its index case. If it falls between
 `start` and `stop`, it brings the household into the study with probability
@@ -59,10 +60,14 @@ function case_ascertained_data(
         end
         t = Tables.getcolumn(row, event_time)
         t = ismissing(t) ? NaN : Float64(t)
+        group = arm === nothing ? "control" : Tables.getcolumn(row, arm)
+        # Check every row here: a bad label is an error even if its household
+        # is skipped later.
+        _group_label(group, arm)
         push!(
             get!(() -> Tuple{Float64, Any, Any, Any}[], members, h),
             (
-                t, arm === nothing ? "control" : Tables.getcolumn(row, arm),
+                t, group,
                 has_id ? Tables.getcolumn(row, id) : (h, position),
                 map(name -> Tables.getcolumn(row, name), Tuple(columns)),
             )
@@ -106,8 +111,4 @@ end
 
 _group_label(group::Bool, _) = group ? "intervention" : "control"
 _group_label(group::Real, name) = _group_label(_yes_no(group, name), name)
-_group_label(::Missing, _) = nothing
-function _group_label(group, _)
-    label = string(group)
-    return label in ("intervention", "control") ? label : nothing
-end
+_group_label(group, _) = _checked_label(group)
