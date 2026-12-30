@@ -60,7 +60,7 @@ function _cluster_log_ratio_se(intervention, control)
         var(intervention) / (length(intervention) * m_v^2) +
             var(control) / (length(control) * m_c^2)
     )
-    return (log_ratio, se)
+    return (log_ratio, _nonzero_se(se))
 end
 
 """
