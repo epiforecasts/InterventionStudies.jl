@@ -18,9 +18,10 @@ reads. `household` names the column with the household of each person,
 group each person is compared in: a `Bool`, such as whether they are
 vaccinated (`true` for `"intervention"`), or a label `"intervention"` or
 `"control"`. Contacts with a `missing` or `"not_enrolled"` group are left out.
-Any other label raises an `ArgumentError`, as does a number other than 0 and 1. With `arm = nothing` the
-study compares no groups, as when it estimates the secondary attack
-proportion: every contact is kept and the result has no `arm` column.
+Any other label raises an `ArgumentError`, as does a number other than 0 or 1.
+With `arm = nothing` the study compares no groups, as when it estimates the
+secondary attack proportion: every contact is kept and the result has no `arm`
+column.
 
 The first case in a household is its index case. If it falls between
 `start` and `stop`, it brings the household into the study with probability

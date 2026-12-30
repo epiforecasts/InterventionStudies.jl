@@ -156,8 +156,8 @@ end
         allocation = :arm, end_of_follow_up = 10.0, n_permutations = 999, kwargs...
     )
     two_two = ["intervention", "intervention", "control", "control"]
-    # Two clusters per arm: every allocation has an exact p of at least 1/3, and
-    # swapping the arms gives the observed statistic up to rounding.
+    # With two clusters per arm every allocation has an exact p of at least 1/3.
+    # Swapping the arms gives the observed statistic up to rounding.
     for cases in ([2, 6, 19, 22], [2, 5, 16, 19], [2, 5, 16, 17], [2, 7, 17, 19])
         @test 0.28 < run_test(cases_table(cases, two_two)).p_value < 0.39
     end
