@@ -544,8 +544,8 @@ _care_seeking(p::Real, _) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
 function _care_seeking(f, row)
     ok = hasmethod(f, Tuple{Bool, Bool, row}) ||
-         # When the row type is not concrete, a typed method cannot be checked against
-         # the rows of the table. Any method that takes three arguments is let through.
+         # If the row type is not concrete, a typed method cannot be checked against the
+         # table rows, so any method taking three arguments is accepted.
          (!isconcretetype(row) && any(m -> m.nargs == 4 || m.isva, methods(f)))
     ok || throw(ArgumentError("care_seeking must be a number or a function of (vaccinated, cause, person)"))
     return (args...) -> _checked_probability(f(args...), "care_seeking")
