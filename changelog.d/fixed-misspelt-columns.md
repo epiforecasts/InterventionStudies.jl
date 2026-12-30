@@ -1,0 +1,1 @@
+A name in `columns` that no one in the simulation has raises an `ArgumentError` in `person_table` and `trial_data`, instead of giving a column of missing values. An attribute that only some people have still gives `missing` for the others.
