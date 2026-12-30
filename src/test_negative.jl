@@ -560,9 +560,6 @@ illness, vaccinated over unvaccinated.
 """
 struct TestNegativeOddsRatio <: AbstractEstimator end
 
-estimate_effect(est::TestNegativeOddsRatio, data; level::Real = 0.95) =
-    _effect_interval(log_ratio_se(est, data)..., level)
-
 function log_ratio_se(::TestNegativeOddsRatio, data)
     columns = Tables.columntable(data)
     v, pos = collect(Bool, columns.vaccinated), collect(Bool, columns.test_positive)
@@ -746,9 +743,6 @@ end
 
 MantelHaenszelOddsRatio(; strata::Union{Nothing, Symbol} = nothing) =
     MantelHaenszelOddsRatio(strata)
-
-estimate_effect(est::MantelHaenszelOddsRatio, data; level::Real = 0.95) =
-    _effect_interval(log_ratio_se(est, data)..., level)
 
 function log_ratio_se(est::MantelHaenszelOddsRatio, data)
     columns = Tables.columntable(data)
