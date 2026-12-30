@@ -37,19 +37,19 @@ function cohort_data(
         (person isa Integer && 1 <= person <= n_people) || throw(
             ArgumentError("column person must be a row number of table, not $(repr(person))")
         )
-        positive === true && t <= stop || continue
+        _yes_no(positive, :test_positive) && t <= stop || continue
         first_positive[person] = min(get(first_positive, person, Inf), Float64(t))
     end
     arms, times, events = String[], Float64[], Bool[]
     extra = [Any[] for _ in kept]
     for (i, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         t = get(first_positive, i, Inf)
         t < start && continue
         event = isfinite(t)
-        push!(arms, Tables.getcolumn(row, vaccinated) === true ? "intervention" : "control")
+        push!(arms, _yes_no(Tables.getcolumn(row, vaccinated), vaccinated) ? "intervention" : "control")
         push!(times, (event ? t : stop) - start)
         push!(events, event)
         foreach((v, name) -> push!(v, Tables.getcolumn(row, name)), extra, kept)
