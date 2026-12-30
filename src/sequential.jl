@@ -41,7 +41,7 @@ alpha_spent(::PocockSpending, t, alpha) = alpha * log(1 + (exp(1) - 1) * t)
 
 """
     sequential_boundaries(information; alpha = 0.05,
-                          spending = OBrienFlemingSpending())
+                          spending = OBrienFlemingSpending(), grid = 2001)
 
 Two-sided critical values of the z-statistic at each look of a group-sequential
 trial, from an alpha-spending function. `information` holds the information
@@ -50,7 +50,8 @@ analysed by events it is the share of the planned events seen at each look.
 The trial stops for efficacy or harm at the first look at which the absolute
 z-statistic reaches the boundary, and the boundaries keep the overall type I
 error at `alpha`. As in the R packages gsDesign and ldbounds, each side spends
-half of `alpha` through the spending function.
+half of `alpha` through the spending function. `grid` is the number of nodes
+of the numerical integration and must be odd.
 
 The boundaries are computed by numerical integration over the joint
 distribution of the z-statistics at the looks (Armitage, McPherson and Rowe).
@@ -83,13 +84,14 @@ function _spending_boundaries(t, alpha, spending, grid)
 end
 
 """
-    crossing_probability(boundaries, information)
+    crossing_probability(boundaries, information; grid = 2001)
 
 The probability that a trial with no effect stops at some look, when it stops
 at the first look at which the absolute z-statistic reaches that look's
 boundary: the overall type I error of a set of two-sided `boundaries` at the
 information fractions `information`. With a boundary of 1.96 at every look,
-this is the type I error of testing at the 5% level at each look.
+this is the type I error of testing at the 5% level at each look. `grid` is
+the number of nodes of the numerical integration and must be odd.
 """
 function crossing_probability(
         boundaries::AbstractVector{<:Real}, information::AbstractVector{<:Real};
@@ -118,6 +120,7 @@ end
 # Returns the boundaries on the z scale and the crossing probability at each
 # look.
 function _sequential(boundary, t, grid)
+    isodd(grid) || throw(ArgumentError("grid must be odd"))
     bounds = zeros(length(t))
     crossed = zeros(length(t))
     nodes, density = Float64[], Float64[]

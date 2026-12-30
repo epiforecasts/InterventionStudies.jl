@@ -162,7 +162,7 @@ end
 
 """
     stopping_distribution(boundary::AbstractScoreBoundary, information;
-                          log_odds_ratio = 0)
+                          log_odds_ratio = 0, grid = 2001)
 
 The probability that a sequential test on the score scale stops at each look
 with each conclusion, for looks at the Fisher information `information`
@@ -182,7 +182,8 @@ the conclusion `:upper`. Two looks with almost no information between them need 
 integration, and looks too close for it throw an `ArgumentError`.
 
 The probabilities are computed by numerical integration over the distribution
-of the score statistic at each look (Armitage, McPherson and Rowe).
+of the score statistic at each look (Armitage, McPherson and Rowe). `grid` is
+the number of nodes of the integration and must be odd.
 """
 function stopping_distribution(
         boundary::AbstractScoreBoundary, information::AbstractVector{<:Real};
