@@ -170,3 +170,23 @@ end
     bad.entry[1] = bad.time[1]
     @test_throws ArgumentError cox_loglikelihood(bad; entry = :entry)
 end
+
+@testset "An entry column needs entry = :entry" begin
+    data = DataFrame(
+        arm = ["intervention", "intervention", "control", "control", "control", "intervention"],
+        time = [5.0, 8.0, 4.0, 9.0, 7.0, 6.0], event = [true, false, true, true, false, true],
+        entry = [1.0, 0.0, 0.0, 2.0, 0.0, 1.0], cluster = [1, 1, 2, 2, 3, 3]
+    )
+    for call in (
+            () -> estimate_effect(CoxHazardRatio(), data),
+            () -> estimate_effect(IncidenceRateRatio(), data),
+            () -> cox_loglikelihood(data),
+            () -> cox_score_residuals(data; cluster = :cluster),
+            () -> cox_frailty_loglikelihood(data; cluster = :cluster),
+        )
+        @test_throws "pass `entry = :entry`" call()
+    end
+    @test estimate_effect(CoxHazardRatio(entry = :entry), data).effect isa Float64
+    @test estimate_effect(IncidenceRateRatio(entry = :entry), data).effect isa Float64
+    @test estimate_effect(CoxHazardRatio(), select(data, Not(:entry))).effect isa Float64
+end

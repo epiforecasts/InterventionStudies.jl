@@ -64,6 +64,7 @@ end
         1 - (1 / 7) / (3 / 5.5)
     data.entry[1] = 1.5
     @test_throws ArgumentError estimate_effect(IncidenceRateRatio(; entry = :entry), data)
+    select!(data, Not(:entry))
 
     data.event[1] = false
     none = estimate_effect(IncidenceRateRatio(), data)
