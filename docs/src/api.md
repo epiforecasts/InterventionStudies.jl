@@ -6,7 +6,7 @@ Names the package does not export are for [extending the package](extending.md) 
 
 ```@autodocs
 Modules = [InterventionStudies]
-Pages = ["src/InterventionStudies.jl", "src/designs.jl", "src/simulators.jl", "src/trial_data.jl", "src/arm_counts.jl", "src/interface.jl"]
+Pages = ["src/InterventionStudies.jl", "src/designs.jl", "src/simulators.jl", "src/trial_data.jl", "src/arm_counts.jl", "src/interface.jl", "src/check_analysis_data.jl"]
 ```
 
 ## Estimators

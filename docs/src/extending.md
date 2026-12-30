@@ -33,6 +33,15 @@ InterventionStudies.analysis_data(table, d::CoverageTrial; kwargs...) =
         table, ClusterRandomised(; cluster = d.cluster, intervention_time = d.time); kwargs...)
 ```
 
+Test a design with `check_analysis_data(table, design, analysis_times; kwargs...)` on a study table with cases after the earliest analysis time. It throws an `ArgumentError` if the data at an analysis time hold later follow-up, or if the method ignores `columns` or, for a design with clusters, `cluster`:
+
+```julia
+using InterventionStudies, DataFrames
+
+people = DataFrame(arm = repeat(["intervention", "control"], 50), event_time = 1.0:100.0, cluster = repeat(1:10, 10), eligible = true)
+check_analysis_data(people, CoverageTrial(:cluster, 0.9, 0.3, 0.0), [10.0, 50.0]; end_of_follow_up = 80.0)
+```
+
 ## Simulators
 
 A simulator can take part at two levels.

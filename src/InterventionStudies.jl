@@ -18,7 +18,7 @@ using Tables: Tables
 export AbstractDesign, IndividuallyRandomised, ClusterRandomised, RingTrial, SteppedWedge, AllocatedClusters, crossover_time
 export AbstractUnit, Individuals, Clusters, Rings
 export add_design, person_table, trial_data
-export ArmCounts, arm_counts
+export ArmCounts, arm_counts, check_analysis_data
 export AbstractEstimator, AttackRateRatio, ScoreAttackRateRatio, CumulativeHazardRatio, IncidenceRateRatio, CoxHazardRatio, cox_loglikelihood, cox_score_residuals
 export interval_cox_loglikelihood, IntervalCoxLikelihood, serology_data
 export InverseVarianceMeta
@@ -45,6 +45,7 @@ include("designs.jl")
 include("simulators.jl")
 include("trial_data.jl")
 include("arm_counts.jl")
+include("check_analysis_data.jl")
 include("estimators.jl")
 include("frailty.jl")
 include("cox.jl")

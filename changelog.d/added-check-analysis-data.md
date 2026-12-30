@@ -1,0 +1,1 @@
+A design written outside the package can be tested with `check_analysis_data`, which checks that its `analysis_data` method honours `analysis_time`, `columns` and, for a design with clusters, `cluster`.
