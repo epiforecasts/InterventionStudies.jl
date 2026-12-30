@@ -458,7 +458,7 @@ function test_negative_data(
     has_id = id in Tables.columnnames(Tables.columns(table))
     seen = Set{Any}()
     for (i, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         key = has_id ? Tables.getcolumn(row, id) : i
@@ -467,7 +467,7 @@ function test_negative_data(
         key in seen &&
             throw(ArgumentError("the column named by `id` (`$id`) has duplicate values"))
         push!(seen, key)
-        v = Tables.getcolumn(row, vaccinated) === true
+        v = _yes_no(Tables.getcolumn(row, vaccinated), vaccinated)
         t = Tables.getcolumn(row, event_time)
         empty!(illnesses)
         ill = !ismissing(t) && isfinite(t)
@@ -543,12 +543,12 @@ _people(n) = n == 1 ? "1 person" : "$n people"
 _care_seeking(p::Real, _) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
 function _care_seeking(f, row)
-    hasmethod(f, Tuple{Bool, Bool, row}) && return f
-    # When the row type is not concrete, a typed method cannot be checked against
-    # the rows of the table. Any method that takes three arguments is let through.
-    isconcretetype(row) ||
-        any(m -> m.nargs == 4 || m.isva, methods(f)) && return f
-    throw(ArgumentError("care_seeking must be a number or a function of (vaccinated, cause, person)"))
+    ok = hasmethod(f, Tuple{Bool, Bool, row}) ||
+         # When the row type is not concrete, a typed method cannot be checked against
+         # the rows of the table. Any method that takes three arguments is let through.
+         (!isconcretetype(row) && any(m -> m.nargs == 4 || m.isva, methods(f)))
+    ok || throw(ArgumentError("care_seeking must be a number or a function of (vaccinated, cause, person)"))
+    return (args...) -> _checked_probability(f(args...), "care_seeking")
 end
 
 """
