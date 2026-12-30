@@ -543,9 +543,11 @@ _people(n) = n == 1 ? "1 person" : "$n people"
 _care_seeking(p::Real) = (0 <= p <= 1) ? ((_, _, _) -> p) :
     throw(ArgumentError("care_seeking must be between 0 and 1"))
 function _care_seeking(f)
-    hasmethod(f, Tuple{Bool, Bool, Any}) && return f
-    hasmethod(f, Tuple{Bool, Bool}) && return (v, positive, _) -> f(v, positive)
-    return (v, _, _) -> f(v)
+    hasmethod(f, Tuple{Bool, Bool, Any}) &&
+        return (args...) -> _checked_probability(f(args...), "care_seeking")
+    hasmethod(f, Tuple{Bool, Bool}) &&
+        return (v, positive, _) -> _checked_probability(f(v, positive), "care_seeking")
+    return (v, _, _) -> _checked_probability(f(v), "care_seeking")
 end
 
 """
