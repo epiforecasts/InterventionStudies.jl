@@ -80,11 +80,10 @@ of this kind at a constant rate.
 """
 struct RecurrentIllness{H} <: AbstractOtherIllness
     hazard::H
-end
-
-function RecurrentIllness(hazard::Union{Real, AbstractVector{<:Real}})
-    h = _other_hazard(hazard)
-    return RecurrentIllness{typeof(h)}(h)
+    function RecurrentIllness(hazard::Union{Real, AbstractVector{<:Real}})
+        h = _other_hazard(hazard)
+        return new{typeof(h)}(h)
+    end
 end
 
 function other_illness_times(illness::RecurrentIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
@@ -106,11 +105,10 @@ the same as under recurrent illness.
 """
 struct ImmunisingIllness{H} <: AbstractOtherIllness
     hazard::H
-end
-
-function ImmunisingIllness(hazard::Union{Real, AbstractVector{<:Real}})
-    h = _other_hazard(hazard)
-    return ImmunisingIllness{typeof(h)}(h)
+    function ImmunisingIllness(hazard::Union{Real, AbstractVector{<:Real}})
+        h = _other_hazard(hazard)
+        return new{typeof(h)}(h)
+    end
 end
 
 function other_illness_times(illness::ImmunisingIllness, rng::AbstractRNG, person, vaccinated::Bool, start::Real, stop::Real)
