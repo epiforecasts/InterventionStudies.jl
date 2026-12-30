@@ -9,7 +9,7 @@ is a Taylor-series interval on the log scale, with a t quantile on the number
 of clusters minus two degrees of freedom.
 
 The trial data need a `cluster` column, as [`trial_data`](@ref) gives for a
-[`ClusterRandomised`](@ref) design.
+[`ClusterRandomised`](@ref) design, with no missing cluster.
 """
 struct ClusterRiskRatio <: AbstractEstimator end
 
@@ -44,6 +44,7 @@ function _cluster_risks(data)
     totals = Dict{Any, Tuple{String, Int, Int}}()
     _intervention_rows(columns.arm)
     for (a, c, e) in zip(columns.arm, columns.cluster, columns.event)
+        ismissing(c) && throw(ArgumentError("column cluster has a missing cluster"))
         arm, n, cases = get(totals, c, (string(a), 0, 0))
         arm == string(a) ||
             throw(ArgumentError("cluster $c has people in both arms"))
