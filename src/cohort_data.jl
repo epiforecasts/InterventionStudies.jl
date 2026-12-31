@@ -33,19 +33,19 @@ function cohort_data(
     test_columns = Tables.columntable(tests)
     first_positive = Dict{Int, Float64}()
     for (person, t, positive) in zip(test_columns.person, test_columns.time, test_columns.test_positive)
-        positive === true && t <= stop || continue
+        _yes_no(positive, :test_positive) && t <= stop || continue
         first_positive[person] = min(get(first_positive, person, Inf), Float64(t))
     end
     arms, times, events = String[], Float64[], Bool[]
     extra = [Any[] for _ in kept]
     for (i, row) in enumerate(Tables.rows(table))
-        if exclude !== nothing && coalesce(Tables.getcolumn(row, exclude), false)
+        if exclude !== nothing && _excluded(row, exclude)
             continue
         end
         t = get(first_positive, i, Inf)
         t < start && continue
         event = isfinite(t)
-        push!(arms, Tables.getcolumn(row, vaccinated) === true ? "intervention" : "control")
+        push!(arms, _yes_no(Tables.getcolumn(row, vaccinated), vaccinated) ? "intervention" : "control")
         push!(times, (event ? t : stop) - start)
         push!(events, event)
         foreach((v, name) -> push!(v, Tables.getcolumn(row, name)), extra, kept)
